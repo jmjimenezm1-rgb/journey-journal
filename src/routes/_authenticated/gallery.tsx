@@ -240,7 +240,7 @@ function GalleryPage() {
             const city = cities?.find((c) => c.id === p.city_id);
             return (
               <button key={p.id} onClick={() => openLightbox(p)} className="group block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid">
-                <img src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" loading="lazy" />
+                <PhotoImg src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" />
                 {(p.caption || trip || city) && (
                   <div className="p-3 text-left text-sm">
                     {p.caption && <p className="line-clamp-2">{p.caption}</p>}
@@ -266,7 +266,7 @@ function GalleryPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/95 p-6" onClick={() => setLightbox(null)}>
           <button className="absolute right-6 top-6 rounded-full bg-white/10 p-2 text-cream hover:bg-white/20" onClick={() => setLightbox(null)}><X /></button>
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <img src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
+            <PhotoImg src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea
                 value={editingCaption}
