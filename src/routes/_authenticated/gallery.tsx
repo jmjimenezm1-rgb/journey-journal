@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,8 +11,48 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
+  ssr: false,
   component: GalleryPage,
 });
+
+function PhotoImg({ src, alt, className }: { src: string; alt?: string; className?: string }) {
+  const isHeic = /\.(heic|heif)(\?|$)/i.test(src);
+  const [resolved, setResolved] = useState<string | null>(isHeic ? null : src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let blobUrl: string | null = null;
+    if (isHeic) {
+      (async () => {
+        try {
+          const res = await fetch(src);
+          const blob = await res.blob();
+          const heic2any = (await import("heic2any")).default;
+          const out = await heic2any({ blob, toType: "image/jpeg", quality: 0.85 });
+          const finalBlob = Array.isArray(out) ? out[0] : out;
+          if (cancelled) return;
+          blobUrl = URL.createObjectURL(finalBlob);
+          setResolved(blobUrl);
+        } catch {
+          if (!cancelled) setFailed(true);
+        }
+      })();
+    }
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [src, isHeic]);
+
+  if (failed) {
+    return <div className={`${className ?? ""} flex aspect-square items-center justify-center bg-muted text-xs text-muted-foreground`}>No se pudo cargar</div>;
+  }
+  if (!resolved) {
+    return <div className={`${className ?? ""} flex aspect-square items-center justify-center bg-muted text-xs text-muted-foreground`}>Convirtiendo HEIC…</div>;
+  }
+  return <img src={resolved} alt={alt ?? ""} className={className} loading="lazy" />;
+}
 
 const CATEGORIES = [
   { value: "all", label: "Todas" },
