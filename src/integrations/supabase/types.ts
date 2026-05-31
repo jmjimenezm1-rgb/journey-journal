@@ -14,16 +14,243 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cities: {
+        Row: {
+          best_season: string | null
+          climate: string | null
+          cost_level: string | null
+          country: string
+          cover_url: string | null
+          created_at: string
+          currency: string | null
+          description: string | null
+          id: string
+          language: string | null
+          lat: number | null
+          lng: number | null
+          name: string
+          recommended_days: number | null
+          user_id: string
+        }
+        Insert: {
+          best_season?: string | null
+          climate?: string | null
+          cost_level?: string | null
+          country: string
+          cover_url?: string | null
+          created_at?: string
+          currency?: string | null
+          description?: string | null
+          id?: string
+          language?: string | null
+          lat?: number | null
+          lng?: number | null
+          name: string
+          recommended_days?: number | null
+          user_id: string
+        }
+        Update: {
+          best_season?: string | null
+          climate?: string | null
+          cost_level?: string | null
+          country?: string
+          cover_url?: string | null
+          created_at?: string
+          currency?: string | null
+          description?: string | null
+          id?: string
+          language?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          recommended_days?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      photos: {
+        Row: {
+          caption: string | null
+          category: Database["public"]["Enums"]["photo_category"] | null
+          city_id: string | null
+          created_at: string
+          id: string
+          lat: number | null
+          lng: number | null
+          storage_path: string
+          taken_at: string | null
+          trip_id: string | null
+          url: string
+          user_id: string
+        }
+        Insert: {
+          caption?: string | null
+          category?: Database["public"]["Enums"]["photo_category"] | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          storage_path: string
+          taken_at?: string | null
+          trip_id?: string | null
+          url: string
+          user_id: string
+        }
+        Update: {
+          caption?: string | null
+          category?: Database["public"]["Enums"]["photo_category"] | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          storage_path?: string
+          taken_at?: string | null
+          trip_id?: string | null
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photos_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "photos_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          country: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          social_links: Json | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          country?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          social_links?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          country?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          social_links?: Json | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trips: {
+        Row: {
+          budget: number | null
+          countries: string[]
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          end_date: string | null
+          id: string
+          name: string
+          start_date: string | null
+          status: Database["public"]["Enums"]["trip_status"]
+          tags: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          budget?: number | null
+          countries?: string[]
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          name: string
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["trip_status"]
+          tags?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          budget?: number | null
+          countries?: string[]
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          name?: string
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["trip_status"]
+          tags?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "collaborator" | "reader"
+      photo_category:
+        | "monument"
+        | "food"
+        | "nature"
+        | "museum"
+        | "beach"
+        | "experience"
+        | "other"
+      trip_status: "planned" | "ongoing" | "finished"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +377,18 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "collaborator", "reader"],
+      photo_category: [
+        "monument",
+        "food",
+        "nature",
+        "museum",
+        "beach",
+        "experience",
+        "other",
+      ],
+      trip_status: ["planned", "ongoing", "finished"],
+    },
   },
 } as const
