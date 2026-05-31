@@ -147,7 +147,6 @@
   --sidebar-ring: oklch(0.78 0.15 70);
 }
 
-.dark-unused {
 @layer base {
   * {
     border-color: var(--color-border);
@@ -162,6 +161,6 @@
 
   h1, h2, h3, h4, h5, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 }
