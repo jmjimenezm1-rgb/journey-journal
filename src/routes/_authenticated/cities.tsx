@@ -51,6 +51,8 @@ function CitiesPage() {
       toast.success("Ciudad añadida");
       qc.invalidateQueries({ queryKey: ["cities"] });
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      qc.invalidateQueries({ queryKey: ["cities-map"] });
+      qc.invalidateQueries({ queryKey: ["cities-options"] });
       setOpen(false);
     }
   };

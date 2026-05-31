@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,8 +11,48 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
+  ssr: false,
   component: GalleryPage,
 });
+
+function PhotoImg({ src, alt, className }: { src: string; alt?: string; className?: string }) {
+  const isHeic = /\.(heic|heif)(\?|$)/i.test(src);
+  const [resolved, setResolved] = useState<string | null>(isHeic ? null : src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let blobUrl: string | null = null;
+    if (isHeic) {
+      (async () => {
+        try {
+          const res = await fetch(src);
+          const blob = await res.blob();
+          const heic2any = (await import("heic2any")).default;
+          const out = await heic2any({ blob, toType: "image/jpeg", quality: 0.85 });
+          const finalBlob = Array.isArray(out) ? out[0] : out;
+          if (cancelled) return;
+          blobUrl = URL.createObjectURL(finalBlob);
+          setResolved(blobUrl);
+        } catch {
+          if (!cancelled) setFailed(true);
+        }
+      })();
+    }
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [src, isHeic]);
+
+  if (failed) {
+    return <div className={`${className ?? ""} flex aspect-square items-center justify-center bg-muted text-xs text-muted-foreground`}>No se pudo cargar</div>;
+  }
+  if (!resolved) {
+    return <div className={`${className ?? ""} flex aspect-square items-center justify-center bg-muted text-xs text-muted-foreground`}>Convirtiendo HEIC…</div>;
+  }
+  return <img src={resolved} alt={alt ?? ""} className={className} loading="lazy" />;
+}
 
 const CATEGORIES = [
   { value: "all", label: "Todas" },
@@ -75,9 +115,26 @@ function GalleryPage() {
     if (!user) return;
     let ok = 0, fail = 0;
     for (const file of files) {
-      const ext = file.name.split(".").pop();
+      let toUpload: Blob = file;
+      let ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+      if (isHeic) {
+        try {
+          const heic2any = (await import("heic2any")).default;
+          const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+          toUpload = Array.isArray(converted) ? converted[0] : converted;
+          ext = "jpg";
+        } catch (err) {
+          console.error("HEIC conversion failed", err);
+          fail++;
+          continue;
+        }
+      }
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("travel-photos").upload(path, file, { upsert: false });
+      const { error: upErr } = await supabase.storage.from("travel-photos").upload(path, toUpload, {
+        upsert: false,
+        contentType: isHeic ? "image/jpeg" : (file.type || undefined),
+      });
       if (upErr) { fail++; continue; }
       const { data: { publicUrl } } = supabase.storage.from("travel-photos").getPublicUrl(path);
       const { error: insErr } = await supabase.from("photos").insert({
@@ -183,7 +240,7 @@ function GalleryPage() {
             const city = cities?.find((c) => c.id === p.city_id);
             return (
               <button key={p.id} onClick={() => openLightbox(p)} className="group block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid">
-                <img src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" loading="lazy" />
+                <PhotoImg src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" />
                 {(p.caption || trip || city) && (
                   <div className="p-3 text-left text-sm">
                     {p.caption && <p className="line-clamp-2">{p.caption}</p>}
@@ -209,7 +266,7 @@ function GalleryPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/95 p-6" onClick={() => setLightbox(null)}>
           <button className="absolute right-6 top-6 rounded-full bg-white/10 p-2 text-cream hover:bg-white/20" onClick={() => setLightbox(null)}><X /></button>
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <img src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
+            <PhotoImg src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea
                 value={editingCaption}
