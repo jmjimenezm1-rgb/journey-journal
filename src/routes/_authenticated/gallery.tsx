@@ -75,9 +75,26 @@ function GalleryPage() {
     if (!user) return;
     let ok = 0, fail = 0;
     for (const file of files) {
-      const ext = file.name.split(".").pop();
+      let toUpload: Blob = file;
+      let ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+      if (isHeic) {
+        try {
+          const heic2any = (await import("heic2any")).default;
+          const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+          toUpload = Array.isArray(converted) ? converted[0] : converted;
+          ext = "jpg";
+        } catch (err) {
+          console.error("HEIC conversion failed", err);
+          fail++;
+          continue;
+        }
+      }
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("travel-photos").upload(path, file, { upsert: false });
+      const { error: upErr } = await supabase.storage.from("travel-photos").upload(path, toUpload, {
+        upsert: false,
+        contentType: isHeic ? "image/jpeg" : (file.type || undefined),
+      });
       if (upErr) { fail++; continue; }
       const { data: { publicUrl } } = supabase.storage.from("travel-photos").getPublicUrl(path);
       const { error: insErr } = await supabase.from("photos").insert({
