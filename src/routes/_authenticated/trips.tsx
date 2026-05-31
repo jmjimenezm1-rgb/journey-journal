@@ -45,11 +45,11 @@ function TripsPage() {
       user_id: user.id,
       name: String(fd.get("name") || "").slice(0, 120),
       countries: String(fd.get("countries") || "").split(",").map((s) => s.trim()).filter(Boolean),
-      start_date: fd.get("start_date") || null,
-      end_date: fd.get("end_date") || null,
+      start_date: (fd.get("start_date") as string) || null,
+      end_date: (fd.get("end_date") as string) || null,
       description: String(fd.get("description") || "").slice(0, 2000),
       budget: fd.get("budget") ? Number(fd.get("budget")) : null,
-      status: (fd.get("status") as string) || "planned",
+      status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
     };
     const { error } = await supabase.from("trips").insert(payload);
     if (error) toast.error(error.message);

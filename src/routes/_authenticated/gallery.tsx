@@ -33,8 +33,8 @@ function GalleryPage() {
   const { data: photos } = useQuery({
     queryKey: ["photos", filter],
     queryFn: async () => {
-      let q = supabase.from("photos").select("*, trips(name), cities(name)").order("created_at", { ascending: false });
-      if (filter !== "all") q = q.eq("category", filter);
+      const base = supabase.from("photos").select("*, trips(name), cities(name)").order("created_at", { ascending: false });
+      const q = filter !== "all" ? base.eq("category", filter as any) : base;
       const { data, error } = await q;
       if (error) throw error;
       return data ?? [];
