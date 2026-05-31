@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_authenticated/cities/$id")({
   component: CityDetail,
 });
 
-const PLACE_CATS = ["monument","museum","viewpoint","park","beach","market","nightlife","shop","experience","other"];
+const PLACE_CATS = ["monument","museum","viewpoint","park","beach","market","nightlife","shop","experience","other"] as const;
+type PlaceCat = typeof PLACE_CATS[number];
 
 function CityDetail() {
   const { id } = Route.useParams();
@@ -90,7 +91,7 @@ function PlacesSection({ cityId }: { cityId: string }) {
     const payload = {
       user_id: userId, city_id: cityId,
       name: String(fd.get("name") || "").slice(0, 160),
-      category: String(fd.get("category") || "other"),
+      category: (String(fd.get("category") || "other") as PlaceCat),
       description: String(fd.get("description") || "").slice(0, 1000) || null,
       address: String(fd.get("address") || "").slice(0, 240) || null,
       lat: fd.get("lat") ? Number(fd.get("lat")) : null,
