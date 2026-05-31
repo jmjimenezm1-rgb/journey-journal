@@ -1,0 +1,119 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Plus, MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/cities")({
+  head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
+  component: CitiesPage,
+});
+
+function CitiesPage() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+
+  const { data: cities } = useQuery({
+    queryKey: ["cities"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("cities").select("*").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const payload = {
+      user_id: user.id,
+      name: String(fd.get("name") || "").slice(0, 120),
+      country: String(fd.get("country") || "").slice(0, 80),
+      description: String(fd.get("description") || "").slice(0, 2000),
+      best_season: String(fd.get("best_season") || "").slice(0, 80) || null,
+      climate: String(fd.get("climate") || "").slice(0, 80) || null,
+      language: String(fd.get("language") || "").slice(0, 80) || null,
+      currency: String(fd.get("currency") || "").slice(0, 40) || null,
+      cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
+      recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+    };
+    const { error } = await supabase.from("cities").insert(payload);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Ciudad añadida");
+      qc.invalidateQueries({ queryKey: ["cities"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
+          <h1 className="mt-2 font-display text-4xl font-bold">Ciudades</h1>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nueva ciudad</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader><DialogTitle className="font-display text-2xl">Nueva ciudad</DialogTitle></DialogHeader>
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="name">Nombre</Label><Input id="name" name="name" required maxLength={120} /></div>
+                <div><Label htmlFor="country">País</Label><Input id="country" name="country" required maxLength={80} /></div>
+              </div>
+              <div><Label htmlFor="description">Descripción</Label><Textarea id="description" name="description" rows={3} maxLength={2000} /></div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <div><Label htmlFor="best_season">Mejor época</Label><Input id="best_season" name="best_season" maxLength={80} placeholder="Primavera" /></div>
+                <div><Label htmlFor="climate">Clima</Label><Input id="climate" name="climate" maxLength={80} placeholder="Mediterráneo" /></div>
+                <div><Label htmlFor="language">Idioma</Label><Input id="language" name="language" maxLength={80} /></div>
+                <div><Label htmlFor="currency">Moneda</Label><Input id="currency" name="currency" maxLength={40} placeholder="EUR" /></div>
+                <div><Label htmlFor="cost_level">Coste</Label><Input id="cost_level" name="cost_level" maxLength={40} placeholder="Medio" /></div>
+                <div><Label htmlFor="recommended_days">Días recomendados</Label><Input id="recommended_days" name="recommended_days" type="number" min="1" max="365" /></div>
+              </div>
+              <Button type="submit" className="w-full">Añadir ciudad</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {cities && cities.length > 0 ? (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {cities.map((c: any) => (
+            <article key={c.id} className="rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
+                  <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
+                </div>
+              </div>
+              {c.description && <p className="mt-3 text-sm text-foreground/80 line-clamp-3">{c.description}</p>}
+              <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
+                {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
+                {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
+                {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border p-16 text-center">
+          <MapPin className="mx-auto h-10 w-10 text-muted-foreground" />
+          <p className="mt-4 text-muted-foreground">Aún no has añadido ciudades.</p>
+        </div>
+      )}
+    </div>
+  );
+}

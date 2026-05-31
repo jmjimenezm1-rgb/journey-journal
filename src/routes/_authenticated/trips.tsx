@@ -1,0 +1,139 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Plane, MapPin } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/trips")({
+  head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
+  component: TripsPage,
+});
+
+const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
+const STATUS_COLOR: Record<string, string> = {
+  planned: "bg-secondary text-secondary-foreground",
+  ongoing: "bg-accent text-accent-foreground",
+  finished: "bg-primary text-primary-foreground",
+};
+
+function TripsPage() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+
+  const { data: trips, isLoading } = useQuery({
+    queryKey: ["trips"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("trips").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const payload = {
+      user_id: user.id,
+      name: String(fd.get("name") || "").slice(0, 120),
+      countries: String(fd.get("countries") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      start_date: fd.get("start_date") || null,
+      end_date: fd.get("end_date") || null,
+      description: String(fd.get("description") || "").slice(0, 2000),
+      budget: fd.get("budget") ? Number(fd.get("budget")) : null,
+      status: (fd.get("status") as string) || "planned",
+    };
+    const { error } = await supabase.from("trips").insert(payload);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Viaje creado");
+      qc.invalidateQueries({ queryKey: ["trips"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Biblioteca</p>
+          <h1 className="mt-2 font-display text-4xl font-bold">Tus viajes</h1>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nuevo viaje</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle className="font-display text-2xl">Nuevo viaje</DialogTitle></DialogHeader>
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div><Label htmlFor="name">Nombre</Label><Input id="name" name="name" required maxLength={120} placeholder="Ruta por Escocia" /></div>
+              <div><Label htmlFor="countries">Países (separados por coma)</Label><Input id="countries" name="countries" placeholder="Reino Unido, Escocia" maxLength={200} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="start_date">Inicio</Label><Input id="start_date" name="start_date" type="date" /></div>
+                <div><Label htmlFor="end_date">Fin</Label><Input id="end_date" name="end_date" type="date" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="budget">Presupuesto (€)</Label><Input id="budget" name="budget" type="number" min="0" step="0.01" /></div>
+                <div>
+                  <Label htmlFor="status">Estado</Label>
+                  <Select name="status" defaultValue="planned">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="planned">Planificado</SelectItem>
+                      <SelectItem value="ongoing">En curso</SelectItem>
+                      <SelectItem value="finished">Finalizado</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div><Label htmlFor="description">Descripción</Label><Textarea id="description" name="description" rows={3} maxLength={2000} /></div>
+              <Button type="submit" className="w-full">Crear viaje</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {isLoading ? (
+        <p className="text-muted-foreground">Cargando…</p>
+      ) : trips && trips.length > 0 ? (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {trips.map((t: any) => (
+            <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+              <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                {t.cover_url ? (
+                  <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
+                )}
+              </div>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+                  {t.start_date && <span className="text-xs text-muted-foreground">{new Date(t.start_date).getFullYear()}</span>}
+                </div>
+                <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
+                {t.countries?.length > 0 && (
+                  <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{t.countries.join(" · ")}</p>
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border p-16 text-center">
+          <Plane className="mx-auto h-10 w-10 text-muted-foreground" />
+          <p className="mt-4 text-muted-foreground">Tu biblioteca está vacía. Crea tu primer viaje para empezar.</p>
+        </div>
+      )}
+    </div>
+  );
+}
