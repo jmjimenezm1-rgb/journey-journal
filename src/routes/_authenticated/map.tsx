@@ -8,6 +8,7 @@ import { Globe, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
+  ssr: false,
   component: MapPage,
 });
 
