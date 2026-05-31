@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -91,7 +91,7 @@ function CitiesPage() {
       {cities && cities.length > 0 ? (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {cities.map((c: any) => (
-            <article key={c.id} className="rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+            <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="block rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
               <div className="flex items-start justify-between">
                 <div>
                   <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
@@ -105,7 +105,7 @@ function CitiesPage() {
                 {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
                 {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
               </div>
-            </article>
+            </Link>
           ))}
         </div>
       ) : (
