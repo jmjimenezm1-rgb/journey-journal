@@ -14,7 +14,6 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedTripsRouteImport } from './routes/_authenticated/trips'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
-import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCitiesRouteImport } from './routes/_authenticated/cities'
@@ -44,11 +43,6 @@ const AuthenticatedTripsRoute = AuthenticatedTripsRouteImport.update({
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedMapRoute = AuthenticatedMapRouteImport.update({
-  id: '/map',
-  path: '/map',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedGalleryRoute = AuthenticatedGalleryRouteImport.update({
@@ -89,7 +83,6 @@ export interface FileRoutesByFullPath {
   '/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
-  '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trips': typeof AuthenticatedTripsRouteWithChildren
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -102,7 +95,6 @@ export interface FileRoutesByTo {
   '/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
-  '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trips': typeof AuthenticatedTripsRouteWithChildren
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -117,7 +109,6 @@ export interface FileRoutesById {
   '/_authenticated/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
-  '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/trips': typeof AuthenticatedTripsRouteWithChildren
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -132,7 +123,6 @@ export interface FileRouteTypes {
     | '/cities'
     | '/dashboard'
     | '/gallery'
-    | '/map'
     | '/profile'
     | '/trips'
     | '/cities/$id'
@@ -145,7 +135,6 @@ export interface FileRouteTypes {
     | '/cities'
     | '/dashboard'
     | '/gallery'
-    | '/map'
     | '/profile'
     | '/trips'
     | '/cities/$id'
@@ -159,7 +148,6 @@ export interface FileRouteTypes {
     | '/_authenticated/cities'
     | '/_authenticated/dashboard'
     | '/_authenticated/gallery'
-    | '/_authenticated/map'
     | '/_authenticated/profile'
     | '/_authenticated/trips'
     | '/_authenticated/cities/$id'
@@ -207,13 +195,6 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/map': {
-      id: '/_authenticated/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof AuthenticatedMapRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/gallery': {
@@ -288,7 +269,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCitiesRoute: typeof AuthenticatedCitiesRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
-  AuthenticatedMapRoute: typeof AuthenticatedMapRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedTripsRoute: typeof AuthenticatedTripsRouteWithChildren
 }
@@ -298,7 +278,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCitiesRoute: AuthenticatedCitiesRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
-  AuthenticatedMapRoute: AuthenticatedMapRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedTripsRoute: AuthenticatedTripsRouteWithChildren,
 }
@@ -315,3 +294,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
