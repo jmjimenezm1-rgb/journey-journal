@@ -19,6 +19,7 @@ import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCitiesRouteImport } from './routes/_authenticated/cities'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
+import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -69,27 +70,34 @@ const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AuthenticatedTripsRoute,
 } as any)
+const AuthenticatedCitiesIdRoute = AuthenticatedCitiesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AuthenticatedCitiesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/cities': typeof AuthenticatedCitiesRoute
+  '/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trips': typeof AuthenticatedTripsRouteWithChildren
+  '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/cities': typeof AuthenticatedCitiesRoute
+  '/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trips': typeof AuthenticatedTripsRouteWithChildren
+  '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
 }
 export interface FileRoutesById {
@@ -97,12 +105,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
-  '/_authenticated/cities': typeof AuthenticatedCitiesRoute
+  '/_authenticated/cities': typeof AuthenticatedCitiesRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/trips': typeof AuthenticatedTripsRouteWithChildren
+  '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
 }
 export interface FileRouteTypes {
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/profile'
     | '/trips'
+    | '/cities/$id'
     | '/trips/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/map'
     | '/profile'
     | '/trips'
+    | '/cities/$id'
     | '/trips/$id'
   id:
     | '__root__'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/_authenticated/map'
     | '/_authenticated/profile'
     | '/_authenticated/trips'
+    | '/_authenticated/cities/$id'
     | '/_authenticated/trips/$id'
   fileRoutesById: FileRoutesById
 }
@@ -220,8 +232,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTripsIdRouteImport
       parentRoute: typeof AuthenticatedTripsRoute
     }
+    '/_authenticated/cities/$id': {
+      id: '/_authenticated/cities/$id'
+      path: '/$id'
+      fullPath: '/cities/$id'
+      preLoaderRoute: typeof AuthenticatedCitiesIdRouteImport
+      parentRoute: typeof AuthenticatedCitiesRoute
+    }
   }
 }
+
+interface AuthenticatedCitiesRouteChildren {
+  AuthenticatedCitiesIdRoute: typeof AuthenticatedCitiesIdRoute
+}
+
+const AuthenticatedCitiesRouteChildren: AuthenticatedCitiesRouteChildren = {
+  AuthenticatedCitiesIdRoute: AuthenticatedCitiesIdRoute,
+}
+
+const AuthenticatedCitiesRouteWithChildren =
+  AuthenticatedCitiesRoute._addFileChildren(AuthenticatedCitiesRouteChildren)
 
 interface AuthenticatedTripsRouteChildren {
   AuthenticatedTripsIdRoute: typeof AuthenticatedTripsIdRoute
@@ -235,7 +265,7 @@ const AuthenticatedTripsRouteWithChildren =
   AuthenticatedTripsRoute._addFileChildren(AuthenticatedTripsRouteChildren)
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedCitiesRoute: typeof AuthenticatedCitiesRoute
+  AuthenticatedCitiesRoute: typeof AuthenticatedCitiesRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
@@ -244,7 +274,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedCitiesRoute: AuthenticatedCitiesRoute,
+  AuthenticatedCitiesRoute: AuthenticatedCitiesRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
