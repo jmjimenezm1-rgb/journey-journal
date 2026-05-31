@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from "@react-google-maps/api";
+import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useMapsKey } from "@/hooks/useMapsKey";
 import { Globe, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/map")({
@@ -12,36 +10,85 @@ export const Route = createFileRoute("/_authenticated/map")({
   component: MapPage,
 });
 
-const containerStyle = { width: "100%", height: "calc(100vh - 220px)", minHeight: "500px" };
-const defaultCenter = { lat: 20, lng: 0 };
+const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
+const TRACKING_ID = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
+
+let mapsLoader: Promise<void> | null = null;
+function loadMaps(): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  if ((window as any).google?.maps) return Promise.resolve();
+  if (mapsLoader) return mapsLoader;
+  if (!BROWSER_KEY) return Promise.reject(new Error("Falta VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"));
+  mapsLoader = new Promise<void>((resolve, reject) => {
+    (window as any).__initAtlasMap = () => resolve();
+    const s = document.createElement("script");
+    const ch = TRACKING_ID ? `&channel=${TRACKING_ID}` : "";
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${BROWSER_KEY}&loading=async&callback=__initAtlasMap${ch}`;
+    s.async = true;
+    s.onerror = () => reject(new Error("Error cargando Google Maps"));
+    document.head.appendChild(s);
+  });
+  return mapsLoader;
+}
 
 function MapPage() {
-  const { data: keyData, isLoading: keyLoading } = useMapsKey();
-  const { isLoaded } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: keyData?.key ?? "",
-  });
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
 
   const { data: cities } = useQuery({
     queryKey: ["cities-map"],
-    queryFn: async () => {
-      const { data } = await supabase.from("cities").select("id,name,country,lat,lng,description,cover_url");
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng")).data ?? [],
   });
-
   const { data: places } = useQuery({
     queryKey: ["places-map"],
-    queryFn: async () => {
-      const { data } = await supabase.from("places").select("id,name,category,lat,lng,visited,city_id");
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("places").select("id,name,category,lat,lng,visited")).data ?? [],
   });
 
-  const [selected, setSelected] = useState<any>(null);
+  const cityPoints = (cities ?? []).filter((c: any) => c.lat != null && c.lng != null);
+  const placePoints = (places ?? []).filter((p: any) => p.lat != null && p.lng != null);
 
-  const cityMarkers = useMemo(() => (cities ?? []).filter((c: any) => c.lat && c.lng), [cities]);
-  const placeMarkers = useMemo(() => (places ?? []).filter((p: any) => p.lat && p.lng), [places]);
+  useEffect(() => {
+    let cancelled = false;
+    let markers: any[] = [];
+    loadMaps().then(() => {
+      if (cancelled || !containerRef.current) return;
+      const g = (window as any).google;
+      if (!mapRef.current) {
+        mapRef.current = new g.maps.Map(containerRef.current, {
+          center: { lat: 20, lng: 0 },
+          zoom: 2,
+          streetViewControl: false,
+          mapTypeControl: false,
+        });
+      }
+      cityPoints.forEach((c: any) => {
+        markers.push(new g.maps.Marker({
+          position: { lat: Number(c.lat), lng: Number(c.lng) },
+          map: mapRef.current,
+          title: `${c.name} · ${c.country}`,
+        }));
+      });
+      placePoints.forEach((p: any) => {
+        markers.push(new g.maps.Marker({
+          position: { lat: Number(p.lat), lng: Number(p.lng) },
+          map: mapRef.current,
+          title: p.name,
+          icon: {
+            path: g.maps.SymbolPath.CIRCLE,
+            scale: 6,
+            fillColor: p.visited ? "#c97a3a" : "#999",
+            fillOpacity: 0.9,
+            strokeColor: "#fff",
+            strokeWeight: 2,
+          },
+        }));
+      });
+    }).catch((e) => console.error(e));
+    return () => {
+      cancelled = true;
+      markers.forEach((m) => m.setMap(null));
+    };
+  }, [cityPoints.length, placePoints.length]);
 
   return (
     <div className="space-y-6">
@@ -49,54 +96,11 @@ function MapPage() {
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
         <h1 className="mt-2 font-display text-4xl font-bold">Mapamundi</h1>
         <p className="mt-2 text-muted-foreground">
-          <Globe className="inline h-4 w-4" /> {cityMarkers.length} ciudades · {placeMarkers.length} lugares
+          <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades · {placePoints.length} lugares
         </p>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-border shadow-soft">
-        {keyLoading || !isLoaded || !keyData?.key ? (
-          <div className="flex h-[500px] items-center justify-center bg-secondary">
-            <p className="text-muted-foreground">{!keyData?.key && !keyLoading ? "Falta la clave de Google Maps" : "Cargando mapa…"}</p>
-          </div>
-        ) : (
-          <GoogleMap mapContainerStyle={containerStyle} center={defaultCenter} zoom={2}>
-            {cityMarkers.map((c: any) => (
-              <Marker
-                key={`c-${c.id}`}
-                position={{ lat: Number(c.lat), lng: Number(c.lng) }}
-                onClick={() => setSelected({ type: "city", ...c })}
-              />
-            ))}
-            {placeMarkers.map((p: any) => (
-              <Marker
-                key={`p-${p.id}`}
-                position={{ lat: Number(p.lat), lng: Number(p.lng) }}
-                icon={
-                  typeof google !== "undefined"
-                    ? {
-                        path: google.maps.SymbolPath.CIRCLE,
-                        scale: 6,
-                        fillColor: p.visited ? "#c97a3a" : "#999",
-                        fillOpacity: 0.9,
-                        strokeColor: "#fff",
-                        strokeWeight: 2,
-                      }
-                    : undefined
-                }
-                onClick={() => setSelected({ type: "place", ...p })}
-              />
-            ))}
-            {selected && (
-              <InfoWindow position={{ lat: Number(selected.lat), lng: Number(selected.lng) }} onCloseClick={() => setSelected(null)}>
-                <div className="min-w-[160px] p-1">
-                  <p className="font-semibold">{selected.name}</p>
-                  {selected.country && <p className="text-xs text-gray-600">{selected.country}</p>}
-                  {selected.category && <p className="text-xs text-gray-600 capitalize">{selected.category}</p>}
-                </div>
-              </InfoWindow>
-            )}
-          </GoogleMap>
-        )}
-      </div>
+      <div ref={containerRef} className="h-[calc(100vh-260px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft" />
+      {!BROWSER_KEY && <p className="text-sm text-destructive">Falta la clave del navegador de Google Maps.</p>}
       <div className="flex items-center gap-4 text-sm text-muted-foreground">
         <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-primary" /> Ciudad</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full bg-primary" /> Lugar visitado</span>
