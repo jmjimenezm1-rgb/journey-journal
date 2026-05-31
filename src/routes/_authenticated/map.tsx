@@ -8,6 +8,7 @@ import { Globe, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
+  ssr: false,
   component: MapPage,
 });
 
@@ -69,14 +70,18 @@ function MapPage() {
               <Marker
                 key={`p-${p.id}`}
                 position={{ lat: Number(p.lat), lng: Number(p.lng) }}
-                icon={{
-                  path: google.maps.SymbolPath.CIRCLE,
-                  scale: 6,
-                  fillColor: p.visited ? "#c97a3a" : "#999",
-                  fillOpacity: 0.9,
-                  strokeColor: "#fff",
-                  strokeWeight: 2,
-                }}
+                icon={
+                  typeof google !== "undefined"
+                    ? {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 6,
+                        fillColor: p.visited ? "#c97a3a" : "#999",
+                        fillOpacity: 0.9,
+                        strokeColor: "#fff",
+                        strokeWeight: 2,
+                      }
+                    : undefined
+                }
                 onClick={() => setSelected({ type: "place", ...p })}
               />
             ))}
