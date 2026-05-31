@@ -1,13 +1,15 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, LogOut } from "lucide-react";
+import { Compass, LogOut, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 
 const NAV = [
   { to: "/dashboard", label: "Panel" },
   { to: "/trips", label: "Viajes" },
   { to: "/cities", label: "Ciudades" },
+  { to: "/map", label: "Mapa" },
   { to: "/gallery", label: "Galería" },
   { to: "/profile", label: "Perfil" },
 ] as const;
@@ -15,6 +17,15 @@ const NAV = [
 export function AppHeader() {
   const navigate = useNavigate();
   const router = useRouter();
+  const { data: isAdmin } = useQuery({
+    queryKey: ["is-admin"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return false;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      return !!data;
+    },
+  });
   const logout = async () => {
     await supabase.auth.signOut();
     router.invalidate();
@@ -39,6 +50,11 @@ export function AppHeader() {
               {n.label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link to="/admin" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
+              <Shield className="h-3.5 w-3.5" /> Admin
+            </Link>
+          )}
         </nav>
         <Button variant="ghost" size="sm" onClick={logout}>
           <LogOut className="h-4 w-4" /> Salir
