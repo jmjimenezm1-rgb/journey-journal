@@ -147,8 +147,22 @@ function GalleryPage() {
             value={uploadCaption}
             onChange={(e) => setUploadCaption(e.target.value)}
             placeholder="Pie de foto (opcional)"
-            className="w-56"
+            className="w-48"
           />
+          <Select value={uploadTripId} onValueChange={setUploadTripId}>
+            <SelectTrigger className="w-36"><SelectValue placeholder="Viaje" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin viaje</SelectItem>
+              {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={uploadCityId} onValueChange={setUploadCityId}>
+            <SelectTrigger className="w-36"><SelectValue placeholder="Ciudad" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin ciudad</SelectItem>
+              {cities?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
