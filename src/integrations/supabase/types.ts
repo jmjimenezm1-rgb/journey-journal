@@ -68,6 +68,65 @@ export type Database = {
         }
         Relationships: []
       }
+      hotels: {
+        Row: {
+          address: string | null
+          booking_url: string | null
+          check_in: string | null
+          check_out: string | null
+          city_id: string | null
+          created_at: string
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+          price: number | null
+          rating: number | null
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          booking_url?: string | null
+          check_in?: string | null
+          check_out?: string | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+          price?: number | null
+          rating?: number | null
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          booking_url?: string | null
+          check_in?: string | null
+          check_out?: string | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+          price?: number | null
+          rating?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hotels_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       photos: {
         Row: {
           caption: string | null
@@ -128,6 +187,62 @@ export type Database = {
           },
         ]
       }
+      places: {
+        Row: {
+          address: string | null
+          category: Database["public"]["Enums"]["place_category"]
+          city_id: string | null
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          rating: number | null
+          user_id: string
+          visited: boolean
+        }
+        Insert: {
+          address?: string | null
+          category?: Database["public"]["Enums"]["place_category"]
+          city_id?: string | null
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          rating?: number | null
+          user_id: string
+          visited?: boolean
+        }
+        Update: {
+          address?: string | null
+          category?: Database["public"]["Enums"]["place_category"]
+          city_id?: string | null
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          rating?: number | null
+          user_id?: string
+          visited?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "places_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -160,6 +275,62 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      restaurants: {
+        Row: {
+          address: string | null
+          city_id: string | null
+          created_at: string
+          cuisine: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+          price_level: string | null
+          rating: number | null
+          user_id: string
+          visited: boolean
+        }
+        Insert: {
+          address?: string | null
+          city_id?: string | null
+          created_at?: string
+          cuisine?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+          price_level?: string | null
+          rating?: number | null
+          user_id: string
+          visited?: boolean
+        }
+        Update: {
+          address?: string | null
+          city_id?: string | null
+          created_at?: string
+          cuisine?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+          price_level?: string | null
+          rating?: number | null
+          user_id?: string
+          visited?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurants_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       trips: {
         Row: {
@@ -248,6 +419,17 @@ export type Database = {
         | "nature"
         | "museum"
         | "beach"
+        | "experience"
+        | "other"
+      place_category:
+        | "monument"
+        | "museum"
+        | "viewpoint"
+        | "park"
+        | "beach"
+        | "market"
+        | "nightlife"
+        | "shop"
         | "experience"
         | "other"
       trip_status: "planned" | "ongoing" | "finished"
@@ -385,6 +567,18 @@ export const Constants = {
         "nature",
         "museum",
         "beach",
+        "experience",
+        "other",
+      ],
+      place_category: [
+        "monument",
+        "museum",
+        "viewpoint",
+        "park",
+        "beach",
+        "market",
+        "nightlife",
+        "shop",
         "experience",
         "other",
       ],
