@@ -1,0 +1,99 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Plane, MapPin, Camera, Globe2 } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
+  component: Dashboard,
+});
+
+function Stat({ icon: Icon, label, value, to }: any) {
+  return (
+    <Link to={to} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+      <div className="flex items-center justify-between">
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
+          <Icon className="h-5 w-5" />
+        </div>
+        <span className="text-3xl font-display font-bold">{value}</span>
+      </div>
+      <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
+    </Link>
+  );
+}
+
+function Dashboard() {
+  const { data: stats } = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: async () => {
+      const [trips, cities, photos] = await Promise.all([
+        supabase.from("trips").select("id, countries", { count: "exact" }),
+        supabase.from("cities").select("id", { count: "exact", head: true }),
+        supabase.from("photos").select("id", { count: "exact", head: true }),
+      ]);
+      const countries = new Set<string>();
+      (trips.data ?? []).forEach((t: any) => (t.countries ?? []).forEach((c: string) => countries.add(c)));
+      return {
+        trips: trips.count ?? 0,
+        cities: cities.count ?? 0,
+        photos: photos.count ?? 0,
+        countries: countries.size,
+      };
+    },
+  });
+
+  const { data: recent } = useQuery({
+    queryKey: ["recent-trips"],
+    queryFn: async () => {
+      const { data } = await supabase.from("trips").select("*").order("created_at", { ascending: false }).limit(6);
+      return data ?? [];
+    },
+  });
+
+  return (
+    <div className="space-y-10">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
+        <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Buenos días, explorador</h1>
+        <p className="mt-2 text-muted-foreground">Aquí está el resumen de tu diario de viajes.</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" />
+        <Stat icon={Globe2} label="Países visitados" value={stats?.countries ?? 0} to="/trips" />
+        <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
+        <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
+      </div>
+
+      <section>
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="font-display text-2xl font-semibold">Últimos viajes</h2>
+          <Link to="/trips" className="text-sm font-medium text-primary hover:underline">Ver todos →</Link>
+        </div>
+        {recent && recent.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {recent.map((t: any) => (
+              <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+                <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                  {t.cover_url ? (
+                    <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground"><Plane className="h-8 w-8" /></div>
+                  )}
+                </div>
+                <div className="p-4">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{(t.countries ?? []).join(" · ") || "Sin país"}</p>
+                  <h3 className="mt-1 font-display text-lg font-semibold">{t.name}</h3>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border p-12 text-center">
+            <p className="text-muted-foreground">Aún no tienes viajes. <Link to="/trips" className="text-primary font-medium hover:underline">Crea el primero →</Link></p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

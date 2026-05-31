@@ -1,29 +1,98 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import { Camera, Map, BookMarked, Globe2 } from "lucide-react";
+import heroImg from "@/assets/hero-travel.jpg";
+import { Button } from "@/components/ui/button";
+import { SiteHeader } from "@/components/SiteHeader";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Atlas — Tu diario de viajes editorial" },
+      { name: "description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de viajes inspirada en las grandes revistas de exploración." },
+      { property: "og:title", content: "Atlas — Tu diario de viajes editorial" },
+      { property: "og:description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de viajes." },
     ],
   }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+        <img
+          src={heroImg}
+          alt="Viajero contemplando un valle al atardecer"
+          className="absolute inset-0 h-full w-full object-cover"
+          width={1920}
+          height={1080}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
+        <div className="relative z-10 container mx-auto flex h-full flex-col justify-end px-6 pb-24 md:pb-32">
+          <p className="mb-4 inline-block w-fit rounded-full border border-cream/30 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.2em] text-cream/90 backdrop-blur">
+            Diario de viajes · Edición 2026
+          </p>
+          <h1 className="font-display text-5xl font-bold leading-[1.05] text-cream md:text-7xl lg:text-[5.5rem] max-w-4xl">
+            Cada viaje merece <span className="italic text-accent">ser contado</span>.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/85">
+            Atlas es tu biblioteca personal de exploración: viajes, ciudades, rutas y fotografías
+            organizadas con la elegancia de una revista de viajes premium.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <Button asChild size="lg" className="text-base shadow-warm">
+              <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
+              <Link to="/login">Ya tengo cuenta</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="container mx-auto px-6 py-24 md:py-32">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Tu cuaderno digital</span>
+          <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo que viviste, en un solo lugar</h2>
+          <p className="mt-4 text-lg text-muted-foreground">
+            Olvida las notas dispersas. Atlas estructura tus viajes por países, ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
+          </p>
+        </div>
+        <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: BookMarked, title: "Biblioteca de viajes", desc: "Cada aventura como una entidad con fechas, presupuesto y etiquetas." },
+            { icon: Camera, title: "Galería inteligente", desc: "Organiza miles de fotos por viaje, ciudad o categoría." },
+            { icon: Map, title: "Ciudades y rutas", desc: "Fichas detalladas con clima, moneda y duración recomendada." },
+            { icon: Globe2, title: "Mapamundi personal", desc: "Visualiza dónde has estado y a dónde quieres ir." },
+          ].map((f) => (
+            <div key={f.title} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+              <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
+                <f.icon className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-lg font-semibold">{f.title}</h3>
+              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-border bg-secondary/40">
+        <div className="container mx-auto flex flex-col items-center gap-6 px-6 py-20 text-center">
+          <h2 className="font-display text-3xl font-bold md:text-4xl max-w-xl">Empieza tu próximo capítulo hoy</h2>
+          <p className="max-w-lg text-muted-foreground">
+            Crea una cuenta gratuita y empieza a documentar tus viajes en menos de un minuto.
+          </p>
+          <Button asChild size="lg" className="shadow-warm">
+            <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
+          </Button>
+        </div>
+      </section>
+
+      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
+        Atlas · Diario de viajes para exploradores modernos
+      </footer>
     </div>
   );
 }
