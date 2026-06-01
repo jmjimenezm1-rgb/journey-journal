@@ -25,6 +25,20 @@ export const Route = createFileRoute("/_authenticated/gallery")({
 
 const persistedHeicPhotos = new Set<string>();
 
+type TripOption = { id: string; name: string };
+type CityOption = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+type Photo = {
+  id: string;
+  trip_id: string | null;
+  city_id: string | null;
+  storage_path: string;
+  url: string;
+  caption: string | null;
+  category: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
 const CATEGORIES = [
   { value: "all", label: "Todas" },
   { value: "monument", label: "Monumentos" },
@@ -41,7 +55,7 @@ function GalleryPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("all");
   const [uploading, setUploading] = useState(false);
-  const [lightbox, setLightbox] = useState<any | null>(null);
+  const [lightbox, setLightbox] = useState<Photo | null>(null);
   const [uploadCaption, setUploadCaption] = useState("");
   const [editingCaption, setEditingCaption] = useState("");
   const [editingTripId, setEditingTripId] = useState<string>("none");
@@ -58,7 +72,7 @@ function GalleryPage() {
         .from("trips")
         .select("id,name")
         .order("created_at", { ascending: false });
-      return data ?? [];
+      return (data ?? []) as TripOption[];
     },
   });
 
@@ -69,7 +83,7 @@ function GalleryPage() {
         .from("cities")
         .select("id,name,country,lat,lng")
         .order("name");
-      return data ?? [];
+      return (data ?? []) as CityOption[];
     },
   });
 
@@ -77,10 +91,10 @@ function GalleryPage() {
     queryKey: ["photos", filter],
     queryFn: async () => {
       const base = supabase.from("photos").select("*").order("created_at", { ascending: false });
-      const q = filter !== "all" ? base.eq("category", filter as any) : base;
+      const q = filter !== "all" ? base.eq("category", filter) : base;
       const { data, error } = await q;
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as Photo[];
     },
   });
 
