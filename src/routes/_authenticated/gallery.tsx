@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Upload, Camera, X, MapPin } from "lucide-react";
 import { toast } from "sonner";
-import { HeicImage, convertHeicToJpeg, isHeicSource } from "@/components/HeicImage";
+import { HeicImage } from "@/components/HeicImage";
+import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
