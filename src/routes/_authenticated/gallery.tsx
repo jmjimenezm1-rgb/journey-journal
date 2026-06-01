@@ -15,33 +15,66 @@ export const Route = createFileRoute("/_authenticated/gallery")({
   component: GalleryPage,
 });
 
-function PhotoImg({ src, alt, className }: { src: string; alt?: string; className?: string }) {
-  const isHeic = /\.(heic|heif)(\?|$)/i.test(src);
+const heicPreviewCache = new Map<string, Promise<{ blob: Blob; url: string }>>();
+const persistedHeicPhotos = new Set<string>();
+
+function isHeicSource(value: string, mimeType = "") {
+  const cleanValue = value.split("?")[0]?.toLowerCase() ?? "";
+  return /hei(c|f)/i.test(mimeType) || cleanValue.endsWith(".heic") || cleanValue.endsWith(".heif");
+}
+
+async function convertHeicToJpeg(blob: Blob) {
+  try {
+    const { heicTo } = await import("heic-to/csp");
+    return await heicTo({ blob, type: "image/jpeg", quality: 0.9 });
+  } catch (primaryError) {
+    const heic2any = (await import("heic2any")).default;
+    const converted = await heic2any({ blob, toType: "image/jpeg", quality: 0.9 });
+    console.warn("Conversión HEIC con respaldo aplicada", primaryError);
+    return Array.isArray(converted) ? converted[0] : converted;
+  }
+}
+
+function PhotoImg({ src, alt, className, onConverted }: { src: string; alt?: string; className?: string; onConverted?: (blob: Blob) => void }) {
+  const isHeic = isHeicSource(src);
+  const onConvertedRef = useRef(onConverted);
   const [resolved, setResolved] = useState<string | null>(isHeic ? null : src);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    onConvertedRef.current = onConverted;
+  }, [onConverted]);
+
+  useEffect(() => {
     let cancelled = false;
-    let blobUrl: string | null = null;
+    setFailed(false);
     if (isHeic) {
-      (async () => {
-        try {
-          const res = await fetch(src);
-          const blob = await res.blob();
-          const heic2any = (await import("heic2any")).default;
-          const out = await heic2any({ blob, toType: "image/jpeg", quality: 0.85 });
-          const finalBlob = Array.isArray(out) ? out[0] : out;
-          if (cancelled) return;
-          blobUrl = URL.createObjectURL(finalBlob);
-          setResolved(blobUrl);
-        } catch {
+      setResolved(null);
+      const conversion = heicPreviewCache.get(src) ?? fetch(src)
+        .then((res) => {
+          if (!res.ok) throw new Error(`No se pudo descargar HEIC (${res.status})`);
+          return res.blob();
+        })
+        .then(convertHeicToJpeg)
+        .then((jpegBlob) => ({ blob: jpegBlob, url: URL.createObjectURL(jpegBlob) }));
+      heicPreviewCache.set(src, conversion);
+      conversion
+        .then(({ blob, url }) => {
+          if (!cancelled) {
+            setResolved(url);
+            onConvertedRef.current?.(blob);
+          }
+        })
+        .catch((error) => {
+          heicPreviewCache.delete(src);
+          console.error("No se pudo convertir la fotografía HEIC", error);
           if (!cancelled) setFailed(true);
-        }
-      })();
+        });
+    } else {
+      setResolved(src);
     }
     return () => {
       cancelled = true;
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [src, isHeic]);
 
@@ -117,12 +150,10 @@ function GalleryPage() {
     for (const file of files) {
       let toUpload: Blob = file;
       let ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+      const isHeic = isHeicSource(file.name, file.type);
       if (isHeic) {
         try {
-          const heic2any = (await import("heic2any")).default;
-          const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
-          toUpload = Array.isArray(converted) ? converted[0] : converted;
+          toUpload = await convertHeicToJpeg(file);
           ext = "jpg";
         } catch (err) {
           console.error("HEIC conversion failed", err);
@@ -192,6 +223,30 @@ function GalleryPage() {
     qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
+  const persistConvertedHeic = async (photo: any, jpegBlob: Blob) => {
+    if (!photo?.id || !photo?.storage_path || persistedHeicPhotos.has(photo.id)) return;
+    persistedHeicPhotos.add(photo.id);
+    const jpegPath = photo.storage_path.replace(/\.(heic|heif)$/i, ".jpg");
+    if (jpegPath === photo.storage_path) return;
+    const { error: uploadError } = await supabase.storage.from("travel-photos").upload(jpegPath, jpegBlob, {
+      upsert: true,
+      contentType: "image/jpeg",
+    });
+    if (uploadError) {
+      persistedHeicPhotos.delete(photo.id);
+      return;
+    }
+    const { data: { publicUrl } } = supabase.storage.from("travel-photos").getPublicUrl(jpegPath);
+    const { error: updateError } = await supabase.from("photos").update({ storage_path: jpegPath, url: publicUrl }).eq("id", photo.id);
+    if (updateError) {
+      persistedHeicPhotos.delete(photo.id);
+      return;
+    }
+    if (lightbox?.id === photo.id) setLightbox({ ...lightbox, storage_path: jpegPath, url: publicUrl });
+    qc.invalidateQueries({ queryKey: ["photos"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -226,7 +281,7 @@ function GalleryPage() {
               {CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <input ref={fileRef} type="file" multiple accept="image/*" className="hidden" onChange={handleUpload} />
+          <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
           <Button onClick={() => fileRef.current?.click()} disabled={uploading} className="shadow-warm">
             <Upload className="h-4 w-4" /> {uploading ? "Subiendo…" : "Subir fotos"}
           </Button>
@@ -240,7 +295,7 @@ function GalleryPage() {
             const city = cities?.find((c) => c.id === p.city_id);
             return (
               <button key={p.id} onClick={() => openLightbox(p)} className="group block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid">
-                <PhotoImg src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" />
+                <PhotoImg src={p.url} alt={p.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" onConverted={(blob) => persistConvertedHeic(p, blob)} />
                 {(p.caption || trip || city) && (
                   <div className="p-3 text-left text-sm">
                     {p.caption && <p className="line-clamp-2">{p.caption}</p>}
@@ -266,7 +321,7 @@ function GalleryPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/95 p-6" onClick={() => setLightbox(null)}>
           <button className="absolute right-6 top-6 rounded-full bg-white/10 p-2 text-cream hover:bg-white/20" onClick={() => setLightbox(null)}><X /></button>
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <PhotoImg src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
+            <PhotoImg src={lightbox.url} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" onConverted={(blob) => persistConvertedHeic(lightbox, blob)} />
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea
                 value={editingCaption}
