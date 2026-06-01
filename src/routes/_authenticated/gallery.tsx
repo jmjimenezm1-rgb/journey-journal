@@ -26,7 +26,13 @@ export const Route = createFileRoute("/_authenticated/gallery")({
 const persistedHeicPhotos = new Set<string>();
 
 type TripOption = { id: string; name: string };
-type CityOption = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+type CityOption = {
+  id: string;
+  name: string;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+};
 type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
 type Photo = {
   id: string;
