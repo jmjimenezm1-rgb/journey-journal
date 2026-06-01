@@ -29,11 +29,11 @@ function LoginPage() {
   useEffect(() => { setIsSignup(mode === "signup"); }, [mode]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/dashboard", replace: true });
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) navigate({ to: "/dashboard", replace: true });
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (s?.user) navigate({ to: "/dashboard", replace: true });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "SIGNED_IN" && s?.user) navigate({ to: "/dashboard", replace: true });
     });
     return () => subscription.unsubscribe();
   }, [navigate]);
