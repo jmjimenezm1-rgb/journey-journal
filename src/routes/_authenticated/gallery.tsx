@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -305,11 +305,11 @@ function GalleryPage() {
                 onClick={() => openLightbox(p)}
                 className="group block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
               >
-                <PhotoImg
+                <HeicImage
                   src={p.url}
                   alt={p.caption ?? ""}
                   className="block w-full h-auto transition-transform group-hover:scale-[1.02]"
-                  onConverted={(blob) => persistConvertedHeic(p, blob)}
+                  onConverted={(blob: Blob) => persistConvertedHeic(p, blob)}
                 />
                 {(p.caption || trip || city) && (
                   <div className="p-3 text-left text-sm">
@@ -349,11 +349,11 @@ function GalleryPage() {
             className="flex max-h-[92vh] w-full max-w-5xl flex-col gap-4 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <PhotoImg
+            <HeicImage
               src={lightbox.url}
               alt={lightbox.caption ?? ""}
               className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain"
-              onConverted={(blob) => persistConvertedHeic(lightbox, blob)}
+              onConverted={(blob: Blob) => persistConvertedHeic(lightbox, blob)}
             />
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea
