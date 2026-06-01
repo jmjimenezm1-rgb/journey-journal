@@ -38,6 +38,7 @@ type Photo = {
   lat: number | null;
   lng: number | null;
 };
+type PhotoCategory = Exclude<Photo["category"], null>;
 
 const CATEGORIES = [
   { value: "all", label: "Todas" },
@@ -91,7 +92,7 @@ function GalleryPage() {
     queryKey: ["photos", filter],
     queryFn: async () => {
       const base = supabase.from("photos").select("*").order("created_at", { ascending: false });
-      const q = filter !== "all" ? base.eq("category", filter) : base;
+      const q = filter !== "all" ? base.eq("category", filter as PhotoCategory) : base;
       const { data, error } = await q;
       if (error) throw error;
       return (data ?? []) as Photo[];
@@ -163,7 +164,7 @@ function GalleryPage() {
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
   };
 
-  const openLightbox = (p: any) => {
+  const openLightbox = (p: Photo) => {
     setLightbox(p);
     setEditingCaption(p.caption ?? "");
     setEditingTripId(p.trip_id ?? "none");
@@ -207,7 +208,7 @@ function GalleryPage() {
     qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
-  const persistConvertedHeic = async (photo: any, jpegBlob: Blob) => {
+  const persistConvertedHeic = async (photo: Photo, jpegBlob: Blob) => {
     if (!photo?.id || !photo?.storage_path || persistedHeicPhotos.has(photo.id)) return;
     persistedHeicPhotos.add(photo.id);
     const jpegPath = photo.storage_path.replace(/\.(heic|heif)$/i, ".jpg");
@@ -233,8 +234,9 @@ function GalleryPage() {
       persistedHeicPhotos.delete(photo.id);
       return;
     }
-    if (lightbox?.id === photo.id)
-      setLightbox({ ...lightbox, storage_path: jpegPath, url: publicUrl });
+    setLightbox((current) =>
+      current?.id === photo.id ? { ...current, storage_path: jpegPath, url: publicUrl } : current,
+    );
     qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
   };
