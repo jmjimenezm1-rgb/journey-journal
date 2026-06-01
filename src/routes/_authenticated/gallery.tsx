@@ -319,7 +319,7 @@ function GalleryPage() {
 
       {photos && photos.length > 0 ? (
         <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
-          {photos.map((p: any) => {
+          {photos.map((p) => {
             const trip = trips?.find((t) => t.id === p.trip_id);
             const city = cities?.find((c) => c.id === p.city_id);
             return (
