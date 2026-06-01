@@ -27,6 +27,7 @@ const persistedHeicPhotos = new Set<string>();
 
 type TripOption = { id: string; name: string };
 type CityOption = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
 type Photo = {
   id: string;
   trip_id: string | null;
@@ -34,11 +35,10 @@ type Photo = {
   storage_path: string;
   url: string;
   caption: string | null;
-  category: string | null;
+  category: PhotoCategory | null;
   lat: number | null;
   lng: number | null;
 };
-type PhotoCategory = Exclude<Photo["category"], null>;
 
 const CATEGORIES = [
   { value: "all", label: "Todas" },
