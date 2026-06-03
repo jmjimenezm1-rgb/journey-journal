@@ -448,16 +448,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_view_resource: {
-        Args: {
-          _owner_user_id: string
-          _resource_id: string
-          _resource_type: Database["public"]["Enums"]["shareable_resource_type"]
-          _viewer_id: string
-          _visibility: Database["public"]["Enums"]["content_visibility"]
-        }
-        Returns: boolean
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
