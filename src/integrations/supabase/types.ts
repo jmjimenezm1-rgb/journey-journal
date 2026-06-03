@@ -31,6 +31,7 @@ export type Database = {
           name: string
           recommended_days: number | null
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
         }
         Insert: {
           best_season?: string | null
@@ -48,6 +49,7 @@ export type Database = {
           name: string
           recommended_days?: number | null
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Update: {
           best_season?: string | null
@@ -65,6 +67,7 @@ export type Database = {
           name?: string
           recommended_days?: number | null
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Relationships: []
       }
@@ -84,6 +87,7 @@ export type Database = {
           price: number | null
           rating: number | null
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
         }
         Insert: {
           address?: string | null
@@ -100,6 +104,7 @@ export type Database = {
           price?: number | null
           rating?: number | null
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Update: {
           address?: string | null
@@ -116,6 +121,7 @@ export type Database = {
           price?: number | null
           rating?: number | null
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Relationships: [
           {
@@ -141,6 +147,7 @@ export type Database = {
           trip_id: string | null
           url: string
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
         }
         Insert: {
           caption?: string | null
@@ -155,6 +162,7 @@ export type Database = {
           trip_id?: string | null
           url: string
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Update: {
           caption?: string | null
@@ -169,6 +177,7 @@ export type Database = {
           trip_id?: string | null
           url?: string
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Relationships: [
           {
@@ -201,6 +210,7 @@ export type Database = {
           name: string
           rating: number | null
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
         }
         Insert: {
@@ -216,6 +226,7 @@ export type Database = {
           name: string
           rating?: number | null
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
         }
         Update: {
@@ -231,6 +242,7 @@ export type Database = {
           name?: string
           rating?: number | null
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
         }
         Relationships: [
@@ -276,6 +288,33 @@ export type Database = {
         }
         Relationships: []
       }
+      resource_access: {
+        Row: {
+          created_at: string
+          grantee_user_id: string
+          id: string
+          owner_user_id: string
+          resource_id: string
+          resource_type: Database["public"]["Enums"]["shareable_resource_type"]
+        }
+        Insert: {
+          created_at?: string
+          grantee_user_id: string
+          id?: string
+          owner_user_id: string
+          resource_id: string
+          resource_type: Database["public"]["Enums"]["shareable_resource_type"]
+        }
+        Update: {
+          created_at?: string
+          grantee_user_id?: string
+          id?: string
+          owner_user_id?: string
+          resource_id?: string
+          resource_type?: Database["public"]["Enums"]["shareable_resource_type"]
+        }
+        Relationships: []
+      }
       restaurants: {
         Row: {
           address: string | null
@@ -290,6 +329,7 @@ export type Database = {
           price_level: string | null
           rating: number | null
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
         }
         Insert: {
@@ -305,6 +345,7 @@ export type Database = {
           price_level?: string | null
           rating?: number | null
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
         }
         Update: {
@@ -320,6 +361,7 @@ export type Database = {
           price_level?: string | null
           rating?: number | null
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
         }
         Relationships: [
@@ -347,6 +389,7 @@ export type Database = {
           tags: string[]
           updated_at: string
           user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
         }
         Insert: {
           budget?: number | null
@@ -362,6 +405,7 @@ export type Database = {
           tags?: string[]
           updated_at?: string
           user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Update: {
           budget?: number | null
@@ -377,6 +421,7 @@ export type Database = {
           tags?: string[]
           updated_at?: string
           user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
         }
         Relationships: []
       }
@@ -413,6 +458,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "collaborator" | "reader"
+      content_visibility: "private" | "public"
       photo_category:
         | "monument"
         | "food"
@@ -432,6 +478,13 @@ export type Database = {
         | "shop"
         | "experience"
         | "other"
+      shareable_resource_type:
+        | "trip"
+        | "city"
+        | "photo"
+        | "place"
+        | "restaurant"
+        | "hotel"
       trip_status: "planned" | "ongoing" | "finished"
     }
     CompositeTypes: {
@@ -561,6 +614,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "collaborator", "reader"],
+      content_visibility: ["private", "public"],
       photo_category: [
         "monument",
         "food",
@@ -581,6 +635,14 @@ export const Constants = {
         "shop",
         "experience",
         "other",
+      ],
+      shareable_resource_type: [
+        "trip",
+        "city",
+        "photo",
+        "place",
+        "restaurant",
+        "hotel",
       ],
       trip_status: ["planned", "ongoing", "finished"],
     },

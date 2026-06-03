@@ -6,15 +6,9 @@ export function isHeicSource(value: string, mimeType = "") {
 }
 
 export async function convertHeicToJpeg(blob: Blob) {
-  try {
-    const { heicTo } = await import("heic-to/csp");
-    return await heicTo({ blob, type: "image/jpeg", quality: 0.9 });
-  } catch (primaryError) {
-    const heic2any = (await import("heic2any")).default;
-    const converted = await heic2any({ blob, toType: "image/jpeg", quality: 0.9 });
-    console.warn("Conversión HEIC con respaldo aplicada", primaryError);
-    return Array.isArray(converted) ? converted[0] : converted;
-  }
+  const heic2any = (await import("heic2any")).default;
+  const converted = await heic2any({ blob, toType: "image/jpeg", quality: 0.9 });
+  return Array.isArray(converted) ? converted[0] : converted;
 }
 
 export function getHeicPreview(src: string) {
