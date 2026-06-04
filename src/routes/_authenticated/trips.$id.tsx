@@ -97,7 +97,7 @@ function TripDetail() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
             {photos.map((p: any) => (
               <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
-                <img src={p.url} alt={p.caption ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
               </div>
             ))}
           </div>
