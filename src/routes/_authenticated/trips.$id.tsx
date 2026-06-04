@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane } from "lucide-react";
 import { toast } from "sonner";
+import { HeicImage } from "@/components/HeicImage";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
   head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
