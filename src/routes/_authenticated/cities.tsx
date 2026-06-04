@@ -44,6 +44,7 @@ function CitiesPage() {
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
     };
     const { error } = await supabase.from("cities").insert(payload);
     if (error) toast.error(error.message);
@@ -83,6 +84,13 @@ function CitiesPage() {
                 <div><Label htmlFor="currency">Moneda</Label><Input id="currency" name="currency" maxLength={40} placeholder="EUR" /></div>
                 <div><Label htmlFor="cost_level">Coste</Label><Input id="cost_level" name="cost_level" maxLength={40} placeholder="Medio" /></div>
                 <div><Label htmlFor="recommended_days">Días recomendados</Label><Input id="recommended_days" name="recommended_days" type="number" min="1" max="365" /></div>
+              </div>
+              <div>
+                <Label htmlFor="visibility">Visibilidad</Label>
+                <select id="visibility" name="visibility" defaultValue="private" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <option value="private">Privada (solo tú y usuarios invitados)</option>
+                  <option value="public">Pública (visible para cualquiera)</option>
+                </select>
               </div>
               <Button type="submit" className="w-full">Añadir ciudad</Button>
             </form>

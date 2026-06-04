@@ -50,6 +50,7 @@ function TripsPage() {
       description: String(fd.get("description") || "").slice(0, 2000),
       budget: fd.get("budget") ? Number(fd.get("budget")) : null,
       status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
+      visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
     };
     const { error } = await supabase.from("trips").insert(payload);
     if (error) toast.error(error.message);
@@ -94,6 +95,16 @@ function TripsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div>
+                <Label htmlFor="visibility">Visibilidad</Label>
+                <Select name="visibility" defaultValue="private">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="private">Privado (solo tú y usuarios invitados)</SelectItem>
+                    <SelectItem value="public">Público (visible para cualquiera)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div><Label htmlFor="description">Descripción</Label><Textarea id="description" name="description" rows={3} maxLength={2000} /></div>
               <Button type="submit" className="w-full">Crear viaje</Button>

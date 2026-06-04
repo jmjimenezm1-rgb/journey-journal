@@ -12,10 +12,11 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Upload, Camera, X, MapPin } from "lucide-react";
+import { Upload, Camera, X, MapPin, Share2, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
+import { ShareDialog } from "@/components/ShareDialog";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
@@ -34,6 +35,7 @@ type CityOption = {
   lng: number | null;
 };
 type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
+type Visibility = "private" | "public";
 type Photo = {
   id: string;
   trip_id: string | null;
@@ -44,6 +46,8 @@ type Photo = {
   category: PhotoCategory | null;
   lat: number | null;
   lng: number | null;
+  visibility: Visibility;
+  user_id: string;
 };
 
 const CATEGORIES = [
@@ -71,6 +75,9 @@ function GalleryPage() {
   const [saving, setSaving] = useState(false);
   const [uploadTripId, setUploadTripId] = useState<string>("none");
   const [uploadCityId, setUploadCityId] = useState<string>("none");
+  const [uploadVisibility, setUploadVisibility] = useState<Visibility>("private");
+  const [editingVisibility, setEditingVisibility] = useState<Visibility>("private");
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: trips } = useQuery({
     queryKey: ["trips-options"],
@@ -149,6 +156,7 @@ function GalleryPage() {
         caption: uploadCaption.trim() || null,
         trip_id: uploadTripId !== "none" ? uploadTripId : null,
         city_id: uploadCityId !== "none" ? uploadCityId : null,
+        visibility: uploadVisibility,
         lat:
           uploadCityId !== "none"
             ? (cities?.find((c) => c.id === uploadCityId)?.lat ?? null)
@@ -176,6 +184,7 @@ function GalleryPage() {
     setEditingTripId(p.trip_id ?? "none");
     setEditingCityId(p.city_id ?? "none");
     setEditingLocation(p.lat != null && p.lng != null ? `${p.lat}, ${p.lng}` : "");
+    setEditingVisibility(p.visibility ?? "private");
   };
 
   const savePhoto = async () => {
@@ -202,6 +211,7 @@ function GalleryPage() {
       city_id: editingCityId !== "none" ? editingCityId : null,
       lat,
       lng,
+      visibility: editingVisibility,
     };
     const { error } = await supabase.from("photos").update(update).eq("id", lightbox.id);
     setSaving(false);
@@ -274,6 +284,15 @@ function GalleryPage() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={uploadVisibility} onValueChange={(v) => setUploadVisibility(v as Visibility)}>
+            <SelectTrigger className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="private">Privada</SelectItem>
+              <SelectItem value="public">Pública</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={uploadCityId} onValueChange={setUploadCityId}>
             <SelectTrigger className="w-36">
               <SelectValue placeholder="Ciudad" />
@@ -329,7 +348,7 @@ function GalleryPage() {
                 className="group block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
               >
                 <HeicImage
-                  src={p.url}
+                  storagePath={p.storage_path}
                   alt={p.caption ?? ""}
                   className="block w-full h-auto transition-transform group-hover:scale-[1.02]"
                   onConverted={(blob: Blob) => persistConvertedHeic(p, blob)}
@@ -373,7 +392,7 @@ function GalleryPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <HeicImage
-              src={lightbox.url}
+              storagePath={lightbox.storage_path}
               alt={lightbox.caption ?? ""}
               className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain"
               onConverted={(blob: Blob) => persistConvertedHeic(lightbox, blob)}
@@ -422,14 +441,47 @@ function GalleryPage() {
                   className="bg-white/10 text-cream placeholder:text-cream/50 border-white/20"
                 />
               </div>
-              <div className="md:col-span-2 flex justify-end">
+              <Select value={editingVisibility} onValueChange={(v) => setEditingVisibility(v as Visibility)}>
+                <SelectTrigger className="bg-white/10 text-cream border-white/20">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="private">Privada</SelectItem>
+                  <SelectItem value="public">Pública</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShareOpen(true)}
+                  className="border-white/20 bg-white/10 text-cream hover:bg-white/20"
+                >
+                  <Share2 className="h-4 w-4" /> Compartir
+                </Button>
                 <Button size="sm" onClick={savePhoto} disabled={saving}>
                   {saving ? "Guardando…" : "Guardar cambios"}
                 </Button>
               </div>
+              <p className="md:col-span-2 flex items-center gap-1 text-xs text-cream/70">
+                {editingVisibility === "public" ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                {editingVisibility === "public"
+                  ? "Visible para cualquier visitante."
+                  : "Solo tú y los usuarios con acceso pueden verla."}
+              </p>
             </div>
           </div>
         </div>
+      )}
+      {lightbox && (
+        <ShareDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          resourceType="photo"
+          resourceId={lightbox.id}
+          ownerUserId={lightbox.user_id}
+        />
       )}
     </div>
   );

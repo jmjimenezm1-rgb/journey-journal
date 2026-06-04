@@ -2,8 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
+import { HeicImage } from "@/components/HeicImage";
+import { ShareDialog } from "@/components/ShareDialog";
+import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
   head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
@@ -16,6 +19,7 @@ function TripDetail() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: trip, isLoading } = useQuery({
     queryKey: ["trip", id],
@@ -42,6 +46,18 @@ function TripDetail() {
       toast.success("Viaje eliminado");
       qc.invalidateQueries({ queryKey: ["trips"] });
       navigate({ to: "/trips" });
+    }
+  };
+
+  const toggleVisibility = async () => {
+    if (!trip) return;
+    const next = trip.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("trips").update({ visibility: next }).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(next === "public" ? "Ahora es público" : "Ahora es privado");
+      qc.invalidateQueries({ queryKey: ["trip", id] });
+      qc.invalidateQueries({ queryKey: ["trips"] });
     }
   };
 
@@ -97,7 +113,7 @@ function TripDetail() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
             {photos.map((p: any) => (
               <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
-                <img src={p.url} alt={p.caption ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
               </div>
             ))}
           </div>
@@ -106,11 +122,25 @@ function TripDetail() {
         )}
       </section>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={toggleVisibility}>
+          {trip.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+          {trip.visibility === "public" ? "Público" : "Privado"}
+        </Button>
+        <Button variant="outline" onClick={() => setShareOpen(true)}>
+          <Share2 className="h-4 w-4" /> Compartir acceso
+        </Button>
         <Button variant="outline" onClick={handleDelete} className="text-destructive hover:bg-destructive/10">
           <Trash2 className="h-4 w-4" /> Eliminar viaje
         </Button>
       </div>
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        resourceType="trip"
+        resourceId={id}
+        ownerUserId={trip.user_id}
+      />
     </div>
   );
 }

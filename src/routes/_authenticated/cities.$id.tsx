@@ -8,8 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
+import { ShareDialog } from "@/components/ShareDialog";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -22,6 +23,7 @@ type PlaceCat = typeof PLACE_CATS[number];
 function CityDetail() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: city } = useQuery({
     queryKey: ["city", id],
@@ -33,16 +35,47 @@ function CityDetail() {
 
   if (!city) return <p>Cargando…</p>;
 
+  const toggleVisibility = async () => {
+    const next = city.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("cities").update({ visibility: next }).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(next === "public" ? "Ciudad pública" : "Ciudad privada");
+      qc.invalidateQueries({ queryKey: ["city", id] });
+      qc.invalidateQueries({ queryKey: ["cities"] });
+    }
+  };
+
   return (
     <div className="space-y-8">
       <Link to="/cities" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Volver a ciudades
       </Link>
       <div className="rounded-3xl border border-border bg-card p-8 shadow-soft">
-        <p className="text-xs uppercase tracking-[0.2em] text-primary">{city.country}</p>
-        <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
-        {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-primary">{city.country}</p>
+            <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
+            {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button variant="outline" size="sm" onClick={toggleVisibility}>
+              {city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              {city.visibility === "public" ? "Pública" : "Privada"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+              <Share2 className="h-4 w-4" /> Compartir
+            </Button>
+          </div>
+        </div>
       </div>
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        resourceType="city"
+        resourceId={id}
+        ownerUserId={city.user_id}
+      />
 
       <Tabs defaultValue="places">
         <TabsList>
