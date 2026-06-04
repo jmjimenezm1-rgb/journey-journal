@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Globe, MapPin } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { geocodeMissingCities } from "@/lib/geocode.functions";
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
@@ -34,11 +36,23 @@ function loadMaps(): Promise<void> {
 function MapPage() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const runBackfill = useServerFn(geocodeMissingCities);
 
-  const { data: cities } = useQuery({
+  const { data: cities, refetch: refetchCities } = useQuery({
     queryKey: ["cities-map"],
     queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng")).data ?? [],
   });
+
+  useEffect(() => {
+    if (!cities) return;
+    const missing = cities.filter((c: any) => c.lat == null || c.lng == null);
+    if (missing.length === 0) return;
+    runBackfill({}).then((r) => {
+      if (r?.updated) refetchCities();
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cities?.length]);
+
   const { data: places } = useQuery({
     queryKey: ["places-map"],
     queryFn: async () => (await supabase.from("places").select("id,name,category,lat,lng,visited")).data ?? [],
