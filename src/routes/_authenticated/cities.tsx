@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { geocodeCity } from "@/lib/geocode.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +20,7 @@ export const Route = createFileRoute("/_authenticated/cities")({
 function CitiesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const runGeocode = useServerFn(geocodeCity);
 
   const { data: cities } = useQuery({
     queryKey: ["cities"],
@@ -46,9 +49,14 @@ function CitiesPage() {
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
     };
-    const { error } = await supabase.from("cities").insert(payload);
+    const { data: inserted, error } = await supabase.from("cities").insert(payload).select("id").single();
     if (error) toast.error(error.message);
     else {
+      if (inserted?.id) {
+        runGeocode({ data: { id: inserted.id } })
+          .then(() => qc.invalidateQueries({ queryKey: ["cities-map"] }))
+          .catch(() => {});
+      }
       toast.success("Ciudad añadida");
       qc.invalidateQueries({ queryKey: ["cities"] });
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
