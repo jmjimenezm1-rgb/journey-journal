@@ -1,32 +1,61 @@
 import { useEffect, useRef, useState } from "react";
 import { clearHeicPreview, getHeicPreview, isHeicSource } from "@/lib/heic";
+import { getPhotoUrl } from "@/lib/photo-url";
 
 export function HeicImage({
   src,
+  storagePath,
   alt,
   className,
   onConverted,
 }: {
-  src: string;
+  src?: string;
+  storagePath?: string;
   alt?: string;
   className?: string;
   onConverted?: (blob: Blob) => void;
 }) {
-  const isHeic = isHeicSource(src);
+  const [signedSrc, setSignedSrc] = useState<string | null>(src ?? null);
+  const isHeic = isHeicSource(storagePath ?? signedSrc ?? src ?? "");
   const onConvertedRef = useRef(onConverted);
-  const [resolved, setResolved] = useState<string | null>(isHeic ? null : src);
+  const [resolved, setResolved] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     onConvertedRef.current = onConverted;
   }, [onConverted]);
 
+  // Resolve signed URL from storagePath if provided
+  useEffect(() => {
+    let cancelled = false;
+    if (storagePath) {
+      setSignedSrc(null);
+      getPhotoUrl(storagePath)
+        .then((url) => {
+          if (!cancelled) setSignedSrc(url);
+        })
+        .catch((err) => {
+          console.error("No se pudo firmar URL", err);
+          if (!cancelled) setFailed(true);
+        });
+    } else if (src) {
+      setSignedSrc(src);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [storagePath, src]);
+
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
+    if (!signedSrc) {
+      setResolved(null);
+      return;
+    }
     if (isHeic) {
       setResolved(null);
-      getHeicPreview(src)
+      getHeicPreview(signedSrc)
         .then(({ blob, url }) => {
           if (!cancelled) {
             setResolved(url);
@@ -34,17 +63,17 @@ export function HeicImage({
           }
         })
         .catch((error) => {
-          clearHeicPreview(src);
+          clearHeicPreview(signedSrc);
           console.error("No se pudo convertir la fotografía HEIC", error);
           if (!cancelled) setFailed(true);
         });
     } else {
-      setResolved(src);
+      setResolved(signedSrc);
     }
     return () => {
       cancelled = true;
     };
-  }, [src, isHeic]);
+  }, [signedSrc, isHeic]);
 
   if (failed) {
     return (
