@@ -12,10 +12,11 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Upload, Camera, X, MapPin } from "lucide-react";
+import { Upload, Camera, X, MapPin, Share2, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
+import { ShareDialog } from "@/components/ShareDialog";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
@@ -34,6 +35,7 @@ type CityOption = {
   lng: number | null;
 };
 type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
+type Visibility = "private" | "public";
 type Photo = {
   id: string;
   trip_id: string | null;
@@ -44,6 +46,8 @@ type Photo = {
   category: PhotoCategory | null;
   lat: number | null;
   lng: number | null;
+  visibility: Visibility;
+  user_id: string;
 };
 
 const CATEGORIES = [
@@ -71,6 +75,9 @@ function GalleryPage() {
   const [saving, setSaving] = useState(false);
   const [uploadTripId, setUploadTripId] = useState<string>("none");
   const [uploadCityId, setUploadCityId] = useState<string>("none");
+  const [uploadVisibility, setUploadVisibility] = useState<Visibility>("private");
+  const [editingVisibility, setEditingVisibility] = useState<Visibility>("private");
+  const [shareOpen, setShareOpen] = useState(false);
 
   const { data: trips } = useQuery({
     queryKey: ["trips-options"],
@@ -149,6 +156,7 @@ function GalleryPage() {
         caption: uploadCaption.trim() || null,
         trip_id: uploadTripId !== "none" ? uploadTripId : null,
         city_id: uploadCityId !== "none" ? uploadCityId : null,
+        visibility: uploadVisibility,
         lat:
           uploadCityId !== "none"
             ? (cities?.find((c) => c.id === uploadCityId)?.lat ?? null)
@@ -176,6 +184,7 @@ function GalleryPage() {
     setEditingTripId(p.trip_id ?? "none");
     setEditingCityId(p.city_id ?? "none");
     setEditingLocation(p.lat != null && p.lng != null ? `${p.lat}, ${p.lng}` : "");
+    setEditingVisibility(p.visibility ?? "private");
   };
 
   const savePhoto = async () => {
@@ -202,6 +211,7 @@ function GalleryPage() {
       city_id: editingCityId !== "none" ? editingCityId : null,
       lat,
       lng,
+      visibility: editingVisibility,
     };
     const { error } = await supabase.from("photos").update(update).eq("id", lightbox.id);
     setSaving(false);
