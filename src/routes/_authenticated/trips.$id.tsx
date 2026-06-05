@@ -6,6 +6,7 @@ import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
+import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
@@ -20,6 +21,11 @@ function TripDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
+
+  const { data: currentUserId } = useQuery({
+    queryKey: ["current-user-id"],
+    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
+  });
 
   const { data: trip, isLoading } = useQuery({
     queryKey: ["trip", id],
@@ -106,6 +112,8 @@ function TripDetail() {
           </div>
         )}
       </div>
+
+      <TripCitiesManager tripId={id} canEdit={currentUserId === trip.user_id} />
 
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
