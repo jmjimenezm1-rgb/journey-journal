@@ -113,6 +113,8 @@ function TripDetail() {
         )}
       </div>
 
+      <TripCitiesManager tripId={id} canEdit={currentUserId === trip.user_id} />
+
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
         {photos && photos.length > 0 ? (
