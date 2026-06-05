@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/cities")({
+export const Route = createFileRoute("/_authenticated/cities/")({
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
   component: CitiesPage,
 });
