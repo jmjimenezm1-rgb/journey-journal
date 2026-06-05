@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
@@ -45,7 +45,7 @@ function TripDetail() {
   const { data: photos } = useQuery({
     queryKey: ["trip-photos", id],
     queryFn: async () => {
-      const { data } = await supabase.from("photos").select("*").eq("trip_id", id).order("created_at", { ascending: false }).limit(12);
+      const { data } = await supabase.from("photos").select("*").eq("trip_id", id).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
       return data ?? [];
     },
   });
@@ -100,6 +100,23 @@ function TripDetail() {
   if (isLoading) return <p className="text-muted-foreground">Cargando…</p>;
   if (!trip) return <p>No encontrado. <Link to="/trips" className="text-primary">Volver</Link></p>;
   const canEdit = currentUserId === trip.user_id;
+  const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
+
+  const toggleFavorite = async (photo: any) => {
+    if (!canEdit) return;
+    if (photo.is_favorite) {
+      const { error } = await supabase.from("photos").update({ is_favorite: false }).eq("id", photo.id);
+      if (error) return toast.error(error.message);
+      toast.success("Quitada como portada");
+    } else {
+      const { error: e1 } = await supabase.from("photos").update({ is_favorite: false }).eq("trip_id", id).eq("is_favorite", true);
+      if (e1) return toast.error(e1.message);
+      const { error: e2 } = await supabase.from("photos").update({ is_favorite: true }).eq("id", photo.id);
+      if (e2) return toast.error(e2.message);
+      toast.success("Marcada como portada del viaje");
+    }
+    qc.invalidateQueries({ queryKey: ["trip-photos", id] });
+  };
 
   return (
     <div className="space-y-8">
@@ -109,7 +126,9 @@ function TripDetail() {
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
         <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
-          {trip.cover_url ? (
+          {favorite ? (
+            <HeicImage storagePath={favorite.storage_path} alt={trip.name} className="h-full w-full object-cover" />
+          ) : trip.cover_url ? (
             <img src={trip.cover_url} alt={trip.name} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-primary"><Plane className="h-16 w-16" /></div>
@@ -151,8 +170,22 @@ function TripDetail() {
         {photos && photos.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
             {photos.map((p: any) => (
-              <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
+              <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
                 <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(p)}
+                    aria-label={p.is_favorite ? "Quitar como portada" : "Marcar como portada"}
+                    title={p.is_favorite ? "Portada del viaje" : "Marcar como portada"}
+                    className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur transition hover:bg-background"
+                  >
+                    <Star className={`h-4 w-4 ${p.is_favorite ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
+                  </button>
+                )}
+                {p.is_favorite && (
+                  <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>
+                )}
               </div>
             ))}
           </div>

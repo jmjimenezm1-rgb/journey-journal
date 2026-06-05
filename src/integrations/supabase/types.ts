@@ -140,6 +140,7 @@ export type Database = {
           city_id: string | null
           created_at: string
           id: string
+          is_favorite: boolean
           lat: number | null
           lng: number | null
           storage_path: string
@@ -155,6 +156,7 @@ export type Database = {
           city_id?: string | null
           created_at?: string
           id?: string
+          is_favorite?: boolean
           lat?: number | null
           lng?: number | null
           storage_path: string
@@ -170,6 +172,7 @@ export type Database = {
           city_id?: string | null
           created_at?: string
           id?: string
+          is_favorite?: boolean
           lat?: number | null
           lng?: number | null
           storage_path?: string
