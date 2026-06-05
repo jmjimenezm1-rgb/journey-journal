@@ -2,12 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
   head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
@@ -21,6 +26,7 @@ function TripDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["current-user-id"],
@@ -67,8 +73,33 @@ function TripDetail() {
     }
   };
 
+  const handleEdit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      name: String(fd.get("name") || "").slice(0, 120),
+      countries: String(fd.get("countries") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      start_date: (fd.get("start_date") as string) || null,
+      end_date: (fd.get("end_date") as string) || null,
+      description: String(fd.get("description") || "").slice(0, 2000),
+      budget: fd.get("budget") ? Number(fd.get("budget")) : null,
+      status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
+      visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
+      tags: String(fd.get("tags") || "").split(",").map((s) => s.trim()).filter(Boolean),
+    };
+    const { error } = await supabase.from("trips").update(payload).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Viaje actualizado");
+      qc.invalidateQueries({ queryKey: ["trip", id] });
+      qc.invalidateQueries({ queryKey: ["trips"] });
+      setEditOpen(false);
+    }
+  };
+
   if (isLoading) return <p className="text-muted-foreground">Cargando…</p>;
   if (!trip) return <p>No encontrado. <Link to="/trips" className="text-primary">Volver</Link></p>;
+  const canEdit = currentUserId === trip.user_id;
 
   return (
     <div className="space-y-8">
@@ -113,7 +144,7 @@ function TripDetail() {
         )}
       </div>
 
-      <TripCitiesManager tripId={id} canEdit={currentUserId === trip.user_id} />
+      <TripCitiesManager tripId={id} canEdit={canEdit} />
 
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
@@ -131,6 +162,11 @@ function TripDetail() {
       </section>
 
       <div className="flex flex-wrap justify-end gap-2">
+        {canEdit && (
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" /> Editar
+          </Button>
+        )}
         <Button variant="outline" onClick={toggleVisibility}>
           {trip.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
           {trip.visibility === "public" ? "Público" : "Privado"}
@@ -149,6 +185,46 @@ function TripDetail() {
         resourceId={id}
         ownerUserId={trip.user_id}
       />
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle className="font-display text-2xl">Editar viaje</DialogTitle></DialogHeader>
+          <form onSubmit={handleEdit} className="space-y-4">
+            <div><Label htmlFor="e-name">Nombre</Label><Input id="e-name" name="name" required maxLength={120} defaultValue={trip.name} /></div>
+            <div><Label htmlFor="e-countries">Países (separados por coma)</Label><Input id="e-countries" name="countries" maxLength={200} defaultValue={trip.countries?.join(", ") ?? ""} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="e-start">Inicio</Label><Input id="e-start" name="start_date" type="date" defaultValue={trip.start_date ?? ""} /></div>
+              <div><Label htmlFor="e-end">Fin</Label><Input id="e-end" name="end_date" type="date" defaultValue={trip.end_date ?? ""} /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="e-budget">Presupuesto (€)</Label><Input id="e-budget" name="budget" type="number" min="0" step="0.01" defaultValue={trip.budget ?? ""} /></div>
+              <div>
+                <Label htmlFor="e-status">Estado</Label>
+                <Select name="status" defaultValue={trip.status}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="planned">Planificado</SelectItem>
+                    <SelectItem value="ongoing">En curso</SelectItem>
+                    <SelectItem value="finished">Finalizado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="e-visibility">Visibilidad</Label>
+              <Select name="visibility" defaultValue={trip.visibility}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="private">Privado</SelectItem>
+                  <SelectItem value="public">Público</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div><Label htmlFor="e-tags">Etiquetas (separadas por coma)</Label><Input id="e-tags" name="tags" maxLength={200} defaultValue={trip.tags?.join(", ") ?? ""} /></div>
+            <div><Label htmlFor="e-description">Descripción</Label><Textarea id="e-description" name="description" rows={3} maxLength={2000} defaultValue={trip.description ?? ""} /></div>
+            <Button type="submit" className="w-full">Guardar cambios</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
