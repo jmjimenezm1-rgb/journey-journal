@@ -374,6 +374,48 @@ export type Database = {
           },
         ]
       }
+      trip_cities: {
+        Row: {
+          city_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          position: number
+          trip_id: string
+        }
+        Insert: {
+          city_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          position?: number
+          trip_id: string
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          position?: number
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_cities_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_cities_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trips: {
         Row: {
           budget: number | null
