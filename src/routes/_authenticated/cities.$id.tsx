@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 
@@ -24,6 +24,7 @@ function CityDetail() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const { data: city } = useQuery({
     queryKey: ["city", id],
@@ -46,6 +47,42 @@ function CityDetail() {
     }
   };
 
+  const handleEdit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      name: String(fd.get("name") || "").slice(0, 120),
+      country: String(fd.get("country") || "").slice(0, 80),
+      description: String(fd.get("description") || "").slice(0, 2000) || null,
+      best_season: String(fd.get("best_season") || "").slice(0, 80) || null,
+      climate: String(fd.get("climate") || "").slice(0, 80) || null,
+      language: String(fd.get("language") || "").slice(0, 80) || null,
+      currency: String(fd.get("currency") || "").slice(0, 40) || null,
+      cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
+      recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+    };
+    const { error } = await supabase.from("cities").update(payload).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Ciudad actualizada");
+      qc.invalidateQueries({ queryKey: ["city", id] });
+      qc.invalidateQueries({ queryKey: ["cities"] });
+      qc.invalidateQueries({ queryKey: ["cities-map"] });
+      setEditOpen(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("¿Eliminar esta ciudad y todo su contenido?")) return;
+    const { error } = await supabase.from("cities").delete().eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Ciudad eliminada");
+      qc.invalidateQueries({ queryKey: ["cities"] });
+      window.location.href = "/cities";
+    }
+  };
+
   return (
     <div className="space-y-8">
       <Link to="/cities" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
@@ -59,12 +96,18 @@ function CityDetail() {
             {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
           </div>
           <div className="flex flex-col gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+              <Pencil className="h-4 w-4" /> Editar
+            </Button>
             <Button variant="outline" size="sm" onClick={toggleVisibility}>
               {city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
               {city.visibility === "public" ? "Pública" : "Privada"}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
               <Share2 className="h-4 w-4" /> Compartir
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleDelete} className="text-destructive">
+              <Trash2 className="h-4 w-4" /> Eliminar
             </Button>
           </div>
         </div>
@@ -76,6 +119,28 @@ function CityDetail() {
         resourceId={id}
         ownerUserId={city.user_id}
       />
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle className="font-display text-2xl">Editar ciudad</DialogTitle></DialogHeader>
+          <form onSubmit={handleEdit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="e-name">Nombre</Label><Input id="e-name" name="name" required maxLength={120} defaultValue={city.name ?? ""} /></div>
+              <div><Label htmlFor="e-country">País</Label><Input id="e-country" name="country" required maxLength={80} defaultValue={city.country ?? ""} /></div>
+            </div>
+            <div><Label htmlFor="e-description">Descripción</Label><Textarea id="e-description" name="description" rows={3} maxLength={2000} defaultValue={city.description ?? ""} /></div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <div><Label htmlFor="e-best_season">Mejor época</Label><Input id="e-best_season" name="best_season" maxLength={80} defaultValue={city.best_season ?? ""} /></div>
+              <div><Label htmlFor="e-climate">Clima</Label><Input id="e-climate" name="climate" maxLength={80} defaultValue={city.climate ?? ""} /></div>
+              <div><Label htmlFor="e-language">Idioma</Label><Input id="e-language" name="language" maxLength={80} defaultValue={city.language ?? ""} /></div>
+              <div><Label htmlFor="e-currency">Moneda</Label><Input id="e-currency" name="currency" maxLength={40} defaultValue={city.currency ?? ""} /></div>
+              <div><Label htmlFor="e-cost_level">Coste</Label><Input id="e-cost_level" name="cost_level" maxLength={40} defaultValue={city.cost_level ?? ""} /></div>
+              <div><Label htmlFor="e-recommended_days">Días recomendados</Label><Input id="e-recommended_days" name="recommended_days" type="number" min="1" max="365" defaultValue={city.recommended_days ?? ""} /></div>
+            </div>
+            <Button type="submit" className="w-full">Guardar cambios</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Tabs defaultValue="places">
         <TabsList>
