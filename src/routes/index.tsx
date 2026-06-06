@@ -62,18 +62,18 @@ function Index() {
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: BookMarked, title: "Biblioteca de viajes", desc: "Cada aventura como una entidad con fechas, presupuesto y etiquetas." },
-            { icon: Camera, title: "Galería inteligente", desc: "Organiza miles de fotos por viaje, ciudad o categoría." },
-            { icon: Map, title: "Ciudades y rutas", desc: "Fichas detalladas con clima, moneda y duración recomendada." },
-            { icon: Globe2, title: "Mapamundi personal", desc: "Visualiza dónde has estado y a dónde quieres ir." },
+            { icon: BookMarked, title: "Biblioteca de viajes", desc: "Cada aventura como una entidad con fechas, presupuesto y etiquetas.", to: "/explore/trips" as const },
+            { icon: Camera, title: "Galería inteligente", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const },
+            { icon: Map, title: "Ciudades y rutas", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const },
+            { icon: Globe2, title: "Mapamundi personal", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const },
           ].map((f) => (
-            <div key={f.title} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+            <Link key={f.title} to={f.to} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
               <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                 <f.icon className="h-5 w-5" />
               </div>
               <h3 className="font-display text-lg font-semibold">{f.title}</h3>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-            </div>
+            </Link>
           ))}
         </div>
       </section>
