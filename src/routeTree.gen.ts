@@ -12,6 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ExploreTripsRouteImport } from './routes/explore.trips'
+import { Route as ExploreMapRouteImport } from './routes/explore.map'
+import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
+import { Route as ExploreCitiesRouteImport } from './routes/explore.cities'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
@@ -34,6 +38,26 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreTripsRoute = ExploreTripsRouteImport.update({
+  id: '/explore/trips',
+  path: '/explore/trips',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreMapRoute = ExploreMapRouteImport.update({
+  id: '/explore/map',
+  path: '/explore/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
+  id: '/explore/gallery',
+  path: '/explore/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCitiesRoute = ExploreCitiesRouteImport.update({
+  id: '/explore/cities',
+  path: '/explore/cities',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -91,6 +115,10 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/gallery': typeof ExploreGalleryRoute
+  '/explore/map': typeof ExploreMapRoute
+  '/explore/trips': typeof ExploreTripsRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -104,6 +132,10 @@ export interface FileRoutesByTo {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/gallery': typeof ExploreGalleryRoute
+  '/explore/map': typeof ExploreMapRoute
+  '/explore/trips': typeof ExploreTripsRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
@@ -119,6 +151,10 @@ export interface FileRoutesById {
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/gallery': typeof ExploreGalleryRoute
+  '/explore/map': typeof ExploreMapRoute
+  '/explore/trips': typeof ExploreTripsRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -134,6 +170,10 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/map'
     | '/profile'
+    | '/explore/cities'
+    | '/explore/gallery'
+    | '/explore/map'
+    | '/explore/trips'
     | '/cities/$id'
     | '/trips/$id'
     | '/cities/'
@@ -147,6 +187,10 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/map'
     | '/profile'
+    | '/explore/cities'
+    | '/explore/gallery'
+    | '/explore/map'
+    | '/explore/trips'
     | '/cities/$id'
     | '/trips/$id'
     | '/cities'
@@ -161,6 +205,10 @@ export interface FileRouteTypes {
     | '/_authenticated/gallery'
     | '/_authenticated/map'
     | '/_authenticated/profile'
+    | '/explore/cities'
+    | '/explore/gallery'
+    | '/explore/map'
+    | '/explore/trips'
     | '/_authenticated/cities/$id'
     | '/_authenticated/trips/$id'
     | '/_authenticated/cities/'
@@ -171,6 +219,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ExploreCitiesRoute: typeof ExploreCitiesRoute
+  ExploreGalleryRoute: typeof ExploreGalleryRoute
+  ExploreMapRoute: typeof ExploreMapRoute
+  ExploreTripsRoute: typeof ExploreTripsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -194,6 +246,34 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/trips': {
+      id: '/explore/trips'
+      path: '/explore/trips'
+      fullPath: '/explore/trips'
+      preLoaderRoute: typeof ExploreTripsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/map': {
+      id: '/explore/map'
+      path: '/explore/map'
+      fullPath: '/explore/map'
+      preLoaderRoute: typeof ExploreMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/gallery': {
+      id: '/explore/gallery'
+      path: '/explore/gallery'
+      fullPath: '/explore/gallery'
+      preLoaderRoute: typeof ExploreGalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/cities': {
+      id: '/explore/cities'
+      path: '/explore/cities'
+      fullPath: '/explore/cities'
+      preLoaderRoute: typeof ExploreCitiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/profile': {
@@ -293,6 +373,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  ExploreCitiesRoute: ExploreCitiesRoute,
+  ExploreGalleryRoute: ExploreGalleryRoute,
+  ExploreMapRoute: ExploreMapRoute,
+  ExploreTripsRoute: ExploreTripsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
