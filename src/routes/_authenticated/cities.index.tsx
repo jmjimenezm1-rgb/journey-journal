@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
 import { toast } from "sonner";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
@@ -48,6 +49,7 @@ function CitiesPage() {
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { data: inserted, error } = await supabase.from("cities").insert(payload).select("id").single();
     if (error) toast.error(error.message);
@@ -100,6 +102,14 @@ function CitiesPage() {
                   <option value="public">Pública (visible para cualquiera)</option>
                 </select>
               </div>
+              <div>
+                <Label htmlFor="relevance">Categoría</Label>
+                <select id="relevance" name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => (
+                    <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
+                  ))}
+                </select>
+              </div>
               <Button type="submit" className="w-full">Añadir ciudad</Button>
             </form>
           </DialogContent>
@@ -107,23 +117,30 @@ function CitiesPage() {
       </div>
 
       {cities && cities.length > 0 ? (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {cities.map((c: any) => (
-            <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="block rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
-                  <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
-                </div>
+        <div className="space-y-10">
+          {groupByRelevance(cities as any[]).map((group) => (
+            <section key={group.key}>
+              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
+              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((c: any) => (
+                  <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="block rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
+                        <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
+                      </div>
+                    </div>
+                    {c.description && <p className="mt-3 text-sm text-foreground/80 line-clamp-3">{c.description}</p>}
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                      {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
+                      {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
+                      {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
+                      {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+                    </div>
+                  </Link>
+                ))}
               </div>
-              {c.description && <p className="mt-3 text-sm text-foreground/80 line-clamp-3">{c.description}</p>}
-              <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
-                {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
-                {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
-                {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
-              </div>
-            </Link>
+            </section>
           ))}
         </div>
       ) : (
