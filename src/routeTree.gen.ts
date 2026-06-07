@@ -14,17 +14,17 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExploreMapRouteImport } from './routes/explore.map'
 import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
+import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
+import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
+import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
+import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
-import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
 import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
 import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
-import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
-import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
 import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 
@@ -52,6 +52,26 @@ const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
   path: '/explore/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreTripsIndexRoute = ExploreTripsIndexRouteImport.update({
+  id: '/explore/trips/',
+  path: '/explore/trips/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCitiesIndexRoute = ExploreCitiesIndexRouteImport.update({
+  id: '/explore/cities/',
+  path: '/explore/cities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreTripsIdRoute = ExploreTripsIdRouteImport.update({
+  id: '/explore/trips/$id',
+  path: '/explore/trips/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
+  id: '/explore/cities/$id',
+  path: '/explore/cities/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -77,16 +97,6 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ExploreTripsIndexRoute = ExploreTripsIndexRouteImport.update({
-  id: '/explore/trips/',
-  path: '/explore/trips/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreCitiesIndexRoute = ExploreCitiesIndexRouteImport.update({
-  id: '/explore/cities/',
-  path: '/explore/cities/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedTripsIndexRoute = AuthenticatedTripsIndexRouteImport.update({
   id: '/trips/',
   path: '/trips/',
@@ -98,16 +108,6 @@ const AuthenticatedCitiesIndexRoute =
     path: '/cities/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ExploreTripsIdRoute = ExploreTripsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ExploreTripsRoute,
-} as any)
-const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ExploreCitiesRoute,
-} as any)
 const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
   id: '/trips/$id',
   path: '/trips/$id',
@@ -133,10 +133,10 @@ export interface FileRoutesByFullPath {
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
-  '/cities/': typeof AuthenticatedCitiesIndexRoute
-  '/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
+  '/cities/': typeof AuthenticatedCitiesIndexRoute
+  '/trips/': typeof AuthenticatedTripsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -152,10 +152,10 @@ export interface FileRoutesByTo {
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
-  '/cities': typeof AuthenticatedCitiesIndexRoute
-  '/trips': typeof AuthenticatedTripsIndexRoute
   '/explore/cities': typeof ExploreCitiesIndexRoute
   '/explore/trips': typeof ExploreTripsIndexRoute
+  '/cities': typeof AuthenticatedCitiesIndexRoute
+  '/trips': typeof AuthenticatedTripsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -173,10 +173,10 @@ export interface FileRoutesById {
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
-  '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
-  '/_authenticated/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
+  '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
+  '/_authenticated/trips/': typeof AuthenticatedTripsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -194,10 +194,10 @@ export interface FileRouteTypes {
     | '/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
-    | '/cities/'
-    | '/trips/'
     | '/explore/cities/'
     | '/explore/trips/'
+    | '/cities/'
+    | '/trips/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -213,10 +213,10 @@ export interface FileRouteTypes {
     | '/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
-    | '/cities'
-    | '/trips'
     | '/explore/cities'
     | '/explore/trips'
+    | '/cities'
+    | '/trips'
   id:
     | '__root__'
     | '/'
@@ -233,10 +233,10 @@ export interface FileRouteTypes {
     | '/_authenticated/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
-    | '/_authenticated/cities/'
-    | '/_authenticated/trips/'
     | '/explore/cities/'
     | '/explore/trips/'
+    | '/_authenticated/cities/'
+    | '/_authenticated/trips/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -247,6 +247,8 @@ export interface RootRouteChildren {
   ExploreMapRoute: typeof ExploreMapRoute
   ExploreCitiesIndexRoute: typeof ExploreCitiesIndexRoute
   ExploreTripsIndexRoute: typeof ExploreTripsIndexRoute
+  ExploreCitiesIdRoute: typeof ExploreCitiesIdRoute
+  ExploreTripsIdRoute: typeof ExploreTripsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -286,6 +288,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreGalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore/trips/': {
+      id: '/explore/trips/'
+      path: '/explore/trips'
+      fullPath: '/explore/trips/'
+      preLoaderRoute: typeof ExploreTripsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/cities/': {
+      id: '/explore/cities/'
+      path: '/explore/cities'
+      fullPath: '/explore/cities/'
+      preLoaderRoute: typeof ExploreCitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/trips/$id': {
+      id: '/explore/trips/$id'
+      path: '/explore/trips/$id'
+      fullPath: '/explore/trips/$id'
+      preLoaderRoute: typeof ExploreTripsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/cities/$id': {
+      id: '/explore/cities/$id'
+      path: '/explore/cities/$id'
+      fullPath: '/explore/cities/$id'
+      preLoaderRoute: typeof ExploreCitiesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
@@ -321,20 +351,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/explore/trips/': {
-      id: '/explore/trips/'
-      path: '/explore/trips'
-      fullPath: '/explore/trips/'
-      preLoaderRoute: typeof ExploreTripsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/explore/cities/': {
-      id: '/explore/cities/'
-      path: '/explore/cities'
-      fullPath: '/explore/cities/'
-      preLoaderRoute: typeof ExploreCitiesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/trips/': {
       id: '/_authenticated/trips/'
       path: '/trips'
@@ -348,20 +364,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/cities/'
       preLoaderRoute: typeof AuthenticatedCitiesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/explore/trips/$id': {
-      id: '/explore/trips/$id'
-      path: '/$id'
-      fullPath: '/explore/trips/$id'
-      preLoaderRoute: typeof ExploreTripsIdRouteImport
-      parentRoute: typeof ExploreTripsRoute
-    }
-    '/explore/cities/$id': {
-      id: '/explore/cities/$id'
-      path: '/$id'
-      fullPath: '/explore/cities/$id'
-      preLoaderRoute: typeof ExploreCitiesIdRouteImport
-      parentRoute: typeof ExploreCitiesRoute
     }
     '/_authenticated/trips/$id': {
       id: '/_authenticated/trips/$id'
@@ -415,17 +417,9 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreMapRoute: ExploreMapRoute,
   ExploreCitiesIndexRoute: ExploreCitiesIndexRoute,
   ExploreTripsIndexRoute: ExploreTripsIndexRoute,
+  ExploreCitiesIdRoute: ExploreCitiesIdRoute,
+  ExploreTripsIdRoute: ExploreTripsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
