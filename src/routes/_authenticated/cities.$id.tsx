@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -60,6 +61,7 @@ function CityDetail() {
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("cities").update(payload).eq("id", id);
     if (error) toast.error(error.message);
@@ -96,6 +98,11 @@ function CityDetail() {
             {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
           </div>
           <div className="flex flex-col gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/map" search={{ city: id } as any}>
+                <Globe2 className="h-4 w-4" /> Ver en mapa
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Pencil className="h-4 w-4" /> Editar
             </Button>
@@ -136,6 +143,14 @@ function CityDetail() {
               <div><Label htmlFor="e-currency">Moneda</Label><Input id="e-currency" name="currency" maxLength={40} defaultValue={city.currency ?? ""} /></div>
               <div><Label htmlFor="e-cost_level">Coste</Label><Input id="e-cost_level" name="cost_level" maxLength={40} defaultValue={city.cost_level ?? ""} /></div>
               <div><Label htmlFor="e-recommended_days">Días recomendados</Label><Input id="e-recommended_days" name="recommended_days" type="number" min="1" max="365" defaultValue={city.recommended_days ?? ""} /></div>
+            </div>
+            <div>
+              <Label htmlFor="e-relevance">Categoría</Label>
+              <select id="e-relevance" name="relevance" defaultValue={(city as any).relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                {RELEVANCE_VALUES.map((v) => (
+                  <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
+                ))}
+              </select>
             </div>
             <Button type="submit" className="w-full">Guardar cambios</Button>
           </form>
