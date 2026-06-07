@@ -414,6 +414,7 @@ function HotelsSection({ cityId }: { cityId: string }) {
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       notes: String(fd.get("notes") || "").slice(0, 1000) || null,
       booking_url: String(fd.get("booking_url") || "").slice(0, 500) || null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("hotels").insert(payload);
     if (error) toast.error(error.message);
@@ -445,6 +446,11 @@ function HotelsSection({ cityId }: { cityId: string }) {
                 <div><Label>Valoración</Label><Input name="rating" type="number" min={0} max={5} /></div>
               </div>
               <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} /></div>
+              <div><Label>Relevancia</Label>
+                <select name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+                </select>
+              </div>
               <div><Label>URL reserva</Label><Input name="booking_url" type="url" maxLength={500} /></div>
               <Button type="submit" className="w-full">Guardar</Button>
             </form>
@@ -452,24 +458,31 @@ function HotelsSection({ cityId }: { cityId: string }) {
         </Dialog>
       </div>
       {items && items.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((h: any) => (
-            <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-semibold">{h.name}</h3>
-                  {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
-                </div>
-                <Rating value={h.rating} />
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((h: any) => (
+                  <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{h.name}</h3>
+                        {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
+                      </div>
+                      <Rating value={h.rating} />
+                    </div>
+                    {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
+                    {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
+                    {h.notes && <p className="mt-1 text-sm text-foreground/80">{h.notes}</p>}
+                    <div className="mt-3 flex items-center justify-between">
+                      {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
+                      <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
-              {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
-              {h.notes && <p className="mt-1 text-sm text-foreground/80">{h.notes}</p>}
-              <div className="mt-3 flex items-center justify-between">
-                {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
-                <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-              </div>
-            </article>
+            </div>
           ))}
         </div>
       ) : <EmptyState text="Aún no hay hoteles." />}
