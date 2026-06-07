@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Plane, MapPin } from "lucide-react";
 import { toast } from "sonner";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
@@ -51,6 +52,7 @@ function TripsPage() {
       budget: fd.get("budget") ? Number(fd.get("budget")) : null,
       status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("trips").insert(payload);
     if (error) toast.error(error.message);
@@ -106,6 +108,17 @@ function TripsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label htmlFor="relevance">Categoría</Label>
+                <Select name="relevance" defaultValue="otros">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {RELEVANCE_VALUES.map((v) => (
+                      <SelectItem key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div><Label htmlFor="description">Descripción</Label><Textarea id="description" name="description" rows={3} maxLength={2000} /></div>
               <Button type="submit" className="w-full">Crear viaje</Button>
             </form>
@@ -116,27 +129,34 @@ function TripsPage() {
       {isLoading ? (
         <p className="text-muted-foreground">Cargando…</p>
       ) : trips && trips.length > 0 ? (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {trips.map((t: any) => (
-            <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
-              <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                {t.cover_url ? (
-                  <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
-                )}
+        <div className="space-y-10">
+          {groupByRelevance(trips as any[]).map((group) => (
+            <section key={group.key}>
+              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
+              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((t: any) => (
+                  <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+                    <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                      {t.cover_url ? (
+                        <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
+                      )}
+                    </div>
+                    <div className="p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+                        {t.start_date && <span className="text-xs text-muted-foreground">{new Date(t.start_date).getFullYear()}</span>}
+                      </div>
+                      <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
+                      {t.countries?.length > 0 && (
+                        <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{t.countries.join(" · ")}</p>
+                      )}
+                    </div>
+                  </Link>
+                ))}
               </div>
-              <div className="p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
-                  {t.start_date && <span className="text-xs text-muted-foreground">{new Date(t.start_date).getFullYear()}</span>}
-                </div>
-                <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
-                {t.countries?.length > 0 && (
-                  <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{t.countries.join(" · ")}</p>
-                )}
-              </div>
-            </Link>
+            </section>
           ))}
         </div>
       ) : (

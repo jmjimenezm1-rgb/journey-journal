@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -60,6 +61,7 @@ function CityDetail() {
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("cities").update(payload).eq("id", id);
     if (error) toast.error(error.message);
@@ -96,6 +98,11 @@ function CityDetail() {
             {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
           </div>
           <div className="flex flex-col gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/map" search={{ city: id } as any}>
+                <Globe2 className="h-4 w-4" /> Ver en mapa
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Pencil className="h-4 w-4" /> Editar
             </Button>
@@ -136,6 +143,14 @@ function CityDetail() {
               <div><Label htmlFor="e-currency">Moneda</Label><Input id="e-currency" name="currency" maxLength={40} defaultValue={city.currency ?? ""} /></div>
               <div><Label htmlFor="e-cost_level">Coste</Label><Input id="e-cost_level" name="cost_level" maxLength={40} defaultValue={city.cost_level ?? ""} /></div>
               <div><Label htmlFor="e-recommended_days">Días recomendados</Label><Input id="e-recommended_days" name="recommended_days" type="number" min="1" max="365" defaultValue={city.recommended_days ?? ""} /></div>
+            </div>
+            <div>
+              <Label htmlFor="e-relevance">Categoría</Label>
+              <select id="e-relevance" name="relevance" defaultValue={(city as any).relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                {RELEVANCE_VALUES.map((v) => (
+                  <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
+                ))}
+              </select>
             </div>
             <Button type="submit" className="w-full">Guardar cambios</Button>
           </form>
@@ -196,6 +211,7 @@ function PlacesSection({ cityId }: { cityId: string }) {
       lng: fd.get("lng") ? Number(fd.get("lng")) : null,
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       visited: fd.get("visited") === "on",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("places").insert(payload);
     if (error) toast.error(error.message);
@@ -231,6 +247,11 @@ function PlacesSection({ cityId }: { cityId: string }) {
                 </div>
                 <div><Label>Valoración (0-5)</Label><Input name="rating" type="number" min={0} max={5} /></div>
               </div>
+              <div><Label>Relevancia</Label>
+                <select name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+                </select>
+              </div>
               <div><Label>Dirección</Label><Input name="address" maxLength={240} /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Latitud</Label><Input name="lat" type="number" step="any" /></div>
@@ -244,25 +265,32 @@ function PlacesSection({ cityId }: { cityId: string }) {
         </Dialog>
       </div>
       {items && items.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((p: any) => (
-            <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
-                </div>
-                <Rating value={p.rating} />
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((p: any) => (
+                  <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{p.name}</h3>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+                      </div>
+                      <Rating value={p.rating} />
+                    </div>
+                    {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
+                    {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+                    <div className="mt-3 flex justify-between">
+                      <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}>
+                        <Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
-              {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
-              <div className="mt-3 flex justify-between">
-                <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}>
-                  <Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-              </div>
-            </article>
+            </div>
           ))}
         </div>
       ) : <EmptyState text="Aún no hay lugares para esta ciudad." />}
@@ -292,6 +320,7 @@ function RestaurantsSection({ cityId }: { cityId: string }) {
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       notes: String(fd.get("notes") || "").slice(0, 1000) || null,
       visited: fd.get("visited") === "on",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("restaurants").insert(payload);
     if (error) toast.error(error.message);
@@ -319,6 +348,11 @@ function RestaurantsSection({ cityId }: { cityId: string }) {
                 <div><Label>Valoración</Label><Input name="rating" type="number" min={0} max={5} /></div>
               </div>
               <div><Label>Dirección</Label><Input name="address" maxLength={240} /></div>
+              <div><Label>Relevancia</Label>
+                <select name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+                </select>
+              </div>
               <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} /></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" /> Ya visitado</label>
               <Button type="submit" className="w-full">Guardar</Button>
@@ -327,22 +361,29 @@ function RestaurantsSection({ cityId }: { cityId: string }) {
         </Dialog>
       </div>
       {items && items.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((r: any) => (
-            <article key={r.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-semibold">{r.name}</h3>
-                  <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
-                </div>
-                <Rating value={r.rating} />
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((r: any) => (
+                  <article key={r.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{r.name}</h3>
+                        <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <Rating value={r.rating} />
+                    </div>
+                    {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
+                    {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
+                    <div className="mt-3 flex justify-end">
+                      <Button size="sm" variant="ghost" onClick={() => del(r.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
-              {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
-              <div className="mt-3 flex justify-end">
-                <Button size="sm" variant="ghost" onClick={() => del(r.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-              </div>
-            </article>
+            </div>
           ))}
         </div>
       ) : <EmptyState text="Aún no hay restaurantes." />}
@@ -373,6 +414,7 @@ function HotelsSection({ cityId }: { cityId: string }) {
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       notes: String(fd.get("notes") || "").slice(0, 1000) || null,
       booking_url: String(fd.get("booking_url") || "").slice(0, 500) || null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("hotels").insert(payload);
     if (error) toast.error(error.message);
@@ -404,6 +446,11 @@ function HotelsSection({ cityId }: { cityId: string }) {
                 <div><Label>Valoración</Label><Input name="rating" type="number" min={0} max={5} /></div>
               </div>
               <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} /></div>
+              <div><Label>Relevancia</Label>
+                <select name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+                </select>
+              </div>
               <div><Label>URL reserva</Label><Input name="booking_url" type="url" maxLength={500} /></div>
               <Button type="submit" className="w-full">Guardar</Button>
             </form>
@@ -411,24 +458,31 @@ function HotelsSection({ cityId }: { cityId: string }) {
         </Dialog>
       </div>
       {items && items.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((h: any) => (
-            <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-semibold">{h.name}</h3>
-                  {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
-                </div>
-                <Rating value={h.rating} />
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((h: any) => (
+                  <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{h.name}</h3>
+                        {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
+                      </div>
+                      <Rating value={h.rating} />
+                    </div>
+                    {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
+                    {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
+                    {h.notes && <p className="mt-1 text-sm text-foreground/80">{h.notes}</p>}
+                    <div className="mt-3 flex items-center justify-between">
+                      {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
+                      <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
-              {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
-              {h.notes && <p className="mt-1 text-sm text-foreground/80">{h.notes}</p>}
-              <div className="mt-3 flex items-center justify-between">
-                {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
-                <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-              </div>
-            </article>
+            </div>
           ))}
         </div>
       ) : <EmptyState text="Aún no hay hoteles." />}

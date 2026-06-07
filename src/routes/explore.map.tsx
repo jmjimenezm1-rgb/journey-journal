@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,10 @@ import { Globe } from "lucide-react";
 export const Route = createFileRoute("/explore/map")({
   head: () => ({ meta: [{ title: "Mapa público · Atlas" }] }),
   ssr: false,
+  validateSearch: (s: Record<string, unknown>) => ({
+    trip: typeof s.trip === "string" ? s.trip : undefined,
+    city: typeof s.city === "string" ? s.city : undefined,
+  }),
   component: PublicMapPage,
 });
 
@@ -33,16 +37,30 @@ function loadMaps(): Promise<void> {
 }
 
 function PublicMapPage() {
+  const { trip: tripFilter, city: cityFilter } = Route.useSearch();
+  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
 
-  const { data: cities } = useQuery({
-    queryKey: ["public-cities-map"],
+  const { data: tripCityIds } = useQuery({
+    queryKey: ["public-trip-city-ids", tripFilter],
+    enabled: !!tripFilter,
     queryFn: async () =>
-      (await supabase
-        .from("cities")
-        .select("id,name,country,lat,lng")
-        .eq("visibility", "public")).data ?? [],
+      (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [],
+  });
+
+  const { data: cities } = useQuery({
+    queryKey: ["public-cities-map", tripFilter, cityFilter, tripCityIds],
+    enabled: !tripFilter || !!tripCityIds,
+    queryFn: async () => {
+      let q = supabase.from("cities").select("id,name,country,lat,lng").eq("visibility", "public");
+      if (cityFilter) q = q.eq("id", cityFilter);
+      else if (tripFilter) {
+        if (!tripCityIds || tripCityIds.length === 0) return [];
+        q = q.in("id", tripCityIds);
+      }
+      return (await q).data ?? [];
+    },
   });
 
   const cityPoints = (cities ?? []).filter((c: any) => c.lat != null && c.lng != null);
@@ -63,13 +81,13 @@ function PublicMapPage() {
           });
         }
         cityPoints.forEach((c: any) => {
-          markers.push(
-            new g.maps.Marker({
+          const m = new g.maps.Marker({
               position: { lat: Number(c.lat), lng: Number(c.lng) },
               map: mapRef.current,
               title: `${c.name} · ${c.country}`,
-            }),
-          );
+          });
+          m.addListener("click", () => navigate({ to: "/explore/cities/$id", params: { id: c.id } }));
+          markers.push(m);
         });
       })
       .catch((e) => console.error(e));
@@ -85,9 +103,14 @@ function PublicMapPage() {
         <SiteHeader />
         <div className="container mx-auto px-6 pb-12 pt-28">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
-          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">Mapamundi público</h1>
+          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
+            Mapamundi{tripFilter ? " · viaje" : cityFilter ? " · ciudad" : " público"}
+          </h1>
           <p className="mt-3 max-w-2xl text-cream/75">
             <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades compartidas
+            {(tripFilter || cityFilter) && (
+              <> · <a href="/explore/map" className="underline">Ver todo</a></>
+            )}
           </p>
         </div>
       </div>

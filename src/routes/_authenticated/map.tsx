@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,10 @@ import { geocodeMissingCities } from "@/lib/geocode.functions";
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
   ssr: false,
+  validateSearch: (s: Record<string, unknown>) => ({
+    trip: typeof s.trip === "string" ? s.trip : undefined,
+    city: typeof s.city === "string" ? s.city : undefined,
+  }),
   component: MapPage,
 });
 
@@ -34,13 +38,31 @@ function loadMaps(): Promise<void> {
 }
 
 function MapPage() {
+  const { trip: tripFilter, city: cityFilter } = Route.useSearch();
+  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
   const runBackfill = useServerFn(geocodeMissingCities);
 
+  const { data: tripCityIds } = useQuery({
+    queryKey: ["trip-city-ids", tripFilter],
+    enabled: !!tripFilter,
+    queryFn: async () =>
+      (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [],
+  });
+
   const { data: cities, refetch: refetchCities } = useQuery({
-    queryKey: ["cities-map"],
-    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng")).data ?? [],
+    queryKey: ["cities-map", tripFilter, cityFilter, tripCityIds],
+    queryFn: async () => {
+      let q = supabase.from("cities").select("id,name,country,lat,lng");
+      if (cityFilter) q = q.eq("id", cityFilter);
+      else if (tripFilter) {
+        if (!tripCityIds || tripCityIds.length === 0) return [];
+        q = q.in("id", tripCityIds);
+      }
+      return (await q).data ?? [];
+    },
+    enabled: !tripFilter || !!tripCityIds,
   });
 
   useEffect(() => {
@@ -54,8 +76,17 @@ function MapPage() {
   }, [cities?.length]);
 
   const { data: places } = useQuery({
-    queryKey: ["places-map"],
-    queryFn: async () => (await supabase.from("places").select("id,name,category,lat,lng,visited")).data ?? [],
+    queryKey: ["places-map", cityFilter, tripFilter, tripCityIds],
+    queryFn: async () => {
+      let q = supabase.from("places").select("id,name,category,lat,lng,visited,city_id");
+      if (cityFilter) q = q.eq("city_id", cityFilter);
+      else if (tripFilter) {
+        if (!tripCityIds || tripCityIds.length === 0) return [];
+        q = q.in("city_id", tripCityIds);
+      }
+      return (await q).data ?? [];
+    },
+    enabled: !tripFilter || !!tripCityIds,
   });
 
   const cityPoints = (cities ?? []).filter((c: any) => c.lat != null && c.lng != null);
@@ -76,11 +107,13 @@ function MapPage() {
         });
       }
       cityPoints.forEach((c: any) => {
-        markers.push(new g.maps.Marker({
+        const m = new g.maps.Marker({
           position: { lat: Number(c.lat), lng: Number(c.lng) },
           map: mapRef.current,
           title: `${c.name} · ${c.country}`,
-        }));
+        });
+        m.addListener("click", () => navigate({ to: "/cities/$id", params: { id: c.id } }));
+        markers.push(m);
       });
       placePoints.forEach((p: any) => {
         markers.push(new g.maps.Marker({
@@ -108,9 +141,17 @@ function MapPage() {
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
-        <h1 className="mt-2 font-display text-4xl font-bold">Mapamundi</h1>
+        <h1 className="mt-2 font-display text-4xl font-bold">
+          Mapamundi{tripFilter ? " · viaje" : cityFilter ? " · ciudad" : ""}
+        </h1>
         <p className="mt-2 text-muted-foreground">
           <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades · {placePoints.length} lugares
+          {(tripFilter || cityFilter) && (
+            <>
+              {" · "}
+              <a href="/map" className="text-primary hover:underline">Ver todo</a>
+            </>
+          )}
         </p>
       </div>
       <div ref={containerRef} className="h-[calc(100vh-260px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft" />

@@ -30,6 +30,7 @@ export type Database = {
           lng: number | null
           name: string
           recommended_days: number | null
+          relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
         }
@@ -48,6 +49,7 @@ export type Database = {
           lng?: number | null
           name: string
           recommended_days?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
         }
@@ -66,6 +68,7 @@ export type Database = {
           lng?: number | null
           name?: string
           recommended_days?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
         }
@@ -86,6 +89,7 @@ export type Database = {
           notes: string | null
           price: number | null
           rating: number | null
+          relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
         }
@@ -103,6 +107,7 @@ export type Database = {
           notes?: string | null
           price?: number | null
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
         }
@@ -120,6 +125,7 @@ export type Database = {
           notes?: string | null
           price?: number | null
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
         }
@@ -212,6 +218,7 @@ export type Database = {
           lng: number | null
           name: string
           rating: number | null
+          relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
@@ -228,6 +235,7 @@ export type Database = {
           lng?: number | null
           name: string
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -244,6 +252,7 @@ export type Database = {
           lng?: number | null
           name?: string
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -331,6 +340,7 @@ export type Database = {
           notes: string | null
           price_level: string | null
           rating: number | null
+          relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
@@ -347,6 +357,7 @@ export type Database = {
           notes?: string | null
           price_level?: string | null
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -363,6 +374,7 @@ export type Database = {
           notes?: string | null
           price_level?: string | null
           rating?: number | null
+          relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -429,6 +441,7 @@ export type Database = {
           end_date: string | null
           id: string
           name: string
+          relevance: Database["public"]["Enums"]["relevance"]
           start_date: string | null
           status: Database["public"]["Enums"]["trip_status"]
           tags: string[]
@@ -445,6 +458,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           name: string
+          relevance?: Database["public"]["Enums"]["relevance"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
           tags?: string[]
@@ -461,6 +475,7 @@ export type Database = {
           end_date?: string | null
           id?: string
           name?: string
+          relevance?: Database["public"]["Enums"]["relevance"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
           tags?: string[]
@@ -523,6 +538,12 @@ export type Database = {
         | "shop"
         | "experience"
         | "other"
+      relevance:
+        | "imprescindible"
+        | "muy_interesante"
+        | "interesante"
+        | "recomendable"
+        | "otros"
       shareable_resource_type:
         | "trip"
         | "city"
@@ -680,6 +701,13 @@ export const Constants = {
         "shop",
         "experience",
         "other",
+      ],
+      relevance: [
+        "imprescindible",
+        "muy_interesante",
+        "interesante",
+        "recomendable",
+        "otros",
       ],
       shareable_resource_type: [
         "trip",
