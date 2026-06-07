@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star, Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR } from "@/lib/relevance";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
   head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
@@ -86,6 +87,7 @@ function TripDetail() {
       status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       tags: String(fd.get("tags") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("trips").update(payload).eq("id", id);
     if (error) toast.error(error.message);
@@ -195,6 +197,11 @@ function TripDetail() {
       </section>
 
       <div className="flex flex-wrap justify-end gap-2">
+        <Button asChild variant="outline">
+          <Link to="/map" search={{ trip: id } as any}>
+            <Globe2 className="h-4 w-4" /> Ver en mapa
+          </Link>
+        </Button>
         {canEdit && (
           <Button variant="outline" onClick={() => setEditOpen(true)}>
             <Pencil className="h-4 w-4" /> Editar
@@ -249,6 +256,17 @@ function TripDetail() {
                 <SelectContent>
                   <SelectItem value="private">Privado</SelectItem>
                   <SelectItem value="public">Público</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="e-relevance">Categoría</Label>
+              <Select name="relevance" defaultValue={(trip as any).relevance ?? "otros"}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {RELEVANCE_VALUES.map((v) => (
+                    <SelectItem key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
