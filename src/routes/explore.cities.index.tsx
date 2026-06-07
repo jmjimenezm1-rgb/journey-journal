@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 
-export const Route = createFileRoute("/explore/cities")({
+export const Route = createFileRoute("/explore/cities/")({
   head: () => ({ meta: [{ title: "Ciudades públicas · Atlas" }] }),
   ssr: false,
   component: PublicCitiesPage,

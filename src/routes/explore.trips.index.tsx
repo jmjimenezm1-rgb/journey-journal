@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Plane, MapPin } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 
-export const Route = createFileRoute("/explore/trips")({
+export const Route = createFileRoute("/explore/trips/")({
   head: () => ({ meta: [{ title: "Viajes públicos · Atlas" }] }),
   ssr: false,
   component: PublicTripsPage,
