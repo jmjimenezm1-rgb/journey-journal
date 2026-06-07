@@ -1,0 +1,150 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { SiteHeader } from "@/components/SiteHeader";
+import { HeicImage } from "@/components/HeicImage";
+import { ArrowLeft, Calendar, MapPin, Plane, Wallet, Globe2 } from "lucide-react";
+
+export const Route = createFileRoute("/explore/trips/$id")({
+  head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
+  ssr: false,
+  component: PublicTripDetail,
+});
+
+const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
+
+function PublicTripDetail() {
+  const { id } = Route.useParams();
+
+  const { data: trip, isLoading } = useQuery({
+    queryKey: ["public-trip", id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("trips").select("*").eq("id", id).eq("visibility", "public").maybeSingle();
+      return data;
+    },
+  });
+
+  const { data: photos } = useQuery({
+    queryKey: ["public-trip-photos", id],
+    queryFn: async () => (await supabase.from("photos").select("*")
+      .eq("trip_id", id).eq("visibility", "public")
+      .order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(18)).data ?? [],
+  });
+
+  const { data: tripCities } = useQuery({
+    queryKey: ["public-trip-cities", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("trip_cities")
+        .select("position, cities(id,name,country,visibility)")
+        .eq("trip_id", id).order("position");
+      return (data ?? []) as any[];
+    },
+  });
+
+  if (isLoading) return <div className="min-h-screen bg-background"><SiteHeader /><p className="container mx-auto px-6 pt-32 text-muted-foreground">Cargando…</p></div>;
+  if (!trip) return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <div className="container mx-auto px-6 pt-32 text-center">
+        <p className="text-muted-foreground">Este viaje no existe o no es público.</p>
+        <Link to="/explore/trips" className="mt-4 inline-block text-primary underline">Ver viajes públicos</Link>
+      </div>
+    </div>
+  );
+
+  const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <div className="bg-ink">
+        <div className="container mx-auto px-6 pb-12 pt-28">
+          <Link to="/explore/trips" className="inline-flex items-center gap-2 text-sm text-cream/80 hover:text-cream">
+            <ArrowLeft className="h-4 w-4" /> Volver a viajes
+          </Link>
+        </div>
+      </div>
+      <main className="container mx-auto -mt-6 px-6 pb-16">
+        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+          <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
+            {favorite ? (
+              <HeicImage storagePath={favorite.storage_path} alt={trip.name} className="h-full w-full object-cover" />
+            ) : trip.cover_url ? (
+              <img src={trip.cover_url} alt={trip.name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-primary"><Plane className="h-16 w-16" /></div>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/70 to-transparent" />
+            <div className="absolute bottom-0 left-0 p-8">
+              <span className="rounded-full bg-cream/90 px-3 py-1 text-xs font-medium text-ink">{STATUS_LABEL[trip.status]}</span>
+              <h1 className="mt-3 font-display text-4xl font-bold text-cream md:text-5xl">{trip.name}</h1>
+              {trip.countries?.length > 0 && (
+                <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
+              )}
+            </div>
+          </div>
+          <div className="grid gap-6 p-8 md:grid-cols-3">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Fechas</p>
+              <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"} {trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString()}` : ""}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Presupuesto</p>
+              <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget ? `${trip.budget} €` : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
+              <p className="mt-1 font-medium">{trip.tags?.length ? trip.tags.join(", ") : "—"}</p>
+            </div>
+          </div>
+          {trip.description && (
+            <div className="border-t border-border px-8 py-6">
+              <p className="leading-relaxed text-foreground/90">{trip.description}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 flex justify-end">
+          <Link to="/explore/map" search={{ trip: id } as any} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent">
+            <Globe2 className="h-4 w-4" /> Ver ciudades en el mapa
+          </Link>
+        </div>
+
+        {tripCities && tripCities.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-4 font-display text-2xl font-semibold">Itinerario</h2>
+            <ol className="space-y-2">
+              {tripCities.map((r: any, idx: number) => (
+                <li key={r.position} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{idx + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    {r.cities?.visibility === "public" ? (
+                      <Link to="/explore/cities/$id" params={{ id: r.cities.id }} className="block truncate font-medium hover:text-primary">{r.cities.name}</Link>
+                    ) : (
+                      <span className="truncate font-medium text-muted-foreground">{r.cities?.name ?? "Ciudad"}</span>
+                    )}
+                    {r.cities?.country && <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.cities.country}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {photos && photos.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+              {photos.map((p: any) => (
+                <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
+                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
