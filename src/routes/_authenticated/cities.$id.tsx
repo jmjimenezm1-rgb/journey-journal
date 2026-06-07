@@ -211,6 +211,7 @@ function PlacesSection({ cityId }: { cityId: string }) {
       lng: fd.get("lng") ? Number(fd.get("lng")) : null,
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       visited: fd.get("visited") === "on",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
     const { error } = await supabase.from("places").insert(payload);
     if (error) toast.error(error.message);
@@ -246,6 +247,11 @@ function PlacesSection({ cityId }: { cityId: string }) {
                 </div>
                 <div><Label>Valoración (0-5)</Label><Input name="rating" type="number" min={0} max={5} /></div>
               </div>
+              <div><Label>Relevancia</Label>
+                <select name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+                </select>
+              </div>
               <div><Label>Dirección</Label><Input name="address" maxLength={240} /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Latitud</Label><Input name="lat" type="number" step="any" /></div>
@@ -259,25 +265,32 @@ function PlacesSection({ cityId }: { cityId: string }) {
         </Dialog>
       </div>
       {items && items.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((p: any) => (
-            <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
-                </div>
-                <Rating value={p.rating} />
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((p: any) => (
+                  <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{p.name}</h3>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+                      </div>
+                      <Rating value={p.rating} />
+                    </div>
+                    {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
+                    {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+                    <div className="mt-3 flex justify-between">
+                      <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}>
+                        <Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
-              {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
-              <div className="mt-3 flex justify-between">
-                <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}>
-                  <Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-              </div>
-            </article>
+            </div>
           ))}
         </div>
       ) : <EmptyState text="Aún no hay lugares para esta ciudad." />}
