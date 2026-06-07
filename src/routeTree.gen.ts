@@ -24,6 +24,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
 import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
+import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
 import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 
@@ -102,6 +103,11 @@ const ExploreTripsIdRoute = ExploreTripsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ExploreTripsRoute,
 } as any)
+const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ExploreCitiesRoute,
+} as any)
 const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
   id: '/trips/$id',
   path: '/trips/$id',
@@ -121,12 +127,13 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/cities': typeof ExploreCitiesRouteWithChildren
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/explore/trips': typeof ExploreTripsRouteWithChildren
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
   '/trips/': typeof AuthenticatedTripsIndexRoute
@@ -139,12 +146,13 @@ export interface FileRoutesByTo {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/cities': typeof ExploreCitiesRouteWithChildren
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/explore/trips': typeof ExploreTripsRouteWithChildren
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
   '/trips': typeof AuthenticatedTripsIndexRoute
@@ -159,12 +167,13 @@ export interface FileRoutesById {
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
-  '/explore/cities': typeof ExploreCitiesRoute
+  '/explore/cities': typeof ExploreCitiesRouteWithChildren
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/explore/trips': typeof ExploreTripsRouteWithChildren
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
   '/_authenticated/trips/': typeof AuthenticatedTripsIndexRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/explore/trips'
     | '/cities/$id'
     | '/trips/$id'
+    | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities/'
     | '/trips/'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/explore/trips'
     | '/cities/$id'
     | '/trips/$id'
+    | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities'
     | '/trips'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/explore/trips'
     | '/_authenticated/cities/$id'
     | '/_authenticated/trips/$id'
+    | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/_authenticated/cities/'
     | '/_authenticated/trips/'
@@ -231,7 +243,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
-  ExploreCitiesRoute: typeof ExploreCitiesRoute
+  ExploreCitiesRoute: typeof ExploreCitiesRouteWithChildren
   ExploreGalleryRoute: typeof ExploreGalleryRoute
   ExploreMapRoute: typeof ExploreMapRoute
   ExploreTripsRoute: typeof ExploreTripsRouteWithChildren
@@ -344,6 +356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreTripsIdRouteImport
       parentRoute: typeof ExploreTripsRoute
     }
+    '/explore/cities/$id': {
+      id: '/explore/cities/$id'
+      path: '/$id'
+      fullPath: '/explore/cities/$id'
+      preLoaderRoute: typeof ExploreCitiesIdRouteImport
+      parentRoute: typeof ExploreCitiesRoute
+    }
     '/_authenticated/trips/$id': {
       id: '/_authenticated/trips/$id'
       path: '/trips/$id'
@@ -388,6 +407,18 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ExploreCitiesRouteChildren {
+  ExploreCitiesIdRoute: typeof ExploreCitiesIdRoute
+}
+
+const ExploreCitiesRouteChildren: ExploreCitiesRouteChildren = {
+  ExploreCitiesIdRoute: ExploreCitiesIdRoute,
+}
+
+const ExploreCitiesRouteWithChildren = ExploreCitiesRoute._addFileChildren(
+  ExploreCitiesRouteChildren,
+)
+
 interface ExploreTripsRouteChildren {
   ExploreTripsIdRoute: typeof ExploreTripsIdRoute
 }
@@ -404,7 +435,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
-  ExploreCitiesRoute: ExploreCitiesRoute,
+  ExploreCitiesRoute: ExploreCitiesRouteWithChildren,
   ExploreGalleryRoute: ExploreGalleryRoute,
   ExploreMapRoute: ExploreMapRoute,
   ExploreTripsRoute: ExploreTripsRouteWithChildren,

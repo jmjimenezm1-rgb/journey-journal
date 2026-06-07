@@ -1,0 +1,153 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { SiteHeader } from "@/components/SiteHeader";
+import { HeicImage } from "@/components/HeicImage";
+import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
+import { groupByRelevance } from "@/lib/relevance";
+
+export const Route = createFileRoute("/explore/cities/$id")({
+  head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
+  ssr: false,
+  component: PublicCityDetail,
+});
+
+function Rating({ value }: { value: number | null }) {
+  if (!value) return null;
+  return (
+    <span className="flex items-center gap-0.5 text-amber-accent">
+      {Array.from({ length: value }).map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-current" />)}
+    </span>
+  );
+}
+
+function PublicCityDetail() {
+  const { id } = Route.useParams();
+
+  const { data: city, isLoading } = useQuery({
+    queryKey: ["public-city", id],
+    queryFn: async () => (await supabase.from("cities").select("*").eq("id", id).eq("visibility", "public").maybeSingle()).data,
+  });
+
+  const { data: places } = useQuery({
+    queryKey: ["public-city-places", id],
+    queryFn: async () => (await supabase.from("places").select("*").eq("city_id", id)).data ?? [],
+  });
+  const { data: restaurants } = useQuery({
+    queryKey: ["public-city-restaurants", id],
+    queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", id)).data ?? [],
+  });
+  const { data: hotels } = useQuery({
+    queryKey: ["public-city-hotels", id],
+    queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", id)).data ?? [],
+  });
+  const { data: photos } = useQuery({
+    queryKey: ["public-city-photos", id],
+    queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
+  });
+
+  if (isLoading) return <div className="min-h-screen bg-background"><SiteHeader /><p className="container mx-auto px-6 pt-32 text-muted-foreground">Cargando…</p></div>;
+  if (!city) return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <div className="container mx-auto px-6 pt-32 text-center">
+        <p className="text-muted-foreground">Esta ciudad no existe o no es pública.</p>
+        <Link to="/explore/cities" className="mt-4 inline-block text-primary underline">Ver ciudades públicas</Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <div className="bg-ink">
+        <div className="container mx-auto px-6 pb-12 pt-28">
+          <Link to="/explore/cities" className="inline-flex items-center gap-2 text-sm text-cream/80 hover:text-cream">
+            <ArrowLeft className="h-4 w-4" /> Volver a ciudades
+          </Link>
+          <p className="mt-6 text-xs uppercase tracking-[0.2em] text-accent">{city.country}</p>
+          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">{city.name}</h1>
+        </div>
+      </div>
+      <main className="container mx-auto px-6 py-12">
+        {city.description && <p className="mb-6 max-w-3xl leading-relaxed text-foreground/85">{city.description}</p>}
+        <div className="mb-8 grid grid-cols-2 gap-3 text-sm text-muted-foreground md:grid-cols-4">
+          {city.best_season && <span className="flex items-center gap-1.5"><Sun className="h-4 w-4" />{city.best_season}</span>}
+          {city.currency && <span className="flex items-center gap-1.5"><Coins className="h-4 w-4" />{city.currency}</span>}
+          {city.language && <span className="flex items-center gap-1.5"><Languages className="h-4 w-4" />{city.language}</span>}
+          {city.recommended_days && <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" />{city.recommended_days} días</span>}
+        </div>
+
+        <div className="mb-10 flex justify-end">
+          <Link to="/explore/map" search={{ city: id } as any} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent">
+            <Globe2 className="h-4 w-4" /> Ver lugares en el mapa
+          </Link>
+        </div>
+
+        <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} render={(p: any) => (
+          <>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+            {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
+            {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+          </>
+        )} />
+
+        <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} render={(r: any) => (
+          <>
+            <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
+            {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
+            {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
+          </>
+        )} />
+
+        <Section title="Hoteles" icon={<HotelIcon className="h-5 w-5" />} items={hotels ?? []} render={(h: any) => (
+          <>
+            {h.address && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
+            {h.notes && <p className="mt-2 text-sm text-foreground/80">{h.notes}</p>}
+          </>
+        )} />
+
+        {photos && photos.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+              {photos.map((p: any) => (
+                <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
+                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Section({ title, icon, items, render }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode }) {
+  if (!items || items.length === 0) return null;
+  const groups = groupByRelevance(items);
+  return (
+    <section className="mt-10">
+      <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold">{icon}{title}</h2>
+      <div className="space-y-6">
+        {groups.map((g) => (
+          <div key={g.key}>
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</h3>
+            <div className="grid gap-3 md:grid-cols-2">
+              {g.items.map((it: any) => (
+                <article key={it.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="font-display text-lg font-semibold">{it.name}</h4>
+                    <Rating value={it.rating ?? null} />
+                  </div>
+                  {render(it)}
+                </article>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
