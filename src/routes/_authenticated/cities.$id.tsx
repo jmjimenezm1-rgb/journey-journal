@@ -1,0 +1,621 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon } from "lucide-react";
+import { toast } from "sonner";
+import { ShareDialog } from "@/components/ShareDialog";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import { GooglePlacePicker } from "@/components/GooglePlacePicker";
+import type { PlaceSuggestion } from "@/lib/places.functions";
+import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { HeicImage } from "@/components/HeicImage";
+
+export const Route = createFileRoute("/_authenticated/cities/$id")({
+  head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
+  component: CityDetail,
+});
+
+const PLACE_CATS = ["monument","museum","viewpoint","park","beach","market","nightlife","shop","experience","other"] as const;
+type PlaceCat = typeof PLACE_CATS[number];
+
+function useUserId() {
+  const { data } = useQuery({
+    queryKey: ["user-id"],
+    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
+  });
+  return data;
+}
+
+function Rating({ value }: { value: number | null }) {
+  if (!value) return null;
+  return (
+    <span className="flex items-center gap-0.5 text-amber-accent">
+      {Array.from({ length: value }).map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-current" />)}
+    </span>
+  );
+}
+
+function GoogleMeta({ item }: { item: any }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {typeof item.google_rating === "number" && <span className="text-amber-accent">★ {Number(item.google_rating).toFixed(1)} Google</span>}
+      {item.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{item.phone}</span>}
+      {item.website && <a href={item.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><LinkIcon className="h-3 w-3" />web</a>}
+      {item.google_maps_url && <a href={item.google_maps_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3 w-3" />Google Maps</a>}
+    </div>
+  );
+}
+
+function CityDetail() {
+  const { id } = Route.useParams();
+  const qc = useQueryClient();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editG, setEditG] = useState<PlaceSuggestion | null>(null);
+
+  const { data: city } = useQuery({
+    queryKey: ["city", id],
+    queryFn: async () => (await supabase.from("cities").select("*").eq("id", id).maybeSingle()).data,
+  });
+
+  const { data: photos } = useQuery({
+    queryKey: ["city-photos", id],
+    queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [],
+  });
+
+  if (!city) return <p>Cargando…</p>;
+
+  const cover = (photos ?? []).find((p: any) => p.is_cover) ?? null;
+  const cityBias = city.lat != null && city.lng != null ? { lat: Number(city.lat), lng: Number(city.lng) } : null;
+
+  const toggleVisibility = async () => {
+    const next = city.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("cities").update({ visibility: next }).eq("id", id);
+    if (error) toast.error(error.message);
+    else { toast.success(next === "public" ? "Ciudad pública" : "Ciudad privada"); qc.invalidateQueries({ queryKey: ["city", id] }); qc.invalidateQueries({ queryKey: ["cities"] }); }
+  };
+
+  const handleEdit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const payload: any = {
+      name: String(fd.get("name") || "").slice(0, 120),
+      country: String(fd.get("country") || "").slice(0, 80),
+      description: String(fd.get("description") || "").slice(0, 2000) || null,
+      best_season: String(fd.get("best_season") || "").slice(0, 80) || null,
+      climate: String(fd.get("climate") || "").slice(0, 80) || null,
+      language: String(fd.get("language") || "").slice(0, 80) || null,
+      currency: String(fd.get("currency") || "").slice(0, 40) || null,
+      cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
+      recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
+      cover_url: String(fd.get("cover_url") || "").slice(0, 500) || null,
+    };
+    if (editG) {
+      payload.lat = editG.lat; payload.lng = editG.lng;
+      payload.address = editG.address; payload.google_place_id = editG.id;
+      payload.google_maps_url = editG.googleMapsUri; payload.google_rating = editG.rating;
+    }
+    const { error } = await supabase.from("cities").update(payload).eq("id", id);
+    if (error) toast.error(error.message);
+    else { toast.success("Ciudad actualizada"); qc.invalidateQueries({ queryKey: ["city", id] }); qc.invalidateQueries({ queryKey: ["cities"] }); qc.invalidateQueries({ queryKey: ["cities-map"] }); setEditOpen(false); setEditG(null); }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("¿Eliminar esta ciudad y todo su contenido?")) return;
+    const { error } = await supabase.from("cities").delete().eq("id", id);
+    if (error) toast.error(error.message);
+    else { toast.success("Ciudad eliminada"); window.location.href = "/cities"; }
+  };
+
+  const toggleCover = async (photo: any) => {
+    if (photo.is_cover) {
+      await supabase.from("photos").update({ is_cover: false }).eq("id", photo.id);
+      toast.success("Portada quitada");
+    } else {
+      await supabase.from("photos").update({ is_cover: false }).eq("city_id", id).eq("is_cover", true);
+      const { error } = await supabase.from("photos").update({ is_cover: true }).eq("id", photo.id);
+      if (error) return toast.error(error.message);
+      toast.success("Portada de la ciudad actualizada");
+    }
+    qc.invalidateQueries({ queryKey: ["city-photos", id] });
+  };
+
+  return (
+    <div className="space-y-8">
+      <Link to="/cities" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Volver a ciudades
+      </Link>
+
+      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+        {(cover || city.cover_url) && (
+          <div className="relative aspect-[21/9] bg-secondary">
+            {cover ? (
+              <HeicImage storagePath={cover.storage_path} alt={city.name} className="h-full w-full object-cover" />
+            ) : (
+              <img src={city.cover_url!} alt={city.name} className="h-full w-full object-cover" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/60 to-transparent" />
+          </div>
+        )}
+        <div className="flex items-start justify-between gap-3 p-8">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-primary">{city.country}</p>
+            <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
+            {city.description && <p className="mt-3 max-w-2xl text-foreground/80">{city.description}</p>}
+            {city.address && <p className="mt-2 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{city.address}</p>}
+            <GoogleMeta item={city} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button asChild variant="outline" size="sm"><Link to="/map" search={{ city: id } as any}><Globe2 className="h-4 w-4" /> Ver en mapa</Link></Button>
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" /> Editar</Button>
+            <Button variant="outline" size="sm" onClick={toggleVisibility}>{city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />} {city.visibility === "public" ? "Pública" : "Privada"}</Button>
+            <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" /> Compartir</Button>
+            <Button variant="outline" size="sm" onClick={handleDelete} className="text-destructive"><Trash2 className="h-4 w-4" /> Eliminar</Button>
+          </div>
+        </div>
+      </div>
+
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} resourceType="city" resourceId={id} ownerUserId={city.user_id} />
+
+      <Dialog open={editOpen} onOpenChange={(o) => { setEditOpen(o); if (!o) setEditG(null); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="font-display text-2xl">Editar ciudad</DialogTitle></DialogHeader>
+          <form onSubmit={handleEdit} className="space-y-4">
+            <GooglePlacePicker label="Actualizar ubicación desde Google Maps" placeholder="Buscar ciudad…" onSelect={setEditG} />
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>Nombre</Label><Input name="name" required maxLength={120} defaultValue={city.name ?? ""} /></div>
+              <div><Label>País</Label><Input name="country" required maxLength={80} defaultValue={city.country ?? ""} /></div>
+            </div>
+            <div><Label>Descripción</Label><Textarea name="description" rows={3} maxLength={2000} defaultValue={city.description ?? ""} /></div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <div><Label>Mejor época</Label><Input name="best_season" maxLength={80} defaultValue={city.best_season ?? ""} /></div>
+              <div><Label>Clima</Label><Input name="climate" maxLength={80} defaultValue={city.climate ?? ""} /></div>
+              <div><Label>Idioma</Label><Input name="language" maxLength={80} defaultValue={city.language ?? ""} /></div>
+              <div><Label>Moneda</Label><Input name="currency" maxLength={40} defaultValue={city.currency ?? ""} /></div>
+              <div><Label>Coste</Label><Input name="cost_level" maxLength={40} defaultValue={city.cost_level ?? ""} /></div>
+              <div><Label>Días recomendados</Label><Input name="recommended_days" type="number" min="1" max="365" defaultValue={city.recommended_days ?? ""} /></div>
+            </div>
+            <div><Label>URL de portada (opcional)</Label><Input name="cover_url" type="url" maxLength={500} defaultValue={city.cover_url ?? ""} placeholder="https://…" /></div>
+            <div>
+              <Label>Categoría</Label>
+              <select name="relevance" defaultValue={(city as any).relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                {RELEVANCE_VALUES.map((v) => (<option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>))}
+              </select>
+            </div>
+            <Button type="submit" className="w-full">Guardar cambios</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Tabs defaultValue="places">
+        <TabsList>
+          <TabsTrigger value="places"><Landmark className="h-4 w-4" /> Lugares</TabsTrigger>
+          <TabsTrigger value="restaurants"><Utensils className="h-4 w-4" /> Restaurantes</TabsTrigger>
+          <TabsTrigger value="hotels"><HotelIcon className="h-4 w-4" /> Hoteles</TabsTrigger>
+        </TabsList>
+        <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
+        <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
+        <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
+      </Tabs>
+
+      <section>
+        <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
+        {photos && photos.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+            {photos.map((p: any) => (
+              <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
+                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                <button type="button" onClick={() => toggleCover(p)} title={p.is_cover ? "Portada" : "Marcar como portada"} className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+                  <Star className={`h-4 w-4 ${p.is_cover ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
+                </button>
+                {p.is_cover && <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" className="text-primary hover:underline">Sube algunas →</Link></p>
+        )}
+      </section>
+
+      <InstagramEmbeds cityId={id} canEdit={true} />
+    </div>
+  );
+}
+
+function ItemDialog({
+  open, onOpenChange, title, children,
+}: { open: boolean; onOpenChange: (v: boolean) => void; title: string; children: React.ReactNode }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------- PLACES ----------
+function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; lng: number } | null }) {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  const [open, setOpen] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
+  const { data: items } = useQuery({
+    queryKey: ["places", cityId],
+    queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
+  });
+
+  const del = async (pid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("places").delete().eq("id", pid); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
+  const toggleVisited = async (p: any) => { await supabase.from("places").update({ visited: !p.visited }).eq("id", p.id); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nuevo lugar</Button>
+      </div>
+      <ItemDialog open={open} onOpenChange={setOpen} title="Nuevo lugar imprescindible">
+        <PlaceForm cityId={cityId} userId={userId} bias={bias} onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["places", cityId] }); qc.invalidateQueries({ queryKey: ["places-map"] }); }} />
+      </ItemDialog>
+      <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar lugar">
+        {editItem && <PlaceForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["places", cityId] }); qc.invalidateQueries({ queryKey: ["places-map"] }); }} />}
+      </ItemDialog>
+      {items && items.length > 0 ? (
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((p: any) => (
+                  <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{p.name}</h3>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+                      </div>
+                      <Rating value={p.rating} />
+                    </div>
+                    {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
+                    {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+                    <GoogleMeta item={p} />
+                    <div className="mt-3 flex items-center justify-between">
+                      <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}</Button>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => setEditItem(p)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyState text="Aún no hay lugares para esta ciudad." />}
+    </div>
+  );
+}
+
+function PlaceForm({ cityId, userId, bias, item, onDone }: { cityId: string; userId: string | null | undefined; bias: any; item?: any; onDone: () => void }) {
+  const [g, setG] = useState<PlaceSuggestion | null>(null);
+  const initial = useMemo(() => item ?? {}, [item]);
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!userId) return;
+    const fd = new FormData(e.currentTarget);
+    const base: any = {
+      name: String(fd.get("name") || "").slice(0, 160),
+      category: (String(fd.get("category") || "other") as PlaceCat),
+      description: String(fd.get("description") || "").slice(0, 1000) || null,
+      address: String(fd.get("address") || "").slice(0, 240) || null,
+      lat: fd.get("lat") ? Number(fd.get("lat")) : null,
+      lng: fd.get("lng") ? Number(fd.get("lng")) : null,
+      rating: fd.get("rating") ? Number(fd.get("rating")) : null,
+      visited: fd.get("visited") === "on",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
+      phone: String(fd.get("phone") || "").slice(0, 60) || null,
+      website: String(fd.get("website") || "").slice(0, 500) || null,
+    };
+    if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
+    const { error } = item
+      ? await supabase.from("places").update(base).eq("id", item.id)
+      : await supabase.from("places").insert({ user_id: userId, city_id: cityId, ...base });
+    if (error) toast.error(error.message);
+    else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <GooglePlacePicker
+        bias={bias}
+        label="Buscar en Google Maps"
+        onSelect={(p) => {
+          setG(p);
+          const set = (n: string, v: string | number | null | undefined) => {
+            const el = document.querySelector<HTMLInputElement>(`[name="${n}"]`);
+            if (el && v != null && v !== "") el.value = String(v);
+          };
+          set("name", p.name); set("address", p.address ?? ""); set("lat", p.lat ?? ""); set("lng", p.lng ?? "");
+          set("phone", p.phone ?? ""); set("website", p.website ?? "");
+        }}
+      />
+      <div><Label>Nombre</Label><Input name="name" required maxLength={160} defaultValue={initial.name ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Categoría</Label>
+          <select name="category" defaultValue={initial.category ?? "other"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+            {PLACE_CATS.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div><Label>Valoración (0-5)</Label><Input name="rating" type="number" min={0} max={5} defaultValue={initial.rating ?? ""} /></div>
+      </div>
+      <div><Label>Relevancia</Label>
+        <select name="relevance" defaultValue={initial.relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+          {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+        </select>
+      </div>
+      <div><Label>Dirección</Label><Input name="address" maxLength={240} defaultValue={initial.address ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Latitud</Label><Input name="lat" type="number" step="any" defaultValue={initial.lat ?? ""} /></div>
+        <div><Label>Longitud</Label><Input name="lng" type="number" step="any" defaultValue={initial.lng ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Teléfono</Label><Input name="phone" maxLength={60} defaultValue={initial.phone ?? ""} /></div>
+        <div><Label>Web</Label><Input name="website" type="url" maxLength={500} defaultValue={initial.website ?? ""} /></div>
+      </div>
+      <div><Label>Descripción</Label><Textarea name="description" rows={3} maxLength={1000} defaultValue={initial.description ?? ""} /></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" defaultChecked={!!initial.visited} /> Ya visitado</label>
+      <Button type="submit" className="w-full">Guardar</Button>
+    </form>
+  );
+}
+
+// ---------- RESTAURANTS ----------
+function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  const [open, setOpen] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
+  const { data: items } = useQuery({
+    queryKey: ["restaurants", cityId],
+    queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
+  });
+  const del = async (rid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("restaurants").delete().eq("id", rid); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end"><Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nuevo restaurante</Button></div>
+      <ItemDialog open={open} onOpenChange={setOpen} title="Nuevo restaurante">
+        <RestaurantForm cityId={cityId} userId={userId} bias={bias} onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); }} />
+      </ItemDialog>
+      <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar restaurante">
+        {editItem && <RestaurantForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); }} />}
+      </ItemDialog>
+      {items && items.length > 0 ? (
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((r: any) => (
+                  <article key={r.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{r.name}</h3>
+                        <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <Rating value={r.rating} />
+                    </div>
+                    {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
+                    {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
+                    <GoogleMeta item={r} />
+                    <div className="mt-3 flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setEditItem(r)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => del(r.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyState text="Aún no hay restaurantes." />}
+    </div>
+  );
+}
+
+function RestaurantForm({ cityId, userId, bias, item, onDone }: { cityId: string; userId: string | null | undefined; bias: any; item?: any; onDone: () => void }) {
+  const [g, setG] = useState<PlaceSuggestion | null>(null);
+  const initial = item ?? {};
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!userId) return;
+    const fd = new FormData(e.currentTarget);
+    const base: any = {
+      name: String(fd.get("name") || "").slice(0, 160),
+      cuisine: String(fd.get("cuisine") || "").slice(0, 80) || null,
+      price_level: String(fd.get("price_level") || "").slice(0, 20) || null,
+      address: String(fd.get("address") || "").slice(0, 240) || null,
+      lat: fd.get("lat") ? Number(fd.get("lat")) : null,
+      lng: fd.get("lng") ? Number(fd.get("lng")) : null,
+      rating: fd.get("rating") ? Number(fd.get("rating")) : null,
+      notes: String(fd.get("notes") || "").slice(0, 1000) || null,
+      visited: fd.get("visited") === "on",
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
+      phone: String(fd.get("phone") || "").slice(0, 60) || null,
+      website: String(fd.get("website") || "").slice(0, 500) || null,
+    };
+    if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
+    const { error } = item
+      ? await supabase.from("restaurants").update(base).eq("id", item.id)
+      : await supabase.from("restaurants").insert({ user_id: userId, city_id: cityId, ...base });
+    if (error) toast.error(error.message); else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <GooglePlacePicker bias={bias} label="Buscar restaurante en Google Maps" onSelect={(p) => {
+        setG(p);
+        const set = (n: string, v: any) => { const el = document.querySelector<HTMLInputElement>(`[name="${n}"]`); if (el && v != null && v !== "") el.value = String(v); };
+        set("name", p.name); set("address", p.address ?? ""); set("lat", p.lat ?? ""); set("lng", p.lng ?? ""); set("phone", p.phone ?? ""); set("website", p.website ?? "");
+      }} />
+      <div><Label>Nombre</Label><Input name="name" required maxLength={160} defaultValue={initial.name ?? ""} /></div>
+      <div className="grid grid-cols-3 gap-3">
+        <div><Label>Cocina</Label><Input name="cuisine" maxLength={80} defaultValue={initial.cuisine ?? ""} /></div>
+        <div><Label>Precio</Label><Input name="price_level" maxLength={20} defaultValue={initial.price_level ?? ""} /></div>
+        <div><Label>Valoración</Label><Input name="rating" type="number" min={0} max={5} defaultValue={initial.rating ?? ""} /></div>
+      </div>
+      <div><Label>Dirección</Label><Input name="address" maxLength={240} defaultValue={initial.address ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Latitud</Label><Input name="lat" type="number" step="any" defaultValue={initial.lat ?? ""} /></div>
+        <div><Label>Longitud</Label><Input name="lng" type="number" step="any" defaultValue={initial.lng ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Teléfono</Label><Input name="phone" maxLength={60} defaultValue={initial.phone ?? ""} /></div>
+        <div><Label>Web</Label><Input name="website" type="url" maxLength={500} defaultValue={initial.website ?? ""} /></div>
+      </div>
+      <div><Label>Relevancia</Label>
+        <select name="relevance" defaultValue={initial.relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+          {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+        </select>
+      </div>
+      <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} defaultValue={initial.notes ?? ""} /></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" defaultChecked={!!initial.visited} /> Ya visitado</label>
+      <Button type="submit" className="w-full">Guardar</Button>
+    </form>
+  );
+}
+
+// ---------- HOTELS ----------
+function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  const [open, setOpen] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
+  const { data: items } = useQuery({
+    queryKey: ["hotels", cityId],
+    queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
+  });
+  const del = async (hid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("hotels").delete().eq("id", hid); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end"><Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nuevo hotel</Button></div>
+      <ItemDialog open={open} onOpenChange={setOpen} title="Nuevo hotel">
+        <HotelForm cityId={cityId} userId={userId} bias={bias} onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); }} />
+      </ItemDialog>
+      <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar hotel">
+        {editItem && <HotelForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); }} />}
+      </ItemDialog>
+      {items && items.length > 0 ? (
+        <div className="space-y-6">
+          {groupByRelevance(items as any[]).map((group) => (
+            <div key={group.key}>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {group.items.map((h: any) => (
+                  <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-semibold">{h.name}</h3>
+                        {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
+                      </div>
+                      <Rating value={h.rating} />
+                    </div>
+                    {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
+                    {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
+                    {h.notes && <p className="mt-1 text-sm text-foreground/80">{h.notes}</p>}
+                    <GoogleMeta item={h} />
+                    <div className="mt-3 flex items-center justify-between">
+                      {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => setEditItem(h)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyState text="Aún no hay hoteles." />}
+    </div>
+  );
+}
+
+function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; userId: string | null | undefined; bias: any; item?: any; onDone: () => void }) {
+  const [g, setG] = useState<PlaceSuggestion | null>(null);
+  const initial = item ?? {};
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!userId) return;
+    const fd = new FormData(e.currentTarget);
+    const base: any = {
+      name: String(fd.get("name") || "").slice(0, 160),
+      address: String(fd.get("address") || "").slice(0, 240) || null,
+      lat: fd.get("lat") ? Number(fd.get("lat")) : null,
+      lng: fd.get("lng") ? Number(fd.get("lng")) : null,
+      check_in: (fd.get("check_in") as string) || null,
+      check_out: (fd.get("check_out") as string) || null,
+      price: fd.get("price") ? Number(fd.get("price")) : null,
+      rating: fd.get("rating") ? Number(fd.get("rating")) : null,
+      notes: String(fd.get("notes") || "").slice(0, 1000) || null,
+      booking_url: String(fd.get("booking_url") || "").slice(0, 500) || null,
+      relevance: ((fd.get("relevance") as string) || "otros") as any,
+      phone: String(fd.get("phone") || "").slice(0, 60) || null,
+      website: String(fd.get("website") || "").slice(0, 500) || null,
+    };
+    if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
+    const { error } = item
+      ? await supabase.from("hotels").update(base).eq("id", item.id)
+      : await supabase.from("hotels").insert({ user_id: userId, city_id: cityId, ...base });
+    if (error) toast.error(error.message); else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <GooglePlacePicker bias={bias} label="Buscar hotel en Google Maps" onSelect={(p) => {
+        setG(p);
+        const set = (n: string, v: any) => { const el = document.querySelector<HTMLInputElement>(`[name="${n}"]`); if (el && v != null && v !== "") el.value = String(v); };
+        set("name", p.name); set("address", p.address ?? ""); set("lat", p.lat ?? ""); set("lng", p.lng ?? ""); set("phone", p.phone ?? ""); set("website", p.website ?? "");
+      }} />
+      <div><Label>Nombre</Label><Input name="name" required maxLength={160} defaultValue={initial.name ?? ""} /></div>
+      <div><Label>Dirección</Label><Input name="address" maxLength={240} defaultValue={initial.address ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Latitud</Label><Input name="lat" type="number" step="any" defaultValue={initial.lat ?? ""} /></div>
+        <div><Label>Longitud</Label><Input name="lng" type="number" step="any" defaultValue={initial.lng ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Check-in</Label><Input name="check_in" type="date" defaultValue={initial.check_in ?? ""} /></div>
+        <div><Label>Check-out</Label><Input name="check_out" type="date" defaultValue={initial.check_out ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Precio (€)</Label><Input name="price" type="number" step="0.01" defaultValue={initial.price ?? ""} /></div>
+        <div><Label>Valoración</Label><Input name="rating" type="number" min={0} max={5} defaultValue={initial.rating ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Teléfono</Label><Input name="phone" maxLength={60} defaultValue={initial.phone ?? ""} /></div>
+        <div><Label>Web</Label><Input name="website" type="url" maxLength={500} defaultValue={initial.website ?? ""} /></div>
+      </div>
+      <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} defaultValue={initial.notes ?? ""} /></div>
+      <div><Label>Relevancia</Label>
+        <select name="relevance" defaultValue={initial.relevance ?? "otros"} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+          {RELEVANCE_VALUES.map((v) => <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>)}
+        </select>
+      </div>
+      <div><Label>URL reserva</Label><Input name="booking_url" type="url" maxLength={500} defaultValue={initial.booking_url ?? ""} /></div>
+      <Button type="submit" className="w-full">Guardar</Button>
+    </form>
+  );
+}
+
+function EmptyState({ text }: { text: string }) {
+  return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">{text}</div>;
+}
