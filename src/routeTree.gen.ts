@@ -26,6 +26,7 @@ import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenti
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
 import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
+import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -112,6 +113,11 @@ const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
   path: '/trips/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCitiesIdRoute = AuthenticatedCitiesIdRouteImport.update({
+  id: '/cities/$id',
+  path: '/cities/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/explore/gallery'
     | '/explore/map'
+    | '/cities/$id'
     | '/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
@@ -199,6 +209,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/explore/gallery'
     | '/explore/map'
+    | '/cities/$id'
     | '/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/explore/gallery'
     | '/explore/map'
+    | '/_authenticated/cities/$id'
     | '/_authenticated/trips/$id'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
@@ -360,6 +372,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTripsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cities/$id': {
+      id: '/_authenticated/cities/$id'
+      path: '/cities/$id'
+      fullPath: '/cities/$id'
+      preLoaderRoute: typeof AuthenticatedCitiesIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -369,6 +388,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedCitiesIdRoute: typeof AuthenticatedCitiesIdRoute
   AuthenticatedTripsIdRoute: typeof AuthenticatedTripsIdRoute
   AuthenticatedCitiesIndexRoute: typeof AuthenticatedCitiesIndexRoute
   AuthenticatedTripsIndexRoute: typeof AuthenticatedTripsIndexRoute
@@ -380,6 +400,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedCitiesIdRoute: AuthenticatedCitiesIdRoute,
   AuthenticatedTripsIdRoute: AuthenticatedTripsIdRoute,
   AuthenticatedCitiesIndexRoute: AuthenticatedCitiesIndexRoute,
   AuthenticatedTripsIndexRoute: AuthenticatedTripsIndexRoute,
