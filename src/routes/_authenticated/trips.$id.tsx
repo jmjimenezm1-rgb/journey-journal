@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
+import { InstagramEmbeds } from "@/components/InstagramEmbeds";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -166,6 +167,8 @@ function TripDetail() {
       </div>
 
       <TripCitiesManager tripId={id} canEdit={canEdit} />
+
+      <InstagramEmbeds tripId={id} canEdit={canEdit} />
 
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>

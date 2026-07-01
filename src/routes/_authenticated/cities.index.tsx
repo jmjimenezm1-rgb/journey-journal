@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Plus, MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import { GooglePlacePicker } from "@/components/GooglePlacePicker";
+import type { PlaceSuggestion } from "@/lib/places.functions";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/cities/")({
 function CitiesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
   const runGeocode = useServerFn(geocodeCity);
 
   const { data: cities } = useQuery({
@@ -50,6 +53,14 @@ function CitiesPage() {
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
+      ...(gPlace ? {
+        lat: gPlace.lat,
+        lng: gPlace.lng,
+        address: gPlace.address,
+        google_place_id: gPlace.id,
+        google_maps_url: gPlace.googleMapsUri,
+        google_rating: gPlace.rating,
+      } : {}),
     };
     const { data: inserted, error } = await supabase.from("cities").insert(payload).select("id").single();
     if (error) toast.error(error.message);
@@ -64,6 +75,7 @@ function CitiesPage() {
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
       qc.invalidateQueries({ queryKey: ["cities-map"] });
       qc.invalidateQueries({ queryKey: ["cities-options"] });
+      setGPlace(null);
       setOpen(false);
     }
   };
@@ -82,6 +94,17 @@ function CitiesPage() {
           <DialogContent className="max-w-2xl">
             <DialogHeader><DialogTitle className="font-display text-2xl">Nueva ciudad</DialogTitle></DialogHeader>
             <form onSubmit={handleCreate} className="space-y-4">
+              <GooglePlacePicker
+                label="Importar desde Google Maps (opcional)"
+                placeholder="Buscar ciudad en Google…"
+                onSelect={(p) => {
+                  setGPlace(p);
+                  const nameInput = document.getElementById("name") as HTMLInputElement | null;
+                  const countryInput = document.getElementById("country") as HTMLInputElement | null;
+                  if (nameInput && !nameInput.value) nameInput.value = p.name;
+                  if (countryInput && !countryInput.value && p.country) countryInput.value = p.country;
+                }}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="name">Nombre</Label><Input id="name" name="name" required maxLength={120} /></div>
                 <div><Label htmlFor="country">País</Label><Input id="country" name="country" required maxLength={80} /></div>
