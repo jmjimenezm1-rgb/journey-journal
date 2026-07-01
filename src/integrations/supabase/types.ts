@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       cities: {
         Row: {
+          address: string | null
           best_season: string | null
           climate: string | null
           cost_level: string | null
@@ -24,17 +25,23 @@ export type Database = {
           created_at: string
           currency: string | null
           description: string | null
+          google_maps_url: string | null
+          google_place_id: string | null
+          google_rating: number | null
           id: string
           language: string | null
           lat: number | null
           lng: number | null
           name: string
+          phone: string | null
           recommended_days: number | null
           relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
+          website: string | null
         }
         Insert: {
+          address?: string | null
           best_season?: string | null
           climate?: string | null
           cost_level?: string | null
@@ -43,17 +50,23 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           language?: string | null
           lat?: number | null
           lng?: number | null
           name: string
+          phone?: string | null
           recommended_days?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          website?: string | null
         }
         Update: {
+          address?: string | null
           best_season?: string | null
           climate?: string | null
           cost_level?: string | null
@@ -62,15 +75,20 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           language?: string | null
           lat?: number | null
           lng?: number | null
           name?: string
+          phone?: string | null
           recommended_days?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          website?: string | null
         }
         Relationships: []
       }
@@ -82,16 +100,21 @@ export type Database = {
           check_out: string | null
           city_id: string | null
           created_at: string
+          google_maps_url: string | null
+          google_place_id: string | null
+          google_rating: number | null
           id: string
           lat: number | null
           lng: number | null
           name: string
           notes: string | null
+          phone: string | null
           price: number | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
+          website: string | null
         }
         Insert: {
           address?: string | null
@@ -100,16 +123,21 @@ export type Database = {
           check_out?: string | null
           city_id?: string | null
           created_at?: string
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name: string
           notes?: string | null
+          phone?: string | null
           price?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          website?: string | null
         }
         Update: {
           address?: string | null
@@ -118,16 +146,21 @@ export type Database = {
           check_out?: string | null
           city_id?: string | null
           created_at?: string
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name?: string
           notes?: string | null
+          phone?: string | null
           price?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          website?: string | null
         }
         Relationships: [
           {
@@ -139,6 +172,54 @@ export type Database = {
           },
         ]
       }
+      instagram_embeds: {
+        Row: {
+          caption: string | null
+          city_id: string | null
+          created_at: string
+          id: string
+          trip_id: string | null
+          url: string
+          user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
+        }
+        Insert: {
+          caption?: string | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          trip_id?: string | null
+          url: string
+          user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
+        }
+        Update: {
+          caption?: string | null
+          city_id?: string | null
+          created_at?: string
+          id?: string
+          trip_id?: string | null
+          url?: string
+          user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "instagram_embeds_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "instagram_embeds_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       photos: {
         Row: {
           caption: string | null
@@ -146,6 +227,7 @@ export type Database = {
           city_id: string | null
           created_at: string
           id: string
+          is_cover: boolean
           is_favorite: boolean
           lat: number | null
           lng: number | null
@@ -162,6 +244,7 @@ export type Database = {
           city_id?: string | null
           created_at?: string
           id?: string
+          is_cover?: boolean
           is_favorite?: boolean
           lat?: number | null
           lng?: number | null
@@ -178,6 +261,7 @@ export type Database = {
           city_id?: string | null
           created_at?: string
           id?: string
+          is_cover?: boolean
           is_favorite?: boolean
           lat?: number | null
           lng?: number | null
@@ -213,15 +297,20 @@ export type Database = {
           cover_url: string | null
           created_at: string
           description: string | null
+          google_maps_url: string | null
+          google_place_id: string | null
+          google_rating: number | null
           id: string
           lat: number | null
           lng: number | null
           name: string
+          phone: string | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
+          website: string | null
         }
         Insert: {
           address?: string | null
@@ -230,15 +319,20 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name: string
+          phone?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
+          website?: string | null
         }
         Update: {
           address?: string | null
@@ -247,15 +341,20 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name?: string
+          phone?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
+          website?: string | null
         }
         Relationships: [
           {
@@ -333,51 +432,66 @@ export type Database = {
           city_id: string | null
           created_at: string
           cuisine: string | null
+          google_maps_url: string | null
+          google_place_id: string | null
+          google_rating: number | null
           id: string
           lat: number | null
           lng: number | null
           name: string
           notes: string | null
+          phone: string | null
           price_level: string | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
+          website: string | null
         }
         Insert: {
           address?: string | null
           city_id?: string | null
           created_at?: string
           cuisine?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name: string
           notes?: string | null
+          phone?: string | null
           price_level?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
+          website?: string | null
         }
         Update: {
           address?: string | null
           city_id?: string | null
           created_at?: string
           cuisine?: string | null
+          google_maps_url?: string | null
+          google_place_id?: string | null
+          google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
           name?: string
           notes?: string | null
+          phone?: string | null
           price_level?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
+          website?: string | null
         }
         Relationships: [
           {
