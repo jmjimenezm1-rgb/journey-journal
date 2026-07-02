@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
+import { InstagramEmbeds } from "@/components/InstagramEmbeds";
 import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 
@@ -119,6 +120,10 @@ function PublicCityDetail() {
             </div>
           </section>
         )}
+
+        <div className="mt-10">
+          <InstagramEmbeds cityId={id} canEdit={false} />
+        </div>
       </main>
     </div>
   );
