@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
+import { InstagramEmbeds } from "@/components/InstagramEmbeds";
 import { ArrowLeft, Calendar, MapPin, Plane, Wallet, Globe2 } from "lucide-react";
 
 export const Route = createFileRoute("/explore/trips/$id")({
@@ -144,6 +145,10 @@ function PublicTripDetail() {
             </div>
           </section>
         )}
+
+        <div className="mt-10">
+          <InstagramEmbeds tripId={id} canEdit={false} />
+        </div>
       </main>
     </div>
   );
