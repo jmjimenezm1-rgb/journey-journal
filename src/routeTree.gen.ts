@@ -18,6 +18,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
 import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
@@ -25,6 +26,7 @@ import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
 import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
+import { Route as ApiAiGenerateRouteImport } from './routes/api/ai.generate'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
 import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 
@@ -72,6 +74,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAiHubRoute = AuthenticatedAiHubRouteImport.update({
+  id: '/ai-hub',
+  path: '/ai-hub',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -108,6 +115,11 @@ const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
   path: '/explore/cities/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiGenerateRoute = ApiAiGenerateRouteImport.update({
+  id: '/api/ai/generate',
+  path: '/api/ai/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
   id: '/trips/$id',
   path: '/trips/$id',
@@ -123,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/ai-hub': typeof AuthenticatedAiHubRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
@@ -131,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -142,6 +156,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/ai-hub': typeof AuthenticatedAiHubRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
@@ -150,6 +165,7 @@ export interface FileRoutesByTo {
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
@@ -163,6 +179,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/ai-hub': typeof AuthenticatedAiHubRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
@@ -171,6 +188,7 @@ export interface FileRoutesById {
   '/explore/map': typeof ExploreMapRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
+  '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -184,6 +202,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/admin'
+    | '/ai-hub'
     | '/dashboard'
     | '/gallery'
     | '/map'
@@ -192,6 +211,7 @@ export interface FileRouteTypes {
     | '/explore/map'
     | '/cities/$id'
     | '/trips/$id'
+    | '/api/ai/generate'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities/'
@@ -203,6 +223,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/admin'
+    | '/ai-hub'
     | '/dashboard'
     | '/gallery'
     | '/map'
@@ -211,6 +232,7 @@ export interface FileRouteTypes {
     | '/explore/map'
     | '/cities/$id'
     | '/trips/$id'
+    | '/api/ai/generate'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities'
@@ -223,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/login'
     | '/_authenticated/admin'
+    | '/_authenticated/ai-hub'
     | '/_authenticated/dashboard'
     | '/_authenticated/gallery'
     | '/_authenticated/map'
@@ -231,6 +254,7 @@ export interface FileRouteTypes {
     | '/explore/map'
     | '/_authenticated/cities/$id'
     | '/_authenticated/trips/$id'
+    | '/api/ai/generate'
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/_authenticated/cities/'
@@ -245,6 +269,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ExploreGalleryRoute: typeof ExploreGalleryRoute
   ExploreMapRoute: typeof ExploreMapRoute
+  ApiAiGenerateRoute: typeof ApiAiGenerateRoute
   ExploreCitiesIdRoute: typeof ExploreCitiesIdRoute
   ExploreTripsIdRoute: typeof ExploreTripsIdRoute
   ExploreCitiesIndexRoute: typeof ExploreCitiesIndexRoute
@@ -316,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ai-hub': {
+      id: '/_authenticated/ai-hub'
+      path: '/ai-hub'
+      fullPath: '/ai-hub'
+      preLoaderRoute: typeof AuthenticatedAiHubRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -365,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreCitiesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/generate': {
+      id: '/api/ai/generate'
+      path: '/api/ai/generate'
+      fullPath: '/api/ai/generate'
+      preLoaderRoute: typeof ApiAiGenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/trips/$id': {
       id: '/_authenticated/trips/$id'
       path: '/trips/$id'
@@ -384,6 +423,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAiHubRoute: typeof AuthenticatedAiHubRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
@@ -396,6 +436,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAiHubRoute: AuthenticatedAiHubRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
@@ -415,6 +456,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ExploreGalleryRoute: ExploreGalleryRoute,
   ExploreMapRoute: ExploreMapRoute,
+  ApiAiGenerateRoute: ApiAiGenerateRoute,
   ExploreCitiesIdRoute: ExploreCitiesIdRoute,
   ExploreTripsIdRoute: ExploreTripsIdRoute,
   ExploreCitiesIndexRoute: ExploreCitiesIndexRoute,
