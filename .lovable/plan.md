@@ -1,63 +1,106 @@
-## Alcance
+# Generador inteligente de rutas de viaje
 
-1. Buscar sitios en Google Places (New) desde la app y guardarlos con el enlace de Google Maps.
-2. Nueva opción "Añadir desde Google Maps" para ciudades, lugares, hoteles y restaurantes.
-3. Edición completa de lugares/hoteles/restaurantes (ubicación, descripción, calificación, resto de parámetros).
-4. Importar enlaces de Instagram (post/reel) y asociarlos a viajes o ciudades, mostrando el embed oficial.
-5. Marcar una foto favorita como portada de la ciudad y del viaje (paridad con el mecanismo actual de viajes; ampliar a ciudades).
+Nuevo módulo end-to-end: filtros → prompt al AI Hub (módulo `viajes`) → propuesta editable → guardar / exportar PDF/Word / materializar como viaje real con ciudades, lugares, hoteles y transportes.
 
-## Datos (migración)
+## 1. Modelo de datos (migración Supabase)
 
-Añadir columnas donde faltan y una tabla para embeds de Instagram:
+Reutilizo las tablas existentes (`trips`, `cities`, `places`, `hotels`) añadiendo columnas nuevas, y creo lo que falta.
 
-- `cities`, `places`, `hotels`, `restaurants`, `trips`:
-  - `google_place_id text`, `google_maps_url text`, `google_rating numeric`, `address text`, `phone text`, `website text`.
-  - (Muchos ya existen para places/hotels/restaurants; añadir solo los que falten y `google_maps_url`, `google_place_id`.)
-- `photos`:
-  - `is_cover boolean not null default false` (ya se usa la lógica de "favorita" para portada del viaje; formalizarlo y permitir portada por viaje **y** por ciudad — una portada por `(trip_id)` y otra por `(city_id)`, garantizada por índices únicos parciales `where is_cover`).
-- Nueva tabla `instagram_embeds`:
-  - `user_id uuid`, `url text`, `trip_id uuid nullable`, `city_id uuid nullable`, `caption text`, `visibility public.visibility default 'private'`.
-  - GRANTs + RLS con la misma política que fotos (dueño + acceso compartido + público si `visibility='public'`).
+**Ampliar `trips`** (añadir columnas si no existen):
+`zona_geografica`, `numero_dias`, `numero_viajeros`, `presupuesto_usuario`, `presupuesto_estimado`, `diferencia_presupuesto`, `moneda`, `medio_transporte_principal`, `estado`, `propuesta_ia_texto`, `propuesta_ia_json` (jsonb), `fecha_generacion`, `observaciones`.
 
-## Google Places (New) via connector gateway
+**Ampliar `trip_cities`** (relación viaje↔ciudad ya existe): añadir `orden_visita`, `dias_estancia`, `fecha_llegada`, `fecha_salida`, `es_solicitada_usuario`, `es_sugerida_ia`, `es_pivote`, `tipo_alojamiento` (enum), `tiene_alojamiento_propio`, `coste_estimado`, `clima_esperado`, `moneda`, `observaciones`.
 
-Server function `searchPlaces({ query, locationBias? })` → `POST places/v1/places:searchText` con `X-Goog-FieldMask` (`places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.rating,places.internationalPhoneNumber,places.websiteUri,places.primaryType,places.types`).
+**Ampliar `places`**: `prioridad`, `dia_recomendado`, `duracion_estimada_min`, `coste_estimado`, `requiere_reserva`.
 
-Server function `getPlaceDetails({ placeId })` → `GET places/v1/places/{placeId}` con FieldMask completo. Usada tras seleccionar un resultado para hidratar el formulario.
+**Ampliar `hotels`**: `zona_recomendada`, `numero_noches`, `enlace_busqueda_booking`, `localizador_reserva`, `estado_reserva`.
 
-## UI
+**Nueva tabla `transports`**:
+```
+id, trip_id, city_origen_id, city_destino_id, nombre_ciudad_origen,
+nombre_ciudad_destino, fecha_transporte, tipo_transporte, compania_operadora,
+identificador (vuelo/tren/bus), horario_salida, lugar_salida, horario_llegada,
+lugar_llegada, duracion_estimada_min, coste_estimado, moneda,
+localizador_reserva, enlace_reserva, estado_reserva, observaciones,
+created_by, created_at, updated_at
+```
++ enums `tipo_transporte`, `estado_reserva`, `tipo_alojamiento`.
++ RLS: dueño del `trip` gestiona; lectura pública si `trip.visibility='public'`.
++ GRANT authenticated / service_role (+ anon SELECT).
 
-- Componente reutilizable `<GooglePlacePicker />`: input con debounce → llama `searchPlaces` → muestra resultados con nombre + dirección → al elegir uno, hidrata el formulario padre con los datos + `google_place_id` + `google_maps_url`.
-- Integrado en los diálogos de creación/edición de:
-  - `cities` (nueva ciudad y edición)
-  - `places`, `hotels`, `restaurants` dentro de la ficha de ciudad
-  - En el listado de trips: dejar como está (la ciudad ya tiene el picker).
-- Añadir/ampliar diálogos de edición para `places`, `hotels`, `restaurants` con todos los campos (nombre, categoría, dirección, teléfono, web, rating personal, rating Google, notas, coordenadas, `visited`, `visibility`, `relevance`, enlace de Google Maps).
-- En el detalle de ciudad, cada tarjeta de place/hotel/restaurant → botón lápiz que abre el diálogo de edición.
-- Enlace "Ver en Google Maps" cuando `google_maps_url` existe.
+**Prompt "viajes" en `ai_prompts`**: insertar registro con `module='viajes'` y plantilla que produce dos bloques (texto narrativo + JSON `{ viaje, ciudades, lugares_interes, hoteles, transportes, presupuesto }`).
 
-## Instagram
+## 2. Backend / lógica
 
-- Sección "Instagram" en el detalle de viaje y de ciudad: input para pegar URL + botón "Añadir", lista con embeds usando `<blockquote class="instagram-media">` y el script oficial `//www.instagram.com/embed.js` cargado una sola vez.
-- Botón para eliminar. Selector de visibilidad público/privado en cada uno.
-- Validación de URL (solo `instagram.com/p/...` o `/reel/...`).
+- `src/lib/trip-generator.functions.ts` (createServerFn + `requireSupabaseAuth`):
+  - `generateTripProposal({ filtros })` → construye prompt, llama al gateway AI (reutilizando `createLovableAiGatewayProvider` con la key del connector `chatgpt`/`gemini` del AI Hub si existe, o `LOVABLE_API_KEY`), devuelve `{ texto, json }`.
+  - `materializeTrip({ tripDraft })` → inserta `trip` + `cities` (busca/crea), `trip_cities`, `places`, `hotels`, `transports` en una sola llamada transaccional (RPC o secuencial con rollback manual).
+- Reutilizar `useAIManager().runModule({ module: 'viajes', input })` desde el cliente cuando haya conexión activa; fallback al server-fn.
 
-## Portadas
+## 3. UI — `/trip-generator` (ruta `_authenticated/trip-generator.tsx`)
 
-- Ampliar el mecanismo actual de "foto favorita = portada del viaje" a las ciudades: en la galería de la ficha de ciudad, botón estrella que marca `is_cover=true` sobre la foto (única por ciudad). El `cover_url` de la ciudad pasa a resolverse como: `cover_url` manual > foto marcada `is_cover`.
-- El código actual de trips que usa "favorite" se refactoriza para usar `is_cover` de forma explícita (una sola por `trip_id`).
+Layout:
+- **Panel filtros** (izquierda / superior):
+  zona, ciudades (chips add), tipo alojamiento por ciudad + toggle "alojamiento propio → pivote", fechas o duración, transporte principal (público/propio), presupuesto, moneda (select), nº viajeros.
+- **Botón "Generar propuesta con IA"** → llama al server fn.
+- **Área resultado editable**:
+  - Tabs: Resumen | Ciudades | Alojamientos | Transportes | Presupuesto | Mapa.
+  - Resumen: textarea con narrativa editable.
+  - Tablas editables (shadcn Table + inputs inline) alimentadas por el JSON.
+  - Mapa: reutiliza `map.tsx` markers desde lat/lng del JSON.
+  - Aviso presupuesto si `usuario < estimado`.
+- **Acciones**: Regenerar · Guardar propuesta · Exportar PDF · Exportar Word · Generar viaje estructurado · Editar.
 
-## Detalles técnicos
+Nav: añadir "Generador IA" en `AppHeader`.
 
-- Añadir `VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY` ya existe; las llamadas a Places van por el gateway server-side (no exponer clave del navegador para Places Text Search).
-- Server fns nuevas en `src/lib/places.functions.ts` con `requireSupabaseAuth`.
-- `<GooglePlacePicker />` en `src/components/GooglePlacePicker.tsx`.
-- `<InstagramEmbeds />` en `src/components/InstagramEmbeds.tsx` con carga perezosa del script de Instagram.
-- Nuevos diálogos de edición: `EditPlaceDialog`, `EditHotelDialog`, `EditRestaurantDialog`, y ampliar `EditCityDialog` para incluir el picker.
-- Mapamundi: si un lugar/ciudad tiene `google_maps_url`, el InfoWindow incluye enlace directo.
+## 4. Exportación
 
-## Fuera de alcance
+- PDF: `jspdf` + `jspdf-autotable` (client-side, sin nueva dependencia server).
+- Word: `docx` (bun add `docx`, `file-saver`).
+- Ambos consumen el mismo JSON de propuesta.
 
-- Descargar imágenes de Instagram (bloqueado por su TOS).
-- Editar los valores fijos de la escala de relevancia.
-- Búsqueda de ubicaciones directamente sobre un mapa arrastrable (usamos búsqueda por texto + selección; se puede añadir después).
+## 5. Enlaces auto-generados
+
+- Booking search: `https://www.booking.com/searchresults.html?ss={ciudad}&checkin={in}&checkout={out}&group_adults={n}`.
+- Transporte: por tipo → Google Flights / Trainline / Rome2Rio search URLs.
+
+## 6. Materializar viaje estructurado
+
+Al pulsar "Generar viaje estructurado":
+1. Crea `trip` con todos los campos + `propuesta_ia_json`.
+2. Para cada ciudad JSON: `upsert` en `cities` por nombre+país (del usuario), enlaza en `trip_cities` con orden/fechas/pivote/tipo alojamiento.
+3. Inserta `places`, `hotels` (salvo ciudades pivote con alojamiento propio), `transports` entre pares consecutivos.
+4. Redirige a `/trips/{id}`.
+
+## 7. Detalles técnicos
+
+- Prompt sistema fuerza salida:
+  ```
+  ===NARRATIVA===
+  <texto markdown>
+  ===JSON===
+  { ... }
+  ```
+  Parser separa por marcadores.
+- Todos los campos IA son editables antes de materializar.
+- Estado local en `useState` (propuesta), sin persistir hasta "Guardar".
+- "Guardar propuesta" = crea `trip` en estado `borrador` con `propuesta_ia_json` sin explotar sub-tablas.
+- "Generar viaje estructurado" = explota sub-tablas (idempotente si ya materializado: skip).
+
+## Ficheros a crear/editar
+
+Crear:
+- `supabase/migrations/<ts>_trip_generator.sql`
+- `src/lib/trip-generator.functions.ts`
+- `src/lib/trip-export.ts` (PDF/Word helpers)
+- `src/routes/_authenticated/trip-generator.tsx`
+- `src/components/trip-generator/FiltersPanel.tsx`
+- `src/components/trip-generator/ProposalTabs.tsx`
+- `src/components/trip-generator/{CitiesTable,HotelsTable,TransportsTable,BudgetPanel}.tsx`
+
+Editar:
+- `src/components/AppHeader.tsx` (nav)
+- `package.json` (deps: `docx`, `jspdf`, `jspdf-autotable`, `file-saver`)
+- `src/integrations/supabase/types.ts` se regenera tras migración.
+
+¿Apruebas el plan para implementar?
