@@ -154,21 +154,29 @@ export type Database = {
           check_out: string | null
           city_id: string | null
           created_at: string
+          enlace_busqueda_booking: string | null
+          estado_reserva:
+            | Database["public"]["Enums"]["reservation_status"]
+            | null
           google_maps_url: string | null
           google_place_id: string | null
           google_rating: number | null
           id: string
           lat: number | null
           lng: number | null
+          localizador_reserva: string | null
           name: string
           notes: string | null
+          numero_noches: number | null
           phone: string | null
           price: number | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
+          trip_id: string | null
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           website: string | null
+          zona_recomendada: string | null
         }
         Insert: {
           address?: string | null
@@ -177,21 +185,29 @@ export type Database = {
           check_out?: string | null
           city_id?: string | null
           created_at?: string
+          enlace_busqueda_booking?: string | null
+          estado_reserva?:
+            | Database["public"]["Enums"]["reservation_status"]
+            | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
+          localizador_reserva?: string | null
           name: string
           notes?: string | null
+          numero_noches?: number | null
           phone?: string | null
           price?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          trip_id?: string | null
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           website?: string | null
+          zona_recomendada?: string | null
         }
         Update: {
           address?: string | null
@@ -200,21 +216,29 @@ export type Database = {
           check_out?: string | null
           city_id?: string | null
           created_at?: string
+          enlace_busqueda_booking?: string | null
+          estado_reserva?:
+            | Database["public"]["Enums"]["reservation_status"]
+            | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
           id?: string
           lat?: number | null
           lng?: number | null
+          localizador_reserva?: string | null
           name?: string
           notes?: string | null
+          numero_noches?: number | null
           phone?: string | null
           price?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          trip_id?: string | null
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           website?: string | null
+          zona_recomendada?: string | null
         }
         Relationships: [
           {
@@ -222,6 +246,13 @@ export type Database = {
             columns: ["city_id"]
             isOneToOne: false
             referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hotels_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
             referencedColumns: ["id"]
           },
         ]
@@ -348,9 +379,12 @@ export type Database = {
           address: string | null
           category: Database["public"]["Enums"]["place_category"]
           city_id: string | null
+          coste_estimado: number | null
           cover_url: string | null
           created_at: string
           description: string | null
+          dia_recomendado: number | null
+          duracion_estimada_min: number | null
           google_maps_url: string | null
           google_place_id: string | null
           google_rating: number | null
@@ -359,8 +393,11 @@ export type Database = {
           lng: number | null
           name: string
           phone: string | null
+          prioridad: number | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
+          requiere_reserva: boolean | null
+          trip_id: string | null
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
@@ -370,9 +407,12 @@ export type Database = {
           address?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
+          coste_estimado?: number | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          dia_recomendado?: number | null
+          duracion_estimada_min?: number | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
@@ -381,8 +421,11 @@ export type Database = {
           lng?: number | null
           name: string
           phone?: string | null
+          prioridad?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          requiere_reserva?: boolean | null
+          trip_id?: string | null
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -392,9 +435,12 @@ export type Database = {
           address?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
+          coste_estimado?: number | null
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          dia_recomendado?: number | null
+          duracion_estimada_min?: number | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
@@ -403,8 +449,11 @@ export type Database = {
           lng?: number | null
           name?: string
           phone?: string | null
+          prioridad?: number | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          requiere_reserva?: boolean | null
+          trip_id?: string | null
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -416,6 +465,13 @@ export type Database = {
             columns: ["city_id"]
             isOneToOne: false
             referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "places_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
             referencedColumns: ["id"]
           },
         ]
@@ -557,29 +613,177 @@ export type Database = {
           },
         ]
       }
+      transports: {
+        Row: {
+          city_destino_id: string | null
+          city_origen_id: string | null
+          compania_operadora: string | null
+          coste_estimado: number | null
+          created_at: string
+          duracion_estimada_min: number | null
+          enlace_reserva: string | null
+          estado_reserva: Database["public"]["Enums"]["reservation_status"]
+          fecha_transporte: string | null
+          horario_llegada: string | null
+          horario_salida: string | null
+          id: string
+          identificador: string | null
+          localizador_reserva: string | null
+          lugar_llegada: string | null
+          lugar_salida: string | null
+          moneda: string | null
+          nombre_ciudad_destino: string | null
+          nombre_ciudad_origen: string | null
+          observaciones: string | null
+          orden: number | null
+          tipo_transporte: Database["public"]["Enums"]["transport_type"]
+          trip_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          city_destino_id?: string | null
+          city_origen_id?: string | null
+          compania_operadora?: string | null
+          coste_estimado?: number | null
+          created_at?: string
+          duracion_estimada_min?: number | null
+          enlace_reserva?: string | null
+          estado_reserva?: Database["public"]["Enums"]["reservation_status"]
+          fecha_transporte?: string | null
+          horario_llegada?: string | null
+          horario_salida?: string | null
+          id?: string
+          identificador?: string | null
+          localizador_reserva?: string | null
+          lugar_llegada?: string | null
+          lugar_salida?: string | null
+          moneda?: string | null
+          nombre_ciudad_destino?: string | null
+          nombre_ciudad_origen?: string | null
+          observaciones?: string | null
+          orden?: number | null
+          tipo_transporte?: Database["public"]["Enums"]["transport_type"]
+          trip_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          city_destino_id?: string | null
+          city_origen_id?: string | null
+          compania_operadora?: string | null
+          coste_estimado?: number | null
+          created_at?: string
+          duracion_estimada_min?: number | null
+          enlace_reserva?: string | null
+          estado_reserva?: Database["public"]["Enums"]["reservation_status"]
+          fecha_transporte?: string | null
+          horario_llegada?: string | null
+          horario_salida?: string | null
+          id?: string
+          identificador?: string | null
+          localizador_reserva?: string | null
+          lugar_llegada?: string | null
+          lugar_salida?: string | null
+          moneda?: string | null
+          nombre_ciudad_destino?: string | null
+          nombre_ciudad_origen?: string | null
+          observaciones?: string | null
+          orden?: number | null
+          tipo_transporte?: Database["public"]["Enums"]["transport_type"]
+          trip_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transports_city_destino_id_fkey"
+            columns: ["city_destino_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transports_city_origen_id_fkey"
+            columns: ["city_origen_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transports_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_cities: {
         Row: {
           city_id: string
+          clima_esperado: string | null
+          coste_estimado: number | null
           created_at: string
+          dias_estancia: number | null
+          es_pivote: boolean | null
+          es_solicitada_usuario: boolean | null
+          es_sugerida_ia: boolean | null
+          fecha_llegada: string | null
+          fecha_salida: string | null
           id: string
+          moneda: string | null
           notes: string | null
+          observaciones: string | null
           position: number
+          tiene_alojamiento_propio: boolean | null
+          tipo_alojamiento:
+            | Database["public"]["Enums"]["accommodation_type"]
+            | null
           trip_id: string
         }
         Insert: {
           city_id: string
+          clima_esperado?: string | null
+          coste_estimado?: number | null
           created_at?: string
+          dias_estancia?: number | null
+          es_pivote?: boolean | null
+          es_solicitada_usuario?: boolean | null
+          es_sugerida_ia?: boolean | null
+          fecha_llegada?: string | null
+          fecha_salida?: string | null
           id?: string
+          moneda?: string | null
           notes?: string | null
+          observaciones?: string | null
           position?: number
+          tiene_alojamiento_propio?: boolean | null
+          tipo_alojamiento?:
+            | Database["public"]["Enums"]["accommodation_type"]
+            | null
           trip_id: string
         }
         Update: {
           city_id?: string
+          clima_esperado?: string | null
+          coste_estimado?: number | null
           created_at?: string
+          dias_estancia?: number | null
+          es_pivote?: boolean | null
+          es_solicitada_usuario?: boolean | null
+          es_sugerida_ia?: boolean | null
+          fecha_llegada?: string | null
+          fecha_salida?: string | null
           id?: string
+          moneda?: string | null
           notes?: string | null
+          observaciones?: string | null
           position?: number
+          tiene_alojamiento_propio?: boolean | null
+          tipo_alojamiento?:
+            | Database["public"]["Enums"]["accommodation_type"]
+            | null
           trip_id?: string
         }
         Relationships: [
@@ -606,9 +810,23 @@ export type Database = {
           cover_url: string | null
           created_at: string
           description: string | null
+          diferencia_presupuesto: number | null
           end_date: string | null
+          estado: string | null
+          fecha_generacion: string | null
           id: string
+          medio_transporte_principal:
+            | Database["public"]["Enums"]["main_transport"]
+            | null
+          moneda: string | null
           name: string
+          numero_dias: number | null
+          numero_viajeros: number | null
+          observaciones: string | null
+          presupuesto_estimado: number | null
+          presupuesto_usuario: number | null
+          propuesta_ia_json: Json | null
+          propuesta_ia_texto: string | null
           relevance: Database["public"]["Enums"]["relevance"]
           start_date: string | null
           status: Database["public"]["Enums"]["trip_status"]
@@ -616,6 +834,7 @@ export type Database = {
           updated_at: string
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
+          zona_geografica: string | null
         }
         Insert: {
           budget?: number | null
@@ -623,9 +842,23 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          diferencia_presupuesto?: number | null
           end_date?: string | null
+          estado?: string | null
+          fecha_generacion?: string | null
           id?: string
+          medio_transporte_principal?:
+            | Database["public"]["Enums"]["main_transport"]
+            | null
+          moneda?: string | null
           name: string
+          numero_dias?: number | null
+          numero_viajeros?: number | null
+          observaciones?: string | null
+          presupuesto_estimado?: number | null
+          presupuesto_usuario?: number | null
+          propuesta_ia_json?: Json | null
+          propuesta_ia_texto?: string | null
           relevance?: Database["public"]["Enums"]["relevance"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
@@ -633,6 +866,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          zona_geografica?: string | null
         }
         Update: {
           budget?: number | null
@@ -640,9 +874,23 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           description?: string | null
+          diferencia_presupuesto?: number | null
           end_date?: string | null
+          estado?: string | null
+          fecha_generacion?: string | null
           id?: string
+          medio_transporte_principal?:
+            | Database["public"]["Enums"]["main_transport"]
+            | null
+          moneda?: string | null
           name?: string
+          numero_dias?: number | null
+          numero_viajeros?: number | null
+          observaciones?: string | null
+          presupuesto_estimado?: number | null
+          presupuesto_usuario?: number | null
+          propuesta_ia_json?: Json | null
+          propuesta_ia_texto?: string | null
           relevance?: Database["public"]["Enums"]["relevance"]
           start_date?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
@@ -650,6 +898,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          zona_geografica?: string | null
         }
         Relationships: []
       }
@@ -685,8 +934,15 @@ export type Database = {
       }
     }
     Enums: {
+      accommodation_type:
+        | "hotel"
+        | "apartment"
+        | "own"
+        | "friends_family"
+        | "undefined"
       app_role: "admin" | "collaborator" | "reader"
       content_visibility: "private" | "public"
+      main_transport: "public" | "own"
       photo_category:
         | "monument"
         | "food"
@@ -712,6 +968,13 @@ export type Database = {
         | "interesante"
         | "recomendable"
         | "otros"
+      reservation_status:
+        | "pending"
+        | "not_required"
+        | "searched"
+        | "preselected"
+        | "booked"
+        | "cancelled"
       shareable_resource_type:
         | "trip"
         | "city"
@@ -719,6 +982,17 @@ export type Database = {
         | "place"
         | "restaurant"
         | "hotel"
+      transport_type:
+        | "own_car"
+        | "rental_car"
+        | "train"
+        | "bus"
+        | "flight"
+        | "ferry"
+        | "metro"
+        | "taxi"
+        | "shared"
+        | "other"
       trip_status: "planned" | "ongoing" | "finished"
     }
     CompositeTypes: {
@@ -847,8 +1121,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      accommodation_type: [
+        "hotel",
+        "apartment",
+        "own",
+        "friends_family",
+        "undefined",
+      ],
       app_role: ["admin", "collaborator", "reader"],
       content_visibility: ["private", "public"],
+      main_transport: ["public", "own"],
       photo_category: [
         "monument",
         "food",
@@ -877,6 +1159,14 @@ export const Constants = {
         "recomendable",
         "otros",
       ],
+      reservation_status: [
+        "pending",
+        "not_required",
+        "searched",
+        "preselected",
+        "booked",
+        "cancelled",
+      ],
       shareable_resource_type: [
         "trip",
         "city",
@@ -884,6 +1174,18 @@ export const Constants = {
         "place",
         "restaurant",
         "hotel",
+      ],
+      transport_type: [
+        "own_car",
+        "rental_car",
+        "train",
+        "bus",
+        "flight",
+        "ferry",
+        "metro",
+        "taxi",
+        "shared",
+        "other",
       ],
       trip_status: ["planned", "ongoing", "finished"],
     },
