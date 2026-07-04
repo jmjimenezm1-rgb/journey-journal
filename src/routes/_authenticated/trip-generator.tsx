@@ -191,7 +191,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
             .insert({
               user_id: user.id,
               name: nombre,
-              country: String(c.pais ?? "") || null,
+              country: String(c.pais ?? "Sin especificar"),
               lat: c.lat ? Number(c.lat) : null,
               lng: c.lng ? Number(c.lng) : null,
               climate: String(c.clima ?? "") || null,
