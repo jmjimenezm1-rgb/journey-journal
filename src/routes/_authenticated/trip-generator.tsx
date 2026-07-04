@@ -128,7 +128,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
       const payload = {
         user_id: user.id,
         name: f.nombre || String((v as { nombre?: string }).nombre ?? "Viaje generado por IA"),
-        summary: String((v as { descripcion?: string }).descripcion ?? "").slice(0, 800),
+        description: String((v as { descripcion?: string }).descripcion ?? "").slice(0, 800) || null,
         zona_geografica: f.zona || String((v as { zona_geografica?: string }).zona_geografica ?? "") || null,
         numero_dias: f.duracion ? Number(f.duracion) : Number((v as { numero_dias?: number }).numero_dias ?? 0) || null,
         numero_viajeros: Number(f.viajeros) || null,
@@ -136,7 +136,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         presupuesto_estimado: presupEst,
         diferencia_presupuesto: presupUsr && presupEst ? presupUsr - presupEst : null,
         moneda: f.moneda,
-        medio_transporte_principal: f.transporte || null,
+        medio_transporte_principal: (f.transporte || null) as "public" | "own" | null,
         estado: "draft",
         propuesta_ia_texto: proposal.narrativa,
         propuesta_ia_json: proposal.json as never,
@@ -144,7 +144,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         start_date: f.fechaInicio || null,
         end_date: f.fechaFin || null,
       };
-      const { data, error } = await supabase.from("trips").insert(payload).select("id").single();
+      const { data, error } = await supabase.from("trips").insert(payload as never).select("id").single();
       if (error) throw error;
       setSavedTripId(data.id);
       toast.success("Propuesta guardada como borrador");
@@ -279,7 +279,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           nombre_ciudad_origen: origen || null,
           nombre_ciudad_destino: destino || null,
           fecha_transporte: (tp.fecha as string) || null,
-          tipo_transporte: tipo,
+          tipo_transporte: (["own_car","rental_car","train","bus","flight","ferry","metro","taxi","shared","other"].includes(tipo) ? tipo : "other") as "other",
           compania_operadora: String(tp.compania ?? "") || null,
           horario_salida: String(tp.salida ?? "") || null,
           horario_llegada: String(tp.llegada ?? "") || null,
