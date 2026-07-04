@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExploreMapRouteImport } from './routes/explore.map'
 import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
+import { Route as AuthenticatedTripGeneratorRouteImport } from './routes/_authenticated/trip-generator'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
@@ -54,6 +55,12 @@ const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
   path: '/explore/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedTripGeneratorRoute =
+  AuthenticatedTripGeneratorRouteImport.update({
+    id: '/trip-generator',
+    path: '/trip-generator',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -140,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/trip-generator': typeof AuthenticatedTripGeneratorRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -161,6 +169,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/trip-generator': typeof AuthenticatedTripGeneratorRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -184,6 +193,7 @@ export interface FileRoutesById {
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/trip-generator': typeof AuthenticatedTripGeneratorRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/map'
     | '/profile'
+    | '/trip-generator'
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/map'
     | '/profile'
+    | '/trip-generator'
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
@@ -250,6 +262,7 @@ export interface FileRouteTypes {
     | '/_authenticated/gallery'
     | '/_authenticated/map'
     | '/_authenticated/profile'
+    | '/_authenticated/trip-generator'
     | '/explore/gallery'
     | '/explore/map'
     | '/_authenticated/cities/$id'
@@ -312,6 +325,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/explore/gallery'
       preLoaderRoute: typeof ExploreGalleryRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/trip-generator': {
+      id: '/_authenticated/trip-generator'
+      path: '/trip-generator'
+      fullPath: '/trip-generator'
+      preLoaderRoute: typeof AuthenticatedTripGeneratorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
@@ -428,6 +448,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedTripGeneratorRoute: typeof AuthenticatedTripGeneratorRoute
   AuthenticatedCitiesIdRoute: typeof AuthenticatedCitiesIdRoute
   AuthenticatedTripsIdRoute: typeof AuthenticatedTripsIdRoute
   AuthenticatedCitiesIndexRoute: typeof AuthenticatedCitiesIndexRoute
@@ -441,6 +462,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedTripGeneratorRoute: AuthenticatedTripGeneratorRoute,
   AuthenticatedCitiesIdRoute: AuthenticatedCitiesIdRoute,
   AuthenticatedTripsIdRoute: AuthenticatedTripsIdRoute,
   AuthenticatedCitiesIndexRoute: AuthenticatedCitiesIndexRoute,

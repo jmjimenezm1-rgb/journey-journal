@@ -11,6 +11,7 @@ const NAV = [
   { to: "/cities", label: "Ciudades" },
   { to: "/map", label: "Mapa" },
   { to: "/gallery", label: "Galería" },
+  { to: "/trip-generator", label: "Generador IA" },
   { to: "/ai-hub", label: "AI Hub" },
   { to: "/profile", label: "Perfil" },
 ] as const;
