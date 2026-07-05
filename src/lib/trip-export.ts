@@ -6,6 +6,7 @@ export interface TripProposal {
     viaje?: Record<string, unknown>;
     ciudades?: Array<Record<string, unknown>>;
     lugares_interes?: Array<Record<string, unknown>>;
+    restaurantes?: Array<Record<string, unknown>>;
     hoteles?: Array<Record<string, unknown>>;
     transportes?: Array<Record<string, unknown>>;
     presupuesto?: Record<string, unknown>;
@@ -48,6 +49,7 @@ export function exportProposalWord(p: TripProposal, name: string) {
   <pre>${escapeHtml(p.narrativa || "")}</pre>
   ${renderTable("Ciudades", p.json.ciudades)}
   ${renderTable("Lugares de interés", p.json.lugares_interes)}
+  ${renderTable("Restaurantes", p.json.restaurantes)}
   ${renderTable("Hoteles", p.json.hoteles)}
   ${renderTable("Transportes", p.json.transportes)}
   ${p.json.presupuesto ? `<h2>Presupuesto</h2><pre>${escapeHtml(JSON.stringify(p.json.presupuesto, null, 2))}</pre>` : ""}
