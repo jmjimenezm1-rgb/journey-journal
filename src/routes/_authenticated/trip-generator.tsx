@@ -564,10 +564,6 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
 }
 
 function collectPoints(p: TripProposal) {
-  return internalCollect(p);
-}
-
-function internalCollect(p: TripProposal) {
   const out: { name: string; lat: number; lng: number }[] = [];
   for (const c of p.json.ciudades ?? []) {
     const cc = c as Record<string, unknown>;
