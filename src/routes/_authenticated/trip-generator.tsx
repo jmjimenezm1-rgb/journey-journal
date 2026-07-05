@@ -251,6 +251,33 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           dia_recomendado: lp.dia ? Number(lp.dia) : null,
           duracion_estimada_min: lp.duracion_min ? Number(lp.duracion_min) : null,
           coste_estimado: lp.coste ? Number(lp.coste) : null,
+          categoria: String(lp.categoria ?? "") || null,
+          motivo_visita: String(lp.motivo_visita ?? "") || null,
+          horario_visita: String(lp.horario_visita ?? "") || null,
+          google_maps_url: String(lp.google_maps_url ?? "") || mapsUrl(lp),
+        });
+      }
+
+      // Restaurantes
+      for (const r of proposal.json.restaurantes ?? []) {
+        const rp = r as Record<string, unknown>;
+        const cityId = cityIdByName.get(String(rp.ciudad ?? "").toLowerCase()) ?? null;
+        await supabase.from("restaurants").insert({
+          user_id: user.id,
+          trip_id: tripId,
+          city_id: cityId,
+          name: String(rp.nombre ?? "Restaurante"),
+          cuisine: String(rp.cocina ?? "") || null,
+          address: String(rp.direccion ?? "") || null,
+          description: String(rp.descripcion ?? "") || null,
+          motivo_visita: String(rp.motivo_visita ?? "") || null,
+          horario: String(rp.horario ?? "") || null,
+          price_level: String(rp.precio ?? "") || null,
+          coste_estimado: rp.coste_estimado ? Number(rp.coste_estimado) : null,
+          lat: rp.lat ? Number(rp.lat) : null,
+          lng: rp.lng ? Number(rp.lng) : null,
+          google_maps_url: String(rp.google_maps_url ?? "") || mapsUrl(rp),
+          website: String(rp.web ?? "") || null,
         });
       }
 
@@ -273,6 +300,10 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           numero_noches: hp.noches ? Number(hp.noches) : null,
           price: hp.coste ? Number(hp.coste) : null,
           website: String(hp.web ?? "") || null,
+          google_maps_url: String(hp.google_maps_url ?? "") || mapsUrl(hp),
+          address: String(hp.direccion ?? "") || null,
+          lat: hp.lat ? Number(hp.lat) : null,
+          lng: hp.lng ? Number(hp.lng) : null,
           enlace_busqueda_booking: bookingSearchUrl(String(hp.ciudad ?? ""), (hp.checkin as string) || null, (hp.checkout as string) || null, Number(f.viajeros) || 2),
           estado_reserva: "pending",
         });
