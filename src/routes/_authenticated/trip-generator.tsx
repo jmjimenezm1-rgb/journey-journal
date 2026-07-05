@@ -376,6 +376,29 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               <Label>Zona geográfica</Label>
               <Input value={f.zona} onChange={(e) => setF({ ...f, zona: e.target.value })} placeholder="Ej. Sur de Italia" />
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>Ciudad origen</Label>
+                <Input value={f.ciudadOrigen} onChange={(e) => setF({ ...f, ciudadOrigen: e.target.value })} placeholder="Ej. Madrid" />
+              </div>
+              <div>
+                <Label>Ciudad destino</Label>
+                <Input
+                  value={f.origenIgualDestino ? f.ciudadOrigen : f.ciudadDestino}
+                  onChange={(e) => setF({ ...f, ciudadDestino: e.target.value })}
+                  disabled={f.origenIgualDestino}
+                  placeholder="Ej. Roma"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={f.origenIgualDestino}
+                onChange={(e) => setF({ ...f, origenIgualDestino: e.target.checked })}
+              />
+              La ciudad de origen y destino son la misma
+            </label>
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <Label>Ciudades</Label>
