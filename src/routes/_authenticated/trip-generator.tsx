@@ -637,6 +637,138 @@ function mapsUrl(row: Record<string, unknown>): string | null {
   return null;
 }
 
+function sortByOrden(rows: Array<Record<string, unknown>>) {
+  return rows.slice().sort((a, b) => Number(a.orden ?? 999) - Number(b.orden ?? 999));
+}
+
+function cityOrderedNames(p: TripProposal): string[] {
+  return sortByOrden(p.json.ciudades ?? [])
+    .map((c) => String(c.nombre ?? "").trim())
+    .filter(Boolean);
+}
+
+function CityFilterBar({ value, onChange, cities }: { value: string; onChange: (v: string) => void; cities: string[] }) {
+  if (!cities.length) return null;
+  return (
+    <div className="mb-3 flex flex-wrap gap-1.5">
+      <button
+        onClick={() => onChange("")}
+        className={`rounded-full border px-2.5 py-1 text-xs ${!value ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+      >Todas</button>
+      {cities.map((c) => (
+        <button
+          key={c}
+          onClick={() => onChange(c)}
+          className={`rounded-full border px-2.5 py-1 text-xs ${value.toLowerCase() === c.toLowerCase() ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+        >{c}</button>
+      ))}
+    </div>
+  );
+}
+
+function PlacesGroupedList({
+  rows, order, filter, onChange, kind,
+}: {
+  rows: Array<Record<string, unknown>>;
+  order: string[];
+  filter: string;
+  onChange: (rows: Array<Record<string, unknown>>) => void;
+  kind: "place" | "restaurant";
+}) {
+  const visible = rows
+    .map((r, idx) => ({ r, idx }))
+    .filter(({ r }) => !filter || String(r.ciudad ?? "").toLowerCase() === filter.toLowerCase());
+  const groups = new Map<string, Array<{ r: Record<string, unknown>; idx: number }>>();
+  for (const item of visible) {
+    const key = String(item.r.ciudad ?? "Sin ciudad");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(item);
+  }
+  const sortedCities = Array.from(groups.keys()).sort((a, b) => {
+    const ia = order.findIndex((x) => x.toLowerCase() === a.toLowerCase());
+    const ib = order.findIndex((x) => x.toLowerCase() === b.toLowerCase());
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  const update = (idx: number, patch: Record<string, unknown>) => {
+    const next = rows.slice();
+    next[idx] = { ...next[idx], ...patch };
+    onChange(next);
+  };
+  const remove = (idx: number) => onChange(rows.filter((_, i) => i !== idx));
+  const add = () => onChange([...rows, { ciudad: filter || order[0] || "", nombre: "" }]);
+  return (
+    <div className="space-y-4">
+      {sortedCities.length === 0 && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">Sin elementos.</Card>
+      )}
+      {sortedCities.map((cityName) => (
+        <Card key={cityName} className="p-3">
+          <div className="mb-2 flex items-center gap-2">
+            <MapPin className="size-4 text-primary" />
+            <h3 className="font-semibold">{cityName}</h3>
+            <span className="text-xs text-muted-foreground">({groups.get(cityName)!.length})</span>
+          </div>
+          <div className="space-y-2">
+            {groups.get(cityName)!.map(({ r, idx }) => (
+              <div key={idx} className="rounded-md border p-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <input
+                    value={String(r.nombre ?? "")}
+                    onChange={(e) => update(idx, { nombre: e.target.value })}
+                    className="flex-1 rounded border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold focus:border-input focus:bg-background"
+                  />
+                  <div className="flex gap-1">
+                    {mapsUrl(r) && (
+                      <a href={mapsUrl(r)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] text-primary hover:bg-primary/10">
+                        <MapPin className="size-3" /> Google Maps
+                      </a>
+                    )}
+                    <Button size="icon" variant="ghost" onClick={() => remove(idx)}><Trash2 className="size-3.5" /></Button>
+                  </div>
+                </div>
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 md:grid-cols-2">
+                  {kind === "place" && (
+                    <>
+                      <LabeledInput label="Categoría" value={String(r.categoria ?? "")} onChange={(v) => update(idx, { categoria: v })} />
+                      <LabeledInput label="Horario visita" value={String(r.horario_visita ?? "")} onChange={(v) => update(idx, { horario_visita: v })} />
+                    </>
+                  )}
+                  {kind === "restaurant" && (
+                    <>
+                      <LabeledInput label="Cocina" value={String(r.cocina ?? "")} onChange={(v) => update(idx, { cocina: v })} />
+                      <LabeledInput label="Horario" value={String(r.horario ?? "")} onChange={(v) => update(idx, { horario: v })} />
+                    </>
+                  )}
+                  <LabeledText label="Descripción" value={String(r.descripcion ?? "")} onChange={(v) => update(idx, { descripcion: v })} />
+                  <LabeledText label="Motivo para visitar" value={String(r.motivo_visita ?? "")} onChange={(v) => update(idx, { motivo_visita: v })} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ))}
+      <Button size="sm" variant="outline" onClick={add}><Plus className="size-3.5" /> Añadir {kind === "place" ? "lugar" : "restaurante"}</Button>
+    </div>
+  );
+}
+
+function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-0.5">
+      <span className="text-[10px] uppercase text-muted-foreground">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded border border-input bg-background px-1.5" />
+    </label>
+  );
+}
+function LabeledText({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-0.5 md:col-span-2">
+      <span className="text-[10px] uppercase text-muted-foreground">{label}</span>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2} className="rounded border border-input bg-background px-1.5 py-1 text-xs" />
+    </label>
+  );
+}
+
 function MapPreview({ points }: { points: { name: string; lat: number; lng: number }[] }) {
   if (!points.length) return null;
   return (
