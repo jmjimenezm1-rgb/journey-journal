@@ -377,6 +377,7 @@ export type Database = {
       places: {
         Row: {
           address: string | null
+          categoria: string | null
           category: Database["public"]["Enums"]["place_category"]
           city_id: string | null
           coste_estimado: number | null
@@ -388,9 +389,11 @@ export type Database = {
           google_maps_url: string | null
           google_place_id: string | null
           google_rating: number | null
+          horario_visita: string | null
           id: string
           lat: number | null
           lng: number | null
+          motivo_visita: string | null
           name: string
           phone: string | null
           prioridad: number | null
@@ -405,6 +408,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          categoria?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
           coste_estimado?: number | null
@@ -416,9 +420,11 @@ export type Database = {
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
+          horario_visita?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
+          motivo_visita?: string | null
           name: string
           phone?: string | null
           prioridad?: number | null
@@ -433,6 +439,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          categoria?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
           coste_estimado?: number | null
@@ -444,9 +451,11 @@ export type Database = {
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
+          horario_visita?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
+          motivo_visita?: string | null
           name?: string
           phone?: string | null
           prioridad?: number | null
@@ -540,20 +549,25 @@ export type Database = {
         Row: {
           address: string | null
           city_id: string | null
+          coste_estimado: number | null
           created_at: string
           cuisine: string | null
+          description: string | null
           google_maps_url: string | null
           google_place_id: string | null
           google_rating: number | null
+          horario: string | null
           id: string
           lat: number | null
           lng: number | null
+          motivo_visita: string | null
           name: string
           notes: string | null
           phone: string | null
           price_level: string | null
           rating: number | null
           relevance: Database["public"]["Enums"]["relevance"]
+          trip_id: string | null
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
           visited: boolean
@@ -562,20 +576,25 @@ export type Database = {
         Insert: {
           address?: string | null
           city_id?: string | null
+          coste_estimado?: number | null
           created_at?: string
           cuisine?: string | null
+          description?: string | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
+          horario?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
+          motivo_visita?: string | null
           name: string
           notes?: string | null
           phone?: string | null
           price_level?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          trip_id?: string | null
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -584,20 +603,25 @@ export type Database = {
         Update: {
           address?: string | null
           city_id?: string | null
+          coste_estimado?: number | null
           created_at?: string
           cuisine?: string | null
+          description?: string | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
+          horario?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
+          motivo_visita?: string | null
           name?: string
           notes?: string | null
           phone?: string | null
           price_level?: string | null
           rating?: number | null
           relevance?: Database["public"]["Enums"]["relevance"]
+          trip_id?: string | null
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
           visited?: boolean
@@ -609,6 +633,13 @@ export type Database = {
             columns: ["city_id"]
             isOneToOne: false
             referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "restaurants_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
             referencedColumns: ["id"]
           },
         ]
@@ -806,6 +837,8 @@ export type Database = {
       trips: {
         Row: {
           budget: number | null
+          ciudad_destino: string | null
+          ciudad_origen: string | null
           countries: string[]
           cover_url: string | null
           created_at: string
@@ -823,6 +856,7 @@ export type Database = {
           numero_dias: number | null
           numero_viajeros: number | null
           observaciones: string | null
+          origen_igual_destino: boolean | null
           presupuesto_estimado: number | null
           presupuesto_usuario: number | null
           propuesta_ia_json: Json | null
@@ -838,6 +872,8 @@ export type Database = {
         }
         Insert: {
           budget?: number | null
+          ciudad_destino?: string | null
+          ciudad_origen?: string | null
           countries?: string[]
           cover_url?: string | null
           created_at?: string
@@ -855,6 +891,7 @@ export type Database = {
           numero_dias?: number | null
           numero_viajeros?: number | null
           observaciones?: string | null
+          origen_igual_destino?: boolean | null
           presupuesto_estimado?: number | null
           presupuesto_usuario?: number | null
           propuesta_ia_json?: Json | null
@@ -870,6 +907,8 @@ export type Database = {
         }
         Update: {
           budget?: number | null
+          ciudad_destino?: string | null
+          ciudad_origen?: string | null
           countries?: string[]
           cover_url?: string | null
           created_at?: string
@@ -887,6 +926,7 @@ export type Database = {
           numero_dias?: number | null
           numero_viajeros?: number | null
           observaciones?: string | null
+          origen_igual_destino?: boolean | null
           presupuesto_estimado?: number | null
           presupuesto_usuario?: number | null
           propuesta_ia_json?: Json | null

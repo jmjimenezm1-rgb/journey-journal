@@ -31,6 +31,9 @@ type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean };
 type Filtros = {
   nombre: string;
   zona: string;
+  ciudadOrigen: string;
+  ciudadDestino: string;
+  origenIgualDestino: boolean;
   ciudades: CityFilter[];
   fechaInicio: string;
   fechaFin: string;
@@ -56,6 +59,9 @@ function TripGeneratorPage() {
   const [f, setF] = useState<Filtros>({
     nombre: "",
     zona: "",
+    ciudadOrigen: "",
+    ciudadDestino: "",
+    origenIgualDestino: false,
     ciudades: [],
     fechaInicio: "",
     fechaFin: "",
@@ -70,6 +76,8 @@ function TripGeneratorPage() {
   const [saving, setSaving] = useState(false);
   const [materializing, setMaterializing] = useState(false);
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
+  const [placesCityFilter, setPlacesCityFilter] = useState<string>("");
+  const [restCityFilter, setRestCityFilter] = useState<string>("");
 
   const addCity = () => setF((v) => ({ ...v, ciudades: [...v.ciudades, { nombre: "", alojamiento: "undefined", pivote: false }] }));
   const removeCity = (i: number) => setF((v) => ({ ...v, ciudades: v.ciudades.filter((_, idx) => idx !== i) }));
@@ -83,6 +91,8 @@ function TripGeneratorPage() {
           .join("\n")
       : "(sin ciudades específicas — propón tú)";
     return `Zona geográfica: ${f.zona || "(libre)"}
+Ciudad de origen: ${f.ciudadOrigen || "(no informada)"}
+Ciudad de destino final: ${f.origenIgualDestino ? `${f.ciudadOrigen || "(igual que origen)"} (origen = destino)` : (f.ciudadDestino || "(no informada)")}
 Ciudades del usuario:
 ${ciudadesTxt}
 Fechas: ${f.fechaInicio || "?"} → ${f.fechaFin || "?"}
@@ -96,8 +106,8 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
   };
 
   const generate = async () => {
-    if (!f.ciudades.length && !f.zona.trim()) {
-      toast.error("Indica al menos una zona geográfica o una ciudad.");
+    if (!f.ciudades.length && !f.zona.trim() && !f.ciudadOrigen.trim()) {
+      toast.error("Indica al menos una zona geográfica, una ciudad o ciudad de origen.");
       return;
     }
     setLoading(true);
@@ -130,6 +140,9 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         name: f.nombre || String((v as { nombre?: string }).nombre ?? "Viaje generado por IA"),
         description: String((v as { descripcion?: string }).descripcion ?? "").slice(0, 800) || null,
         zona_geografica: f.zona || String((v as { zona_geografica?: string }).zona_geografica ?? "") || null,
+        ciudad_origen: f.ciudadOrigen || String((v as { ciudad_origen?: string }).ciudad_origen ?? "") || null,
+        ciudad_destino: (f.origenIgualDestino ? f.ciudadOrigen : f.ciudadDestino) || String((v as { ciudad_destino?: string }).ciudad_destino ?? "") || null,
+        origen_igual_destino: f.origenIgualDestino || Boolean((v as { origen_igual_destino?: boolean }).origen_igual_destino),
         numero_dias: f.duracion ? Number(f.duracion) : Number((v as { numero_dias?: number }).numero_dias ?? 0) || null,
         numero_viajeros: Number(f.viajeros) || null,
         presupuesto_usuario: presupUsr,
@@ -238,6 +251,33 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           dia_recomendado: lp.dia ? Number(lp.dia) : null,
           duracion_estimada_min: lp.duracion_min ? Number(lp.duracion_min) : null,
           coste_estimado: lp.coste ? Number(lp.coste) : null,
+          categoria: String(lp.categoria ?? "") || null,
+          motivo_visita: String(lp.motivo_visita ?? "") || null,
+          horario_visita: String(lp.horario_visita ?? "") || null,
+          google_maps_url: String(lp.google_maps_url ?? "") || mapsUrl(lp),
+        });
+      }
+
+      // Restaurantes
+      for (const r of proposal.json.restaurantes ?? []) {
+        const rp = r as Record<string, unknown>;
+        const cityId = cityIdByName.get(String(rp.ciudad ?? "").toLowerCase()) ?? null;
+        await supabase.from("restaurants").insert({
+          user_id: user.id,
+          trip_id: tripId,
+          city_id: cityId,
+          name: String(rp.nombre ?? "Restaurante"),
+          cuisine: String(rp.cocina ?? "") || null,
+          address: String(rp.direccion ?? "") || null,
+          description: String(rp.descripcion ?? "") || null,
+          motivo_visita: String(rp.motivo_visita ?? "") || null,
+          horario: String(rp.horario ?? "") || null,
+          price_level: String(rp.precio ?? "") || null,
+          coste_estimado: rp.coste_estimado ? Number(rp.coste_estimado) : null,
+          lat: rp.lat ? Number(rp.lat) : null,
+          lng: rp.lng ? Number(rp.lng) : null,
+          google_maps_url: String(rp.google_maps_url ?? "") || mapsUrl(rp),
+          website: String(rp.web ?? "") || null,
         });
       }
 
@@ -260,6 +300,10 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           numero_noches: hp.noches ? Number(hp.noches) : null,
           price: hp.coste ? Number(hp.coste) : null,
           website: String(hp.web ?? "") || null,
+          google_maps_url: String(hp.google_maps_url ?? "") || mapsUrl(hp),
+          address: String(hp.direccion ?? "") || null,
+          lat: hp.lat ? Number(hp.lat) : null,
+          lng: hp.lng ? Number(hp.lng) : null,
           enlace_busqueda_booking: bookingSearchUrl(String(hp.ciudad ?? ""), (hp.checkin as string) || null, (hp.checkout as string) || null, Number(f.viajeros) || 2),
           estado_reserva: "pending",
         });
@@ -332,6 +376,29 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               <Label>Zona geográfica</Label>
               <Input value={f.zona} onChange={(e) => setF({ ...f, zona: e.target.value })} placeholder="Ej. Sur de Italia" />
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>Ciudad origen</Label>
+                <Input value={f.ciudadOrigen} onChange={(e) => setF({ ...f, ciudadOrigen: e.target.value })} placeholder="Ej. Madrid" />
+              </div>
+              <div>
+                <Label>Ciudad destino</Label>
+                <Input
+                  value={f.origenIgualDestino ? f.ciudadOrigen : f.ciudadDestino}
+                  onChange={(e) => setF({ ...f, ciudadDestino: e.target.value })}
+                  disabled={f.origenIgualDestino}
+                  placeholder="Ej. Roma"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={f.origenIgualDestino}
+                onChange={(e) => setF({ ...f, origenIgualDestino: e.target.checked })}
+              />
+              La ciudad de origen y destino son la misma
+            </label>
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <Label>Ciudades</Label>
@@ -455,9 +522,11 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               )}
 
               <Tabs defaultValue="resumen" className="w-full">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-7">
                   <TabsTrigger value="resumen">Resumen</TabsTrigger>
                   <TabsTrigger value="ciudades">Ciudades</TabsTrigger>
+                  <TabsTrigger value="lugares">Lugares</TabsTrigger>
+                  <TabsTrigger value="restaurantes">Restaurantes</TabsTrigger>
                   <TabsTrigger value="hoteles">Alojamientos</TabsTrigger>
                   <TabsTrigger value="transportes">Transportes</TabsTrigger>
                   <TabsTrigger value="presupuesto">Presupuesto</TabsTrigger>
@@ -474,16 +543,44 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 </TabsContent>
                 <TabsContent value="ciudades">
                   <JsonTable
-                    rows={proposal.json.ciudades ?? []}
+                    rows={sortByOrden(proposal.json.ciudades ?? [])}
                     onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, ciudades: rows } })}
                     columns={["orden", "nombre", "pais", "dias", "es_pivote", "tipo_alojamiento", "coste_estimado", "clima"]}
+                  />
+                </TabsContent>
+                <TabsContent value="lugares">
+                  <CityFilterBar
+                    value={placesCityFilter}
+                    onChange={setPlacesCityFilter}
+                    cities={cityOrderedNames(proposal)}
+                  />
+                  <PlacesGroupedList
+                    rows={proposal.json.lugares_interes ?? []}
+                    order={cityOrderedNames(proposal)}
+                    filter={placesCityFilter}
+                    onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, lugares_interes: rows } })}
+                    kind="place"
+                  />
+                </TabsContent>
+                <TabsContent value="restaurantes">
+                  <CityFilterBar
+                    value={restCityFilter}
+                    onChange={setRestCityFilter}
+                    cities={cityOrderedNames(proposal)}
+                  />
+                  <PlacesGroupedList
+                    rows={proposal.json.restaurantes ?? []}
+                    order={cityOrderedNames(proposal)}
+                    filter={restCityFilter}
+                    onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, restaurantes: rows } })}
+                    kind="restaurant"
                   />
                 </TabsContent>
                 <TabsContent value="hoteles">
                   <JsonTable
                     rows={proposal.json.hoteles ?? []}
                     onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, hoteles: rows } })}
-                    columns={["ciudad", "nombre", "zona", "checkin", "checkout", "noches", "coste", "web"]}
+                    columns={["ciudad", "nombre", "zona", "checkin", "checkout", "noches", "coste", "web", "google_maps_url"]}
                     extraActions={(row) => (
                       <a href={bookingSearchUrl(String(row.ciudad ?? ""), row.checkin as string, row.checkout as string, Number(f.viajeros) || 2)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                         <ExternalLink className="size-3" /> Booking
@@ -530,6 +627,146 @@ function collectPoints(p: TripProposal) {
     if (ll.lat && ll.lng) out.push({ name: String(ll.nombre ?? ""), lat: Number(ll.lat), lng: Number(ll.lng) });
   }
   return out;
+}
+
+function mapsUrl(row: Record<string, unknown>): string | null {
+  if (row.google_maps_url) return String(row.google_maps_url);
+  if (row.lat && row.lng) return `https://www.google.com/maps?q=${Number(row.lat)},${Number(row.lng)}`;
+  const q = [row.nombre, row.ciudad, row.direccion].filter(Boolean).join(" ");
+  if (q) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  return null;
+}
+
+function sortByOrden(rows: Array<Record<string, unknown>>) {
+  return rows.slice().sort((a, b) => Number(a.orden ?? 999) - Number(b.orden ?? 999));
+}
+
+function cityOrderedNames(p: TripProposal): string[] {
+  return sortByOrden(p.json.ciudades ?? [])
+    .map((c) => String(c.nombre ?? "").trim())
+    .filter(Boolean);
+}
+
+function CityFilterBar({ value, onChange, cities }: { value: string; onChange: (v: string) => void; cities: string[] }) {
+  if (!cities.length) return null;
+  return (
+    <div className="mb-3 flex flex-wrap gap-1.5">
+      <button
+        onClick={() => onChange("")}
+        className={`rounded-full border px-2.5 py-1 text-xs ${!value ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+      >Todas</button>
+      {cities.map((c) => (
+        <button
+          key={c}
+          onClick={() => onChange(c)}
+          className={`rounded-full border px-2.5 py-1 text-xs ${value.toLowerCase() === c.toLowerCase() ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+        >{c}</button>
+      ))}
+    </div>
+  );
+}
+
+function PlacesGroupedList({
+  rows, order, filter, onChange, kind,
+}: {
+  rows: Array<Record<string, unknown>>;
+  order: string[];
+  filter: string;
+  onChange: (rows: Array<Record<string, unknown>>) => void;
+  kind: "place" | "restaurant";
+}) {
+  const visible = rows
+    .map((r, idx) => ({ r, idx }))
+    .filter(({ r }) => !filter || String(r.ciudad ?? "").toLowerCase() === filter.toLowerCase());
+  const groups = new Map<string, Array<{ r: Record<string, unknown>; idx: number }>>();
+  for (const item of visible) {
+    const key = String(item.r.ciudad ?? "Sin ciudad");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(item);
+  }
+  const sortedCities = Array.from(groups.keys()).sort((a, b) => {
+    const ia = order.findIndex((x) => x.toLowerCase() === a.toLowerCase());
+    const ib = order.findIndex((x) => x.toLowerCase() === b.toLowerCase());
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  const update = (idx: number, patch: Record<string, unknown>) => {
+    const next = rows.slice();
+    next[idx] = { ...next[idx], ...patch };
+    onChange(next);
+  };
+  const remove = (idx: number) => onChange(rows.filter((_, i) => i !== idx));
+  const add = () => onChange([...rows, { ciudad: filter || order[0] || "", nombre: "" }]);
+  return (
+    <div className="space-y-4">
+      {sortedCities.length === 0 && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">Sin elementos.</Card>
+      )}
+      {sortedCities.map((cityName) => (
+        <Card key={cityName} className="p-3">
+          <div className="mb-2 flex items-center gap-2">
+            <MapPin className="size-4 text-primary" />
+            <h3 className="font-semibold">{cityName}</h3>
+            <span className="text-xs text-muted-foreground">({groups.get(cityName)!.length})</span>
+          </div>
+          <div className="space-y-2">
+            {groups.get(cityName)!.map(({ r, idx }) => (
+              <div key={idx} className="rounded-md border p-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <input
+                    value={String(r.nombre ?? "")}
+                    onChange={(e) => update(idx, { nombre: e.target.value })}
+                    className="flex-1 rounded border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold focus:border-input focus:bg-background"
+                  />
+                  <div className="flex gap-1">
+                    {mapsUrl(r) && (
+                      <a href={mapsUrl(r)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] text-primary hover:bg-primary/10">
+                        <MapPin className="size-3" /> Google Maps
+                      </a>
+                    )}
+                    <Button size="icon" variant="ghost" onClick={() => remove(idx)}><Trash2 className="size-3.5" /></Button>
+                  </div>
+                </div>
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 md:grid-cols-2">
+                  {kind === "place" && (
+                    <>
+                      <LabeledInput label="Categoría" value={String(r.categoria ?? "")} onChange={(v) => update(idx, { categoria: v })} />
+                      <LabeledInput label="Horario visita" value={String(r.horario_visita ?? "")} onChange={(v) => update(idx, { horario_visita: v })} />
+                    </>
+                  )}
+                  {kind === "restaurant" && (
+                    <>
+                      <LabeledInput label="Cocina" value={String(r.cocina ?? "")} onChange={(v) => update(idx, { cocina: v })} />
+                      <LabeledInput label="Horario" value={String(r.horario ?? "")} onChange={(v) => update(idx, { horario: v })} />
+                    </>
+                  )}
+                  <LabeledText label="Descripción" value={String(r.descripcion ?? "")} onChange={(v) => update(idx, { descripcion: v })} />
+                  <LabeledText label="Motivo para visitar" value={String(r.motivo_visita ?? "")} onChange={(v) => update(idx, { motivo_visita: v })} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ))}
+      <Button size="sm" variant="outline" onClick={add}><Plus className="size-3.5" /> Añadir {kind === "place" ? "lugar" : "restaurante"}</Button>
+    </div>
+  );
+}
+
+function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-0.5">
+      <span className="text-[10px] uppercase text-muted-foreground">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded border border-input bg-background px-1.5" />
+    </label>
+  );
+}
+function LabeledText({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-0.5 md:col-span-2">
+      <span className="text-[10px] uppercase text-muted-foreground">{label}</span>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2} className="rounded border border-input bg-background px-1.5 py-1 text-xs" />
+    </label>
+  );
 }
 
 function MapPreview({ points }: { points: { name: string; lat: number; lng: number }[] }) {
