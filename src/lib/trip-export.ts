@@ -37,6 +37,29 @@ export function exportProposalPDF(p: TripProposal, name: string) {
     doc.text(line, margin, y);
     y += 15;
   }
+  const section = (title: string, rows?: Array<Record<string, unknown>>, cols?: string[]) => {
+    if (!rows || !rows.length) return;
+    doc.addPage();
+    y = margin;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+    doc.text(title, margin, y); y += 20;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    const keys = cols ?? Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+    for (const r of rows) {
+      const txt = keys.map((k) => `${k}: ${String(r[k] ?? "")}`).join(" · ");
+      const wrapped = doc.splitTextToSize(txt, width);
+      for (const l of wrapped) {
+        if (y > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); y = margin; }
+        doc.text(l, margin, y); y += 13;
+      }
+      y += 4;
+    }
+  };
+  section("Ciudades", p.json.ciudades, ["orden", "nombre", "pais", "dias"]);
+  section("Lugares de interés", p.json.lugares_interes, ["ciudad", "nombre", "categoria", "motivo_visita", "horario_visita", "google_maps_url"]);
+  section("Restaurantes", p.json.restaurantes, ["ciudad", "nombre", "cocina", "motivo_visita", "horario", "google_maps_url"]);
+  section("Hoteles", p.json.hoteles, ["ciudad", "nombre", "zona", "checkin", "checkout", "google_maps_url"]);
+  section("Transportes", p.json.transportes, ["origen", "destino", "tipo", "fecha", "salida", "llegada", "coste"]);
   doc.save(`${slug(name)}.pdf`);
 }
 
