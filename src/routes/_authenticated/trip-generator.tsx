@@ -564,6 +564,10 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
 }
 
 function collectPoints(p: TripProposal) {
+  return internalCollect(p);
+}
+
+function internalCollect(p: TripProposal) {
   const out: { name: string; lat: number; lng: number }[] = [];
   for (const c of p.json.ciudades ?? []) {
     const cc = c as Record<string, unknown>;
@@ -574,6 +578,14 @@ function collectPoints(p: TripProposal) {
     if (ll.lat && ll.lng) out.push({ name: String(ll.nombre ?? ""), lat: Number(ll.lat), lng: Number(ll.lng) });
   }
   return out;
+}
+
+function mapsUrl(row: Record<string, unknown>): string | null {
+  if (row.google_maps_url) return String(row.google_maps_url);
+  if (row.lat && row.lng) return `https://www.google.com/maps?q=${Number(row.lat)},${Number(row.lng)}`;
+  const q = [row.nombre, row.ciudad, row.direccion].filter(Boolean).join(" ");
+  if (q) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  return null;
 }
 
 function MapPreview({ points }: { points: { name: string; lat: number; lng: number }[] }) {
