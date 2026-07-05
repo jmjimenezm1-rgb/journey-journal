@@ -31,6 +31,9 @@ type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean };
 type Filtros = {
   nombre: string;
   zona: string;
+  ciudadOrigen: string;
+  ciudadDestino: string;
+  origenIgualDestino: boolean;
   ciudades: CityFilter[];
   fechaInicio: string;
   fechaFin: string;
@@ -56,6 +59,9 @@ function TripGeneratorPage() {
   const [f, setF] = useState<Filtros>({
     nombre: "",
     zona: "",
+    ciudadOrigen: "",
+    ciudadDestino: "",
+    origenIgualDestino: false,
     ciudades: [],
     fechaInicio: "",
     fechaFin: "",
@@ -70,6 +76,8 @@ function TripGeneratorPage() {
   const [saving, setSaving] = useState(false);
   const [materializing, setMaterializing] = useState(false);
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
+  const [placesCityFilter, setPlacesCityFilter] = useState<string>("");
+  const [restCityFilter, setRestCityFilter] = useState<string>("");
 
   const addCity = () => setF((v) => ({ ...v, ciudades: [...v.ciudades, { nombre: "", alojamiento: "undefined", pivote: false }] }));
   const removeCity = (i: number) => setF((v) => ({ ...v, ciudades: v.ciudades.filter((_, idx) => idx !== i) }));
@@ -83,6 +91,8 @@ function TripGeneratorPage() {
           .join("\n")
       : "(sin ciudades específicas — propón tú)";
     return `Zona geográfica: ${f.zona || "(libre)"}
+Ciudad de origen: ${f.ciudadOrigen || "(no informada)"}
+Ciudad de destino final: ${f.origenIgualDestino ? `${f.ciudadOrigen || "(igual que origen)"} (origen = destino)` : (f.ciudadDestino || "(no informada)")}
 Ciudades del usuario:
 ${ciudadesTxt}
 Fechas: ${f.fechaInicio || "?"} → ${f.fechaFin || "?"}
@@ -96,8 +106,8 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
   };
 
   const generate = async () => {
-    if (!f.ciudades.length && !f.zona.trim()) {
-      toast.error("Indica al menos una zona geográfica o una ciudad.");
+    if (!f.ciudades.length && !f.zona.trim() && !f.ciudadOrigen.trim()) {
+      toast.error("Indica al menos una zona geográfica, una ciudad o ciudad de origen.");
       return;
     }
     setLoading(true);
@@ -130,6 +140,9 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         name: f.nombre || String((v as { nombre?: string }).nombre ?? "Viaje generado por IA"),
         description: String((v as { descripcion?: string }).descripcion ?? "").slice(0, 800) || null,
         zona_geografica: f.zona || String((v as { zona_geografica?: string }).zona_geografica ?? "") || null,
+        ciudad_origen: f.ciudadOrigen || String((v as { ciudad_origen?: string }).ciudad_origen ?? "") || null,
+        ciudad_destino: (f.origenIgualDestino ? f.ciudadOrigen : f.ciudadDestino) || String((v as { ciudad_destino?: string }).ciudad_destino ?? "") || null,
+        origen_igual_destino: f.origenIgualDestino || Boolean((v as { origen_igual_destino?: boolean }).origen_igual_destino),
         numero_dias: f.duracion ? Number(f.duracion) : Number((v as { numero_dias?: number }).numero_dias ?? 0) || null,
         numero_viajeros: Number(f.viajeros) || null,
         presupuesto_usuario: presupUsr,
