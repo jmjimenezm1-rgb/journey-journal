@@ -522,9 +522,11 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               )}
 
               <Tabs defaultValue="resumen" className="w-full">
-                <TabsList className="grid w-full grid-cols-5">
+                <TabsList className="grid w-full grid-cols-7">
                   <TabsTrigger value="resumen">Resumen</TabsTrigger>
                   <TabsTrigger value="ciudades">Ciudades</TabsTrigger>
+                  <TabsTrigger value="lugares">Lugares</TabsTrigger>
+                  <TabsTrigger value="restaurantes">Restaurantes</TabsTrigger>
                   <TabsTrigger value="hoteles">Alojamientos</TabsTrigger>
                   <TabsTrigger value="transportes">Transportes</TabsTrigger>
                   <TabsTrigger value="presupuesto">Presupuesto</TabsTrigger>
@@ -541,16 +543,44 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 </TabsContent>
                 <TabsContent value="ciudades">
                   <JsonTable
-                    rows={proposal.json.ciudades ?? []}
+                    rows={sortByOrden(proposal.json.ciudades ?? [])}
                     onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, ciudades: rows } })}
                     columns={["orden", "nombre", "pais", "dias", "es_pivote", "tipo_alojamiento", "coste_estimado", "clima"]}
+                  />
+                </TabsContent>
+                <TabsContent value="lugares">
+                  <CityFilterBar
+                    value={placesCityFilter}
+                    onChange={setPlacesCityFilter}
+                    cities={cityOrderedNames(proposal)}
+                  />
+                  <PlacesGroupedList
+                    rows={proposal.json.lugares_interes ?? []}
+                    order={cityOrderedNames(proposal)}
+                    filter={placesCityFilter}
+                    onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, lugares_interes: rows } })}
+                    kind="place"
+                  />
+                </TabsContent>
+                <TabsContent value="restaurantes">
+                  <CityFilterBar
+                    value={restCityFilter}
+                    onChange={setRestCityFilter}
+                    cities={cityOrderedNames(proposal)}
+                  />
+                  <PlacesGroupedList
+                    rows={proposal.json.restaurantes ?? []}
+                    order={cityOrderedNames(proposal)}
+                    filter={restCityFilter}
+                    onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, restaurantes: rows } })}
+                    kind="restaurant"
                   />
                 </TabsContent>
                 <TabsContent value="hoteles">
                   <JsonTable
                     rows={proposal.json.hoteles ?? []}
                     onChange={(rows) => setProposal({ ...proposal, json: { ...proposal.json, hoteles: rows } })}
-                    columns={["ciudad", "nombre", "zona", "checkin", "checkout", "noches", "coste", "web"]}
+                    columns={["ciudad", "nombre", "zona", "checkin", "checkout", "noches", "coste", "web", "google_maps_url"]}
                     extraActions={(row) => (
                       <a href={bookingSearchUrl(String(row.ciudad ?? ""), row.checkin as string, row.checkout as string, Number(f.viajeros) || 2)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                         <ExternalLink className="size-3" /> Booking
