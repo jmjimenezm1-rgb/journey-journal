@@ -69,7 +69,7 @@ function TripDetail() {
   });
 
   const updateBudget = async (rowId: string, patch: Record<string, unknown>) => {
-    const { error } = await supabase.from("trip_budget_items").update(patch).eq("id", rowId);
+    const { error } = await supabase.from("trip_budget_items").update(patch as never).eq("id", rowId);
     if (error) toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["trip-budget", id] });
   };
