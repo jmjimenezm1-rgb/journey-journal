@@ -901,6 +901,84 @@ function LabeledText({ label, value, onChange }: { label: string; value: string;
   );
 }
 
+type BudgetItem = { concepto: string; ciudad?: string; categoria?: string; min?: number; max?: number; notas?: string };
+
+function BudgetEditor({
+  proposal, cities, moneda, onChange,
+}: {
+  proposal: TripProposal;
+  cities: string[];
+  moneda: string;
+  onChange: (items: BudgetItem[], total: number) => void;
+}) {
+  const raw = (proposal.json.presupuesto as { items?: BudgetItem[]; total_estimado?: number } | undefined) ?? {};
+  const items: BudgetItem[] = raw.items ?? [];
+  const total = items.reduce((acc, it) => acc + ((Number(it.max) || Number(it.min) || 0)), 0);
+
+  const update = (idx: number, patch: Partial<BudgetItem>) => {
+    const next = items.map((it, i) => (i === idx ? { ...it, ...patch } : it));
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+  const add = (categoria?: string) => {
+    const next = [...items, { concepto: "Nuevo concepto", ciudad: cities[0] ?? "", categoria: categoria ?? "other", min: 0, max: 0 }];
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+  const remove = (idx: number) => {
+    const next = items.filter((_, i) => i !== idx);
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="text-sm">
+          <span className="text-muted-foreground">Total estimado: </span>
+          <span className="font-semibold">{total.toLocaleString()} {moneda}</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => add("hotel")}><Plus className="size-3" /> Hotel</Button>
+          <Button size="sm" variant="outline" onClick={() => add("food")}><Plus className="size-3" /> Comidas</Button>
+          <Button size="sm" variant="outline" onClick={() => add("transport")}><Plus className="size-3" /> Transporte</Button>
+          <Button size="sm" variant="outline" onClick={() => add("activity")}><Plus className="size-3" /> Actividad</Button>
+          <Button size="sm" variant="outline" onClick={() => add("other")}><Plus className="size-3" /> Otro</Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b text-left text-muted-foreground">
+              <th className="px-2 py-1.5">Concepto</th>
+              <th className="px-2 py-1.5">Ciudad</th>
+              <th className="px-2 py-1.5">Categoría</th>
+              <th className="px-2 py-1.5 w-20">Min</th>
+              <th className="px-2 py-1.5 w-20">Max</th>
+              <th className="px-2 py-1.5">Notas</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0 && (
+              <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">Sin líneas de presupuesto. Añade una con los botones de arriba.</td></tr>
+            )}
+            {items.map((it, idx) => (
+              <tr key={idx} className="border-b last:border-0">
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.concepto ?? ""} onChange={(e) => update(idx, { concepto: e.target.value })} /></td>
+                <td className="px-1 py-1"><input list="cities-list" className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.ciudad ?? ""} onChange={(e) => update(idx, { ciudad: e.target.value })} /></td>
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.categoria ?? ""} onChange={(e) => update(idx, { categoria: e.target.value })} /></td>
+                <td className="px-1 py-1"><input type="number" className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" value={it.min ?? ""} onChange={(e) => update(idx, { min: e.target.value === "" ? undefined : Number(e.target.value) })} /></td>
+                <td className="px-1 py-1"><input type="number" className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" value={it.max ?? ""} onChange={(e) => update(idx, { max: e.target.value === "" ? undefined : Number(e.target.value) })} /></td>
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.notas ?? ""} onChange={(e) => update(idx, { notas: e.target.value })} /></td>
+                <td className="px-1 py-1 text-right"><Button size="icon" variant="ghost" onClick={() => remove(idx)}><Trash2 className="size-3.5" /></Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <datalist id="cities-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+      </div>
+    </Card>
+  );
+}
+
 function MapPreview({ points }: { points: { name: string; lat: number; lng: number }[] }) {
   if (!points.length) return null;
   return (
