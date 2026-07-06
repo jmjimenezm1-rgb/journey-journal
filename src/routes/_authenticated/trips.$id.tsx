@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star, Globe2 } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star, Globe2, Wand2, FileDown, FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
@@ -51,6 +51,47 @@ function TripDetail() {
       return data ?? [];
     },
   });
+
+  const { data: budget } = useQuery({
+    queryKey: ["trip-budget", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("trip_budget_items").select("*").eq("trip_id", id).order("position");
+      return data ?? [];
+    },
+  });
+
+  const { data: transports } = useQuery({
+    queryKey: ["trip-transports", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("transports").select("*").eq("trip_id", id).order("orden", { ascending: true, nullsFirst: false });
+      return data ?? [];
+    },
+  });
+
+  const updateBudget = async (rowId: string, patch: Record<string, unknown>) => {
+    const { error } = await supabase.from("trip_budget_items").update(patch).eq("id", rowId);
+    if (error) toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["trip-budget", id] });
+  };
+  const deleteBudget = async (rowId: string) => {
+    const { error } = await supabase.from("trip_budget_items").delete().eq("id", rowId);
+    if (error) toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["trip-budget", id] });
+  };
+  const addBudget = async () => {
+    if (!currentUserId) return;
+    const { error } = await supabase.from("trip_budget_items").insert({
+      trip_id: id, user_id: currentUserId, concepto: "Nuevo concepto", categoria: "other", position: (budget?.length ?? 0),
+    });
+    if (error) toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["trip-budget", id] });
+  };
+
+  const downloadDoc = async (path: string, download: string) => {
+    const { data, error } = await supabase.storage.from("trip-docs").createSignedUrl(path, 300, { download });
+    if (error) return toast.error(error.message);
+    window.open(data.signedUrl, "_blank");
+  };
 
   const handleDelete = async () => {
     if (!confirm("¿Eliminar este viaje?")) return;
