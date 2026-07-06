@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
 });
 
 type Alojamiento = "hotel" | "apartment" | "own" | "friends_family" | "undefined";
-type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean };
+type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean; noches?: string };
 type Filtros = {
   nombre: string;
   zona: string;
@@ -56,6 +56,7 @@ const ALOJ_LABEL: Record<Alojamiento, string> = {
 function TripGeneratorPage() {
   const { runModule } = useAIManager();
   const navigate = useNavigate();
+  const search = Route.useSearch();
 
   const [f, setF] = useState<Filtros>({
     nombre: "",
@@ -79,6 +80,37 @@ function TripGeneratorPage() {
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
   const [placesCityFilter, setPlacesCityFilter] = useState<string>("");
   const [restCityFilter, setRestCityFilter] = useState<string>("");
+  const [uploadingDocs, setUploadingDocs] = useState(false);
+
+  // Load an existing trip proposal for review (?tripId=...)
+  useEffect(() => {
+    (async () => {
+      const tid = search.tripId;
+      if (!tid) return;
+      const { data } = await supabase.from("trips").select("*").eq("id", tid).maybeSingle();
+      if (!data) return;
+      setSavedTripId(tid);
+      if (data.propuesta_ia_texto || data.propuesta_ia_json) {
+        setProposal({ narrativa: String(data.propuesta_ia_texto ?? ""), json: (data.propuesta_ia_json as TripProposal["json"]) ?? {} });
+      }
+      setF((v) => ({
+        ...v,
+        nombre: data.name ?? v.nombre,
+        zona: (data.zona_geografica as string) ?? v.zona,
+        ciudadOrigen: (data.ciudad_origen as string) ?? v.ciudadOrigen,
+        ciudadDestino: (data.ciudad_destino as string) ?? v.ciudadDestino,
+        origenIgualDestino: Boolean(data.origen_igual_destino) || v.origenIgualDestino,
+        duracion: data.numero_dias ? String(data.numero_dias) : v.duracion,
+        presupuesto: data.presupuesto_usuario ? String(data.presupuesto_usuario) : v.presupuesto,
+        moneda: data.moneda ?? v.moneda,
+        viajeros: data.numero_viajeros ? String(data.numero_viajeros) : v.viajeros,
+        transporte: (data.medio_transporte_principal as Filtros["transporte"]) ?? v.transporte,
+        fechaInicio: (data.start_date as string) ?? v.fechaInicio,
+        fechaFin: (data.end_date as string) ?? v.fechaFin,
+      }));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.tripId]);
 
   const addCity = () => setF((v) => ({ ...v, ciudades: [...v.ciudades, { nombre: "", alojamiento: "undefined", pivote: false }] }));
   const removeCity = (i: number) => setF((v) => ({ ...v, ciudades: v.ciudades.filter((_, idx) => idx !== i) }));
@@ -88,7 +120,7 @@ function TripGeneratorPage() {
   const buildInput = () => {
     const ciudadesTxt = f.ciudades.length
       ? f.ciudades
-          .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""})`)
+          .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""}${c.noches ? `, noches pernocta: ${c.noches}` : ""})`)
           .join("\n")
       : "(sin ciudades específicas — propón tú)";
     return `Zona geográfica: ${f.zona || "(libre)"}
