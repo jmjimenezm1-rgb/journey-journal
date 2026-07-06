@@ -435,7 +435,6 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <Label>Ciudades</Label>
-                <Button size="sm" variant="ghost" onClick={addCity}><Plus className="size-3.5" /> Añadir</Button>
               </div>
               <div className="space-y-2">
                 {f.ciudades.map((c, i) => (
@@ -453,6 +452,17 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                         <option key={k} value={k}>{ALOJ_LABEL[k]}</option>
                       ))}
                     </select>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase text-muted-foreground">Noches pernocta</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={c.noches ?? ""}
+                        onChange={(e) => updateCity(i, { noches: e.target.value })}
+                        placeholder="opcional"
+                        className="h-7 w-24 text-xs"
+                      />
+                    </div>
                     <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <input type="checkbox" checked={c.pivote} onChange={(e) => updateCity(i, { pivote: e.target.checked })} />
                       Ciudad pivote (base de desplazamientos)
@@ -462,6 +472,9 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 {!f.ciudades.length && (
                   <p className="text-xs text-muted-foreground">Sin ciudades específicas: la IA propondrá ciudades según la zona.</p>
                 )}
+                <Button size="sm" variant="outline" className="w-full" onClick={addCity}>
+                  <Plus className="size-3.5" /> Añadir ciudad
+                </Button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
