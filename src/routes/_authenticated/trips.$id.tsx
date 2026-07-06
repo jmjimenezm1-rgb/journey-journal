@@ -209,6 +209,107 @@ function TripDetail() {
 
       <TripCitiesManager tripId={id} canEdit={canEdit} />
 
+      {/* Transportes */}
+      {transports && transports.length > 0 && (
+        <section>
+          <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold"><Plane className="h-5 w-5 text-primary" /> Transportes</h2>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-secondary/50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left">Origen → Destino</th>
+                  <th className="px-3 py-2 text-left">Tipo</th>
+                  <th className="px-3 py-2 text-left">Fecha</th>
+                  <th className="px-3 py-2 text-left">Compañía</th>
+                  <th className="px-3 py-2 text-left">Horario</th>
+                  <th className="px-3 py-2 text-right">Coste</th>
+                  <th className="px-3 py-2 text-left">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transports.map((t: any) => (
+                  <tr key={t.id} className="border-b last:border-0">
+                    <td className="px-3 py-2">{t.nombre_ciudad_origen} → {t.nombre_ciudad_destino}</td>
+                    <td className="px-3 py-2">{t.tipo_transporte}</td>
+                    <td className="px-3 py-2">{t.fecha_transporte ?? "—"}</td>
+                    <td className="px-3 py-2">{t.compania_operadora ?? "—"}</td>
+                    <td className="px-3 py-2">{[t.horario_salida, t.horario_llegada].filter(Boolean).join(" → ") || "—"}</td>
+                    <td className="px-3 py-2 text-right">{t.coste_estimado != null ? `${t.coste_estimado} ${t.moneda ?? ""}` : "—"}</td>
+                    <td className="px-3 py-2">
+                      {canEdit ? (
+                        <select
+                          value={t.estado_reserva}
+                          onChange={async (e) => {
+                            await supabase.from("transports").update({ estado_reserva: e.target.value as any }).eq("id", t.id);
+                            qc.invalidateQueries({ queryKey: ["trip-transports", id] });
+                          }}
+                          className="h-7 rounded border border-input bg-background px-1 text-xs"
+                        >
+                          <option value="pending">Pendiente</option>
+                          <option value="not_needed">No requiere</option>
+                          <option value="booked">Reservado</option>
+                          <option value="cancelled">Cancelado</option>
+                        </select>
+                      ) : t.estado_reserva}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Presupuesto detallado */}
+      <section>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-display text-2xl font-semibold"><Wallet className="h-5 w-5 text-primary" /> Presupuesto detallado</h2>
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={addBudget}><Plus className="h-3.5 w-3.5" /> Añadir línea</Button>
+          )}
+        </div>
+        {budget && budget.length > 0 ? (
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-secondary/50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left">Concepto</th>
+                  <th className="px-3 py-2 text-left">Ciudad</th>
+                  <th className="px-3 py-2 text-left">Categoría</th>
+                  <th className="px-3 py-2 text-right w-24">Min</th>
+                  <th className="px-3 py-2 text-right w-24">Max</th>
+                  <th className="px-3 py-2 text-left">Notas</th>
+                  {canEdit && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {budget.map((b: any) => (
+                  <tr key={b.id} className="border-b last:border-0">
+                    <td className="px-2 py-1"><input disabled={!canEdit} defaultValue={b.concepto ?? ""} onBlur={(e) => updateBudget(b.id, { concepto: e.target.value })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" /></td>
+                    <td className="px-2 py-1"><input disabled={!canEdit} defaultValue={b.nombre_ciudad ?? ""} onBlur={(e) => updateBudget(b.id, { nombre_ciudad: e.target.value })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" /></td>
+                    <td className="px-2 py-1"><input disabled={!canEdit} defaultValue={b.categoria ?? ""} onBlur={(e) => updateBudget(b.id, { categoria: e.target.value })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" /></td>
+                    <td className="px-2 py-1"><input disabled={!canEdit} type="number" defaultValue={b.amount_min ?? ""} onBlur={(e) => updateBudget(b.id, { amount_min: e.target.value === "" ? null : Number(e.target.value) })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" /></td>
+                    <td className="px-2 py-1"><input disabled={!canEdit} type="number" defaultValue={b.amount_max ?? ""} onBlur={(e) => updateBudget(b.id, { amount_max: e.target.value === "" ? null : Number(e.target.value) })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" /></td>
+                    <td className="px-2 py-1"><input disabled={!canEdit} defaultValue={b.notas ?? ""} onBlur={(e) => updateBudget(b.id, { notas: e.target.value })} className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" /></td>
+                    {canEdit && <td className="px-2 py-1 text-right"><Button size="icon" variant="ghost" onClick={() => deleteBudget(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button></td>}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t bg-secondary/30 text-xs font-semibold">
+                <tr>
+                  <td colSpan={3} className="px-3 py-2 text-right">Total (max estimado)</td>
+                  <td />
+                  <td className="px-3 py-2 text-right">{budget.reduce((a: number, b: any) => a + (Number(b.amount_max) || Number(b.amount_min) || 0), 0).toLocaleString()} {trip.moneda ?? "EUR"}</td>
+                  <td colSpan={canEdit ? 2 : 1} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Sin presupuesto detallado.</p>
+        )}
+      </section>
+
       <InstagramEmbeds tripId={id} canEdit={canEdit} />
 
       <section>
@@ -241,6 +342,23 @@ function TripDetail() {
       </section>
 
       <div className="flex flex-wrap justify-end gap-2">
+        {(trip as any).propuesta_ia_texto && (
+          <Button asChild variant="outline">
+            <Link to="/trip-generator" search={{ tripId: id } as any}>
+              <Wand2 className="h-4 w-4" /> Ver en Generador IA
+            </Link>
+          </Button>
+        )}
+        {(trip as any).pdf_storage_path && (
+          <Button variant="outline" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)}>
+            <FileDown className="h-4 w-4" /> PDF
+          </Button>
+        )}
+        {(trip as any).word_storage_path && (
+          <Button variant="outline" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)}>
+            <FileText className="h-4 w-4" /> Word
+          </Button>
+        )}
         <Button asChild variant="outline">
           <Link to="/map" search={{ trip: id } as any}>
             <Globe2 className="h-4 w-4" /> Ver en mapa
