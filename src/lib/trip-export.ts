@@ -17,7 +17,7 @@ function slug(s: string) {
   return (s || "viaje").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-export function exportProposalPDF(p: TripProposal, name: string) {
+function buildProposalPDF(p: TripProposal, name: string) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 40;
   const width = doc.internal.pageSize.getWidth() - margin * 2;
@@ -60,10 +60,18 @@ export function exportProposalPDF(p: TripProposal, name: string) {
   section("Restaurantes", p.json.restaurantes, ["ciudad", "nombre", "cocina", "motivo_visita", "horario", "google_maps_url"]);
   section("Hoteles", p.json.hoteles, ["ciudad", "nombre", "zona", "checkin", "checkout", "google_maps_url"]);
   section("Transportes", p.json.transportes, ["origen", "destino", "tipo", "fecha", "salida", "llegada", "coste"]);
-  doc.save(`${slug(name)}.pdf`);
+  return doc;
 }
 
-export function exportProposalWord(p: TripProposal, name: string) {
+export function exportProposalPDF(p: TripProposal, name: string) {
+  buildProposalPDF(p, name).save(`${slug(name)}.pdf`);
+}
+
+export function proposalPDFBlob(p: TripProposal, name: string): Blob {
+  return buildProposalPDF(p, name).output("blob");
+}
+
+function buildProposalWord(p: TripProposal, name: string): string {
   // Genera un .doc como HTML — abre nativamente en Word / LibreOffice.
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(name)}</title>
   <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;padding:24px;} h1{font-size:20pt;} pre{white-space:pre-wrap;font-family:inherit;} table{border-collapse:collapse;width:100%;margin:8px 0;} th,td{border:1px solid #999;padding:4px 8px;font-size:10pt;text-align:left;}</style>
@@ -77,12 +85,24 @@ export function exportProposalWord(p: TripProposal, name: string) {
   ${renderTable("Transportes", p.json.transportes)}
   ${p.json.presupuesto ? `<h2>Presupuesto</h2><pre>${escapeHtml(JSON.stringify(p.json.presupuesto, null, 2))}</pre>` : ""}
   </body></html>`;
-  const blob = new Blob(["\ufeff", html], { type: "application/msword" });
+  return html;
+}
+
+export function proposalWordBlob(p: TripProposal, name: string): Blob {
+  return new Blob(["\ufeff", buildProposalWord(p, name)], { type: "application/msword" });
+}
+
+export function exportProposalWord(p: TripProposal, name: string) {
+  const blob = proposalWordBlob(p, name);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `${slug(name)}.doc`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+export function proposalSlug(name: string) {
+  return slug(name);
 }
 
 function escapeHtml(s: string) {

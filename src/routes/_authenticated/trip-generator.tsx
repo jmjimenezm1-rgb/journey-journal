@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink, Cloud } from "lucide-react";
 import { toast } from "sonner";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { parseProposal, exportProposalPDF, exportProposalWord, bookingSearchUrl, transportSearchUrl, type TripProposal } from "@/lib/trip-export";
+import { parseProposal, exportProposalPDF, exportProposalWord, bookingSearchUrl, transportSearchUrl, proposalPDFBlob, proposalWordBlob, proposalSlug, type TripProposal } from "@/lib/trip-export";
 
 export const Route = createFileRoute("/_authenticated/trip-generator")({
   head: () => ({
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
       { name: "description", content: "Diseña tu próximo viaje con IA: ciudades, alojamientos, transportes y presupuesto en minutos." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
   component: () => (
     <AIManagerProvider>
       <TripGeneratorPage />
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
 });
 
 type Alojamiento = "hotel" | "apartment" | "own" | "friends_family" | "undefined";
-type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean };
+type CityFilter = { nombre: string; alojamiento: Alojamiento; pivote: boolean; noches?: string };
 type Filtros = {
   nombre: string;
   zona: string;
@@ -55,6 +56,7 @@ const ALOJ_LABEL: Record<Alojamiento, string> = {
 function TripGeneratorPage() {
   const { runModule } = useAIManager();
   const navigate = useNavigate();
+  const search = Route.useSearch();
 
   const [f, setF] = useState<Filtros>({
     nombre: "",
@@ -78,6 +80,37 @@ function TripGeneratorPage() {
   const [savedTripId, setSavedTripId] = useState<string | null>(null);
   const [placesCityFilter, setPlacesCityFilter] = useState<string>("");
   const [restCityFilter, setRestCityFilter] = useState<string>("");
+  const [uploadingDocs, setUploadingDocs] = useState(false);
+
+  // Load an existing trip proposal for review (?tripId=...)
+  useEffect(() => {
+    (async () => {
+      const tid = search.tripId;
+      if (!tid) return;
+      const { data } = await supabase.from("trips").select("*").eq("id", tid).maybeSingle();
+      if (!data) return;
+      setSavedTripId(tid);
+      if (data.propuesta_ia_texto || data.propuesta_ia_json) {
+        setProposal({ narrativa: String(data.propuesta_ia_texto ?? ""), json: (data.propuesta_ia_json as TripProposal["json"]) ?? {} });
+      }
+      setF((v) => ({
+        ...v,
+        nombre: data.name ?? v.nombre,
+        zona: (data.zona_geografica as string) ?? v.zona,
+        ciudadOrigen: (data.ciudad_origen as string) ?? v.ciudadOrigen,
+        ciudadDestino: (data.ciudad_destino as string) ?? v.ciudadDestino,
+        origenIgualDestino: Boolean(data.origen_igual_destino) || v.origenIgualDestino,
+        duracion: data.numero_dias ? String(data.numero_dias) : v.duracion,
+        presupuesto: data.presupuesto_usuario ? String(data.presupuesto_usuario) : v.presupuesto,
+        moneda: data.moneda ?? v.moneda,
+        viajeros: data.numero_viajeros ? String(data.numero_viajeros) : v.viajeros,
+        transporte: (data.medio_transporte_principal as Filtros["transporte"]) ?? v.transporte,
+        fechaInicio: (data.start_date as string) ?? v.fechaInicio,
+        fechaFin: (data.end_date as string) ?? v.fechaFin,
+      }));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.tripId]);
 
   const addCity = () => setF((v) => ({ ...v, ciudades: [...v.ciudades, { nombre: "", alojamiento: "undefined", pivote: false }] }));
   const removeCity = (i: number) => setF((v) => ({ ...v, ciudades: v.ciudades.filter((_, idx) => idx !== i) }));
@@ -87,7 +120,7 @@ function TripGeneratorPage() {
   const buildInput = () => {
     const ciudadesTxt = f.ciudades.length
       ? f.ciudades
-          .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""})`)
+          .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""}${c.noches ? `, noches pernocta: ${c.noches}` : ""})`)
           .join("\n")
       : "(sin ciudades específicas — propón tú)";
     return `Zona geográfica: ${f.zona || "(libre)"}
@@ -157,15 +190,36 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         start_date: f.fechaInicio || null,
         end_date: f.fechaFin || null,
       };
-      const { data, error } = await supabase.from("trips").insert(payload as never).select("id").single();
-      if (error) throw error;
-      setSavedTripId(data.id);
-      toast.success("Propuesta guardada como borrador");
+      if (savedTripId) {
+        const { error } = await supabase.from("trips").update(payload as never).eq("id", savedTripId);
+        if (error) throw error;
+        toast.success("Propuesta actualizada");
+      } else {
+        const { data, error } = await supabase.from("trips").insert(payload as never).select("id").single();
+        if (error) throw error;
+        setSavedTripId(data.id);
+        toast.success("Propuesta guardada como borrador");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al guardar");
     } finally {
       setSaving(false);
     }
+  };
+
+  const uploadDoc = async (tripId: string, kind: "pdf" | "word") => {
+    if (!proposal) return null;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    const slug = proposalSlug(displayName);
+    const path = `${user.id}/${tripId}/${slug}.${kind === "pdf" ? "pdf" : "doc"}`;
+    const blob = kind === "pdf" ? proposalPDFBlob(proposal, displayName) : proposalWordBlob(proposal, displayName);
+    const { error } = await supabase.storage.from("trip-docs").upload(path, blob, {
+      upsert: true,
+      contentType: kind === "pdf" ? "application/pdf" : "application/msword",
+    });
+    if (error) throw error;
+    return path;
   };
 
   const materialize = async () => {
@@ -182,6 +236,16 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         tripId = fresh?.id ?? null;
       }
       if (!tripId) throw new Error("No se pudo crear el viaje base");
+
+      // Wipe existing structured content for this trip before rewriting.
+      await Promise.all([
+        supabase.from("trip_cities").delete().eq("trip_id", tripId),
+        supabase.from("places").delete().eq("trip_id", tripId),
+        supabase.from("restaurants").delete().eq("trip_id", tripId),
+        supabase.from("hotels").delete().eq("trip_id", tripId),
+        supabase.from("transports").delete().eq("trip_id", tripId),
+        supabase.from("trip_budget_items").delete().eq("trip_id", tripId),
+      ]);
 
       const cityIdByName = new Map<string, string>();
 
@@ -222,6 +286,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           city_id: cityId,
           position: Number(c.orden ?? i + 1),
           dias_estancia: c.dias ? Number(c.dias) : null,
+          noches_pernocta: c.noches_pernocta ? Number(c.noches_pernocta) : (c.dias ? Number(c.dias) : null),
           fecha_llegada: (c.fecha_llegada as string) || null,
           fecha_salida: (c.fecha_salida as string) || null,
           es_pivote: Boolean(c.es_pivote),
@@ -335,7 +400,45 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         });
       }
 
-      await supabase.from("trips").update({ estado: "planned" }).eq("id", tripId);
+      // Budget items — one row per concept + city
+      const budgetItems = (proposal.json.presupuesto as { items?: Array<Record<string, unknown>> } | undefined)?.items ?? [];
+      for (let i = 0; i < budgetItems.length; i++) {
+        const b = budgetItems[i];
+        const ciudadName = String(b.ciudad ?? "");
+        await supabase.from("trip_budget_items").insert({
+          trip_id: tripId,
+          user_id: user.id,
+          city_id: cityIdByName.get(ciudadName.toLowerCase()) ?? null,
+          nombre_ciudad: ciudadName || null,
+          concepto: String(b.concepto ?? "Concepto"),
+          categoria: String(b.categoria ?? "") || null,
+          amount_min: b.min != null ? Number(b.min) : null,
+          amount_max: b.max != null ? Number(b.max) : null,
+          moneda: String((proposal.json.presupuesto as { moneda?: string } | undefined)?.moneda ?? f.moneda),
+          notas: String(b.notas ?? "") || null,
+          position: i,
+        });
+      }
+
+      // Export PDF + Word to Storage
+      let pdfPath: string | null = null;
+      let wordPath: string | null = null;
+      try {
+        setUploadingDocs(true);
+        pdfPath = await uploadDoc(tripId, "pdf");
+        wordPath = await uploadDoc(tripId, "word");
+      } catch (e) {
+        console.warn("Error al subir documentos", e);
+      } finally {
+        setUploadingDocs(false);
+      }
+
+      await supabase.from("trips").update({
+        estado: "planned",
+        pdf_storage_path: pdfPath,
+        word_storage_path: wordPath,
+        docs_generated_at: pdfPath || wordPath ? new Date().toISOString() : null,
+      }).eq("id", tripId);
       toast.success("Viaje estructurado creado");
       navigate({ to: "/trips/$id", params: { id: tripId } });
     } catch (e) {
@@ -402,7 +505,6 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <Label>Ciudades</Label>
-                <Button size="sm" variant="ghost" onClick={addCity}><Plus className="size-3.5" /> Añadir</Button>
               </div>
               <div className="space-y-2">
                 {f.ciudades.map((c, i) => (
@@ -420,6 +522,17 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                         <option key={k} value={k}>{ALOJ_LABEL[k]}</option>
                       ))}
                     </select>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase text-muted-foreground">Noches pernocta</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={c.noches ?? ""}
+                        onChange={(e) => updateCity(i, { noches: e.target.value })}
+                        placeholder="opcional"
+                        className="h-7 w-24 text-xs"
+                      />
+                    </div>
                     <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <input type="checkbox" checked={c.pivote} onChange={(e) => updateCity(i, { pivote: e.target.checked })} />
                       Ciudad pivote (base de desplazamientos)
@@ -429,6 +542,9 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 {!f.ciudades.length && (
                   <p className="text-xs text-muted-foreground">Sin ciudades específicas: la IA propondrá ciudades según la zona.</p>
                 )}
+                <Button size="sm" variant="outline" className="w-full" onClick={addCity}>
+                  <Plus className="size-3.5" /> Añadir ciudad
+                </Button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -601,9 +717,25 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                   />
                 </TabsContent>
                 <TabsContent value="presupuesto">
-                  <Card className="p-4">
-                    <pre className="whitespace-pre-wrap text-xs">{JSON.stringify(proposal.json.presupuesto ?? {}, null, 2)}</pre>
-                  </Card>
+                  <BudgetEditor
+                    proposal={proposal}
+                    cities={cityOrderedNames(proposal)}
+                    moneda={f.moneda}
+                    onChange={(items, total) =>
+                      setProposal({
+                        ...proposal,
+                        json: {
+                          ...proposal.json,
+                          presupuesto: {
+                            ...(proposal.json.presupuesto ?? {}),
+                            moneda: f.moneda,
+                            total_estimado: total,
+                            items,
+                          } as never,
+                        },
+                      })
+                    }
+                  />
                 </TabsContent>
               </Tabs>
 
@@ -766,6 +898,84 @@ function LabeledText({ label, value, onChange }: { label: string; value: string;
       <span className="text-[10px] uppercase text-muted-foreground">{label}</span>
       <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2} className="rounded border border-input bg-background px-1.5 py-1 text-xs" />
     </label>
+  );
+}
+
+type BudgetItem = { concepto: string; ciudad?: string; categoria?: string; min?: number; max?: number; notas?: string };
+
+function BudgetEditor({
+  proposal, cities, moneda, onChange,
+}: {
+  proposal: TripProposal;
+  cities: string[];
+  moneda: string;
+  onChange: (items: BudgetItem[], total: number) => void;
+}) {
+  const raw = (proposal.json.presupuesto as { items?: BudgetItem[]; total_estimado?: number } | undefined) ?? {};
+  const items: BudgetItem[] = raw.items ?? [];
+  const total = items.reduce((acc, it) => acc + ((Number(it.max) || Number(it.min) || 0)), 0);
+
+  const update = (idx: number, patch: Partial<BudgetItem>) => {
+    const next = items.map((it, i) => (i === idx ? { ...it, ...patch } : it));
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+  const add = (categoria?: string) => {
+    const next = [...items, { concepto: "Nuevo concepto", ciudad: cities[0] ?? "", categoria: categoria ?? "other", min: 0, max: 0 }];
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+  const remove = (idx: number) => {
+    const next = items.filter((_, i) => i !== idx);
+    onChange(next, next.reduce((a, it) => a + (Number(it.max) || Number(it.min) || 0), 0));
+  };
+
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="text-sm">
+          <span className="text-muted-foreground">Total estimado: </span>
+          <span className="font-semibold">{total.toLocaleString()} {moneda}</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => add("hotel")}><Plus className="size-3" /> Hotel</Button>
+          <Button size="sm" variant="outline" onClick={() => add("food")}><Plus className="size-3" /> Comidas</Button>
+          <Button size="sm" variant="outline" onClick={() => add("transport")}><Plus className="size-3" /> Transporte</Button>
+          <Button size="sm" variant="outline" onClick={() => add("activity")}><Plus className="size-3" /> Actividad</Button>
+          <Button size="sm" variant="outline" onClick={() => add("other")}><Plus className="size-3" /> Otro</Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b text-left text-muted-foreground">
+              <th className="px-2 py-1.5">Concepto</th>
+              <th className="px-2 py-1.5">Ciudad</th>
+              <th className="px-2 py-1.5">Categoría</th>
+              <th className="px-2 py-1.5 w-20">Min</th>
+              <th className="px-2 py-1.5 w-20">Max</th>
+              <th className="px-2 py-1.5">Notas</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0 && (
+              <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">Sin líneas de presupuesto. Añade una con los botones de arriba.</td></tr>
+            )}
+            {items.map((it, idx) => (
+              <tr key={idx} className="border-b last:border-0">
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.concepto ?? ""} onChange={(e) => update(idx, { concepto: e.target.value })} /></td>
+                <td className="px-1 py-1"><input list="cities-list" className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.ciudad ?? ""} onChange={(e) => update(idx, { ciudad: e.target.value })} /></td>
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.categoria ?? ""} onChange={(e) => update(idx, { categoria: e.target.value })} /></td>
+                <td className="px-1 py-1"><input type="number" className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" value={it.min ?? ""} onChange={(e) => update(idx, { min: e.target.value === "" ? undefined : Number(e.target.value) })} /></td>
+                <td className="px-1 py-1"><input type="number" className="h-7 w-full rounded border border-transparent bg-transparent px-1 text-right focus:border-input focus:bg-background" value={it.max ?? ""} onChange={(e) => update(idx, { max: e.target.value === "" ? undefined : Number(e.target.value) })} /></td>
+                <td className="px-1 py-1"><input className="h-7 w-full rounded border border-transparent bg-transparent px-1 focus:border-input focus:bg-background" value={it.notas ?? ""} onChange={(e) => update(idx, { notas: e.target.value })} /></td>
+                <td className="px-1 py-1 text-right"><Button size="icon" variant="ghost" onClick={() => remove(idx)}><Trash2 className="size-3.5" /></Button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <datalist id="cities-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+      </div>
+    </Card>
   );
 }
 

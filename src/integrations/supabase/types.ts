@@ -261,8 +261,11 @@ export type Database = {
         Row: {
           caption: string | null
           city_id: string | null
+          city_name: string | null
+          country: string | null
           created_at: string
           id: string
+          taken_at: string | null
           trip_id: string | null
           url: string
           user_id: string
@@ -271,8 +274,11 @@ export type Database = {
         Insert: {
           caption?: string | null
           city_id?: string | null
+          city_name?: string | null
+          country?: string | null
           created_at?: string
           id?: string
+          taken_at?: string | null
           trip_id?: string | null
           url: string
           user_id: string
@@ -281,8 +287,11 @@ export type Database = {
         Update: {
           caption?: string | null
           city_id?: string | null
+          city_name?: string | null
+          country?: string | null
           created_at?: string
           id?: string
+          taken_at?: string | null
           trip_id?: string | null
           url?: string
           user_id?: string
@@ -310,6 +319,8 @@ export type Database = {
           caption: string | null
           category: Database["public"]["Enums"]["photo_category"] | null
           city_id: string | null
+          city_name: string | null
+          country: string | null
           created_at: string
           id: string
           is_cover: boolean
@@ -327,6 +338,8 @@ export type Database = {
           caption?: string | null
           category?: Database["public"]["Enums"]["photo_category"] | null
           city_id?: string | null
+          city_name?: string | null
+          country?: string | null
           created_at?: string
           id?: string
           is_cover?: boolean
@@ -344,6 +357,8 @@ export type Database = {
           caption?: string | null
           category?: Database["public"]["Enums"]["photo_category"] | null
           city_id?: string | null
+          city_name?: string | null
+          country?: string | null
           created_at?: string
           id?: string
           is_cover?: boolean
@@ -750,6 +765,72 @@ export type Database = {
           },
         ]
       }
+      trip_budget_items: {
+        Row: {
+          amount_max: number | null
+          amount_min: number | null
+          categoria: string | null
+          city_id: string | null
+          concepto: string
+          created_at: string
+          id: string
+          moneda: string | null
+          nombre_ciudad: string | null
+          notas: string | null
+          position: number
+          trip_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_max?: number | null
+          amount_min?: number | null
+          categoria?: string | null
+          city_id?: string | null
+          concepto: string
+          created_at?: string
+          id?: string
+          moneda?: string | null
+          nombre_ciudad?: string | null
+          notas?: string | null
+          position?: number
+          trip_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_max?: number | null
+          amount_min?: number | null
+          categoria?: string | null
+          city_id?: string | null
+          concepto?: string
+          created_at?: string
+          id?: string
+          moneda?: string | null
+          nombre_ciudad?: string | null
+          notas?: string | null
+          position?: number
+          trip_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_budget_items_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_budget_items_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_cities: {
         Row: {
           city_id: string
@@ -764,6 +845,7 @@ export type Database = {
           fecha_salida: string | null
           id: string
           moneda: string | null
+          noches_pernocta: number | null
           notes: string | null
           observaciones: string | null
           position: number
@@ -786,6 +868,7 @@ export type Database = {
           fecha_salida?: string | null
           id?: string
           moneda?: string | null
+          noches_pernocta?: number | null
           notes?: string | null
           observaciones?: string | null
           position?: number
@@ -808,6 +891,7 @@ export type Database = {
           fecha_salida?: string | null
           id?: string
           moneda?: string | null
+          noches_pernocta?: number | null
           notes?: string | null
           observaciones?: string | null
           position?: number
@@ -844,6 +928,7 @@ export type Database = {
           created_at: string
           description: string | null
           diferencia_presupuesto: number | null
+          docs_generated_at: string | null
           end_date: string | null
           estado: string | null
           fecha_generacion: string | null
@@ -857,6 +942,7 @@ export type Database = {
           numero_viajeros: number | null
           observaciones: string | null
           origen_igual_destino: boolean | null
+          pdf_storage_path: string | null
           presupuesto_estimado: number | null
           presupuesto_usuario: number | null
           propuesta_ia_json: Json | null
@@ -868,6 +954,7 @@ export type Database = {
           updated_at: string
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
+          word_storage_path: string | null
           zona_geografica: string | null
         }
         Insert: {
@@ -879,6 +966,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           diferencia_presupuesto?: number | null
+          docs_generated_at?: string | null
           end_date?: string | null
           estado?: string | null
           fecha_generacion?: string | null
@@ -892,6 +980,7 @@ export type Database = {
           numero_viajeros?: number | null
           observaciones?: string | null
           origen_igual_destino?: boolean | null
+          pdf_storage_path?: string | null
           presupuesto_estimado?: number | null
           presupuesto_usuario?: number | null
           propuesta_ia_json?: Json | null
@@ -903,6 +992,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          word_storage_path?: string | null
           zona_geografica?: string | null
         }
         Update: {
@@ -914,6 +1004,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           diferencia_presupuesto?: number | null
+          docs_generated_at?: string | null
           end_date?: string | null
           estado?: string | null
           fecha_generacion?: string | null
@@ -927,6 +1018,7 @@ export type Database = {
           numero_viajeros?: number | null
           observaciones?: string | null
           origen_igual_destino?: boolean | null
+          pdf_storage_path?: string | null
           presupuesto_estimado?: number | null
           presupuesto_usuario?: number | null
           propuesta_ia_json?: Json | null
@@ -938,7 +1030,32 @@ export type Database = {
           updated_at?: string
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          word_storage_path?: string | null
           zona_geografica?: string | null
+        }
+        Relationships: []
+      }
+      user_favorites: {
+        Row: {
+          created_at: string
+          id: string
+          target_id: string
+          target_type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          target_id: string
+          target_type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          target_id?: string
+          target_type?: string
+          user_id?: string
         }
         Relationships: []
       }
