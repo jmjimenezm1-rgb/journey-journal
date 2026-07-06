@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink, Cloud } from "lucide-react";
 import { toast } from "sonner";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { parseProposal, exportProposalPDF, exportProposalWord, bookingSearchUrl, transportSearchUrl, type TripProposal } from "@/lib/trip-export";
+import { parseProposal, exportProposalPDF, exportProposalWord, bookingSearchUrl, transportSearchUrl, proposalPDFBlob, proposalWordBlob, proposalSlug, type TripProposal } from "@/lib/trip-export";
 
 export const Route = createFileRoute("/_authenticated/trip-generator")({
   head: () => ({
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
       { name: "description", content: "Diseña tu próximo viaje con IA: ciudades, alojamientos, transportes y presupuesto en minutos." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
   component: () => (
     <AIManagerProvider>
       <TripGeneratorPage />
