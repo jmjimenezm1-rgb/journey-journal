@@ -237,6 +237,16 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
       }
       if (!tripId) throw new Error("No se pudo crear el viaje base");
 
+      // Wipe existing structured content for this trip before rewriting.
+      await Promise.all([
+        supabase.from("trip_cities").delete().eq("trip_id", tripId),
+        supabase.from("places").delete().eq("trip_id", tripId),
+        supabase.from("restaurants").delete().eq("trip_id", tripId),
+        supabase.from("hotels").delete().eq("trip_id", tripId),
+        supabase.from("transports").delete().eq("trip_id", tripId),
+        supabase.from("trip_budget_items").delete().eq("trip_id", tripId),
+      ]);
+
       const cityIdByName = new Map<string, string>();
 
       // Ciudades
@@ -276,6 +286,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           city_id: cityId,
           position: Number(c.orden ?? i + 1),
           dias_estancia: c.dias ? Number(c.dias) : null,
+          noches_pernocta: c.noches_pernocta ? Number(c.noches_pernocta) : (c.dias ? Number(c.dias) : null),
           fecha_llegada: (c.fecha_llegada as string) || null,
           fecha_salida: (c.fecha_salida as string) || null,
           es_pivote: Boolean(c.es_pivote),
@@ -389,7 +400,45 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         });
       }
 
-      await supabase.from("trips").update({ estado: "planned" }).eq("id", tripId);
+      // Budget items — one row per concept + city
+      const budgetItems = (proposal.json.presupuesto as { items?: Array<Record<string, unknown>> } | undefined)?.items ?? [];
+      for (let i = 0; i < budgetItems.length; i++) {
+        const b = budgetItems[i];
+        const ciudadName = String(b.ciudad ?? "");
+        await supabase.from("trip_budget_items").insert({
+          trip_id: tripId,
+          user_id: user.id,
+          city_id: cityIdByName.get(ciudadName.toLowerCase()) ?? null,
+          nombre_ciudad: ciudadName || null,
+          concepto: String(b.concepto ?? "Concepto"),
+          categoria: String(b.categoria ?? "") || null,
+          amount_min: b.min != null ? Number(b.min) : null,
+          amount_max: b.max != null ? Number(b.max) : null,
+          moneda: String((proposal.json.presupuesto as { moneda?: string } | undefined)?.moneda ?? f.moneda),
+          notas: String(b.notas ?? "") || null,
+          position: i,
+        });
+      }
+
+      // Export PDF + Word to Storage
+      let pdfPath: string | null = null;
+      let wordPath: string | null = null;
+      try {
+        setUploadingDocs(true);
+        pdfPath = await uploadDoc(tripId, "pdf");
+        wordPath = await uploadDoc(tripId, "word");
+      } catch (e) {
+        console.warn("Error al subir documentos", e);
+      } finally {
+        setUploadingDocs(false);
+      }
+
+      await supabase.from("trips").update({
+        estado: "planned",
+        pdf_storage_path: pdfPath,
+        word_storage_path: wordPath,
+        docs_generated_at: pdfPath || wordPath ? new Date().toISOString() : null,
+      }).eq("id", tripId);
       toast.success("Viaje estructurado creado");
       navigate({ to: "/trips/$id", params: { id: tripId } });
     } catch (e) {
