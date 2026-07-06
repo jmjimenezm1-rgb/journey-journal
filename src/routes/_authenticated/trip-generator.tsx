@@ -717,9 +717,25 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                   />
                 </TabsContent>
                 <TabsContent value="presupuesto">
-                  <Card className="p-4">
-                    <pre className="whitespace-pre-wrap text-xs">{JSON.stringify(proposal.json.presupuesto ?? {}, null, 2)}</pre>
-                  </Card>
+                  <BudgetEditor
+                    proposal={proposal}
+                    cities={cityOrderedNames(proposal)}
+                    moneda={f.moneda}
+                    onChange={(items, total) =>
+                      setProposal({
+                        ...proposal,
+                        json: {
+                          ...proposal.json,
+                          presupuesto: {
+                            ...(proposal.json.presupuesto ?? {}),
+                            moneda: f.moneda,
+                            total_estimado: total,
+                            items,
+                          } as never,
+                        },
+                      })
+                    }
+                  />
                 </TabsContent>
               </Tabs>
 
