@@ -190,15 +190,36 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         start_date: f.fechaInicio || null,
         end_date: f.fechaFin || null,
       };
-      const { data, error } = await supabase.from("trips").insert(payload as never).select("id").single();
-      if (error) throw error;
-      setSavedTripId(data.id);
-      toast.success("Propuesta guardada como borrador");
+      if (savedTripId) {
+        const { error } = await supabase.from("trips").update(payload as never).eq("id", savedTripId);
+        if (error) throw error;
+        toast.success("Propuesta actualizada");
+      } else {
+        const { data, error } = await supabase.from("trips").insert(payload as never).select("id").single();
+        if (error) throw error;
+        setSavedTripId(data.id);
+        toast.success("Propuesta guardada como borrador");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al guardar");
     } finally {
       setSaving(false);
     }
+  };
+
+  const uploadDoc = async (tripId: string, kind: "pdf" | "word") => {
+    if (!proposal) return null;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    const slug = proposalSlug(displayName);
+    const path = `${user.id}/${tripId}/${slug}.${kind === "pdf" ? "pdf" : "doc"}`;
+    const blob = kind === "pdf" ? proposalPDFBlob(proposal, displayName) : proposalWordBlob(proposal, displayName);
+    const { error } = await supabase.storage.from("trip-docs").upload(path, blob, {
+      upsert: true,
+      contentType: kind === "pdf" ? "application/pdf" : "application/msword",
+    });
+    if (error) throw error;
+    return path;
   };
 
   const materialize = async () => {
