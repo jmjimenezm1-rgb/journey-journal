@@ -1089,6 +1089,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      recalc_trip_budget_totals: {
+        Args: { _trip_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       accommodation_type:

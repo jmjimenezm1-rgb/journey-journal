@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Plane, MapPin } from "lucide-react";
+import { Plus, Plane, MapPin, FileSpreadsheet, Download } from "lucide-react";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
+import { useRef } from "react";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
@@ -27,6 +29,23 @@ const STATUS_COLOR: Record<string, string> = {
 function TripsPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const excelRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = async () => {
+    try { await exportTripsToExcel(); toast.success("Exportado"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Error al exportar"); }
+  };
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const res = await importTripsFromExcel(f);
+      toast.success(`${res.trips} viajes y ${res.cities} ciudades importados`);
+      qc.invalidateQueries({ queryKey: ["trips"] });
+      qc.invalidateQueries({ queryKey: ["cities"] });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Error al importar"); }
+    if (excelRef.current) excelRef.current.value = "";
+  };
 
   const { data: trips, isLoading } = useQuery({
     queryKey: ["trips"],
@@ -71,10 +90,14 @@ function TripsPage() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Biblioteca</p>
           <h1 className="mt-2 font-display text-4xl font-bold">Tus viajes</h1>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nuevo viaje</Button>
-          </DialogTrigger>
+        <div className="flex flex-wrap items-center gap-2">
+          <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImport} />
+          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}><FileSpreadsheet className="h-4 w-4" /> Importar Excel</Button>
+          <Button size="sm" variant="outline" onClick={handleExport}><Download className="h-4 w-4" /> Exportar Excel</Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nuevo viaje</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-lg">
             <DialogHeader><DialogTitle className="font-display text-2xl">Nuevo viaje</DialogTitle></DialogHeader>
             <form onSubmit={handleCreate} className="space-y-4">
@@ -124,6 +147,7 @@ function TripsPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {isLoading ? (

@@ -98,6 +98,7 @@ function GalleryPage() {
   const [editingTripId, setEditingTripId] = useState<string>("none");
   const [editingCityId, setEditingCityId] = useState<string>("none");
   const [editingVisibility, setEditingVisibility] = useState<Visibility>("private");
+  const [editingTakenAt, setEditingTakenAt] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -274,6 +275,7 @@ function GalleryPage() {
     setEditingTripId(it.trip_id ?? "none");
     setEditingCityId(it.city_id ?? "none");
     setEditingVisibility(it.visibility);
+    setEditingTakenAt(it.taken_at ? it.taken_at.slice(0, 10) : "");
   };
 
   const saveItem = async () => {
@@ -286,6 +288,7 @@ function GalleryPage() {
       country: editingCountry.trim() || null,
       city_name: editingCityName.trim() || null,
       visibility: editingVisibility,
+      taken_at: editingTakenAt ? new Date(editingTakenAt).toISOString() : null,
     };
     const table = lightbox.kind === "photo" ? "photos" : "instagram_embeds";
     const { error } = await supabase.from(table).update(patch as never).eq("id", lightbox.id);
@@ -367,6 +370,19 @@ function GalleryPage() {
         } else if (loc) {
           city_name = loc;
         }
+        // optional city + trip references (by name)
+        let city_id: string | null = null, trip_id: string | null = null;
+        const cityRef = String(r.ciudad ?? r.city ?? "").trim();
+        if (cityRef && cities?.length) {
+          const match = cities.find((c) => c.name.toLowerCase() === cityRef.toLowerCase());
+          if (match) { city_id = match.id; if (!city_name) city_name = match.name; if (!country) country = match.country; }
+          else if (!city_name) city_name = cityRef;
+        }
+        const tripRef = String(r.viaje ?? r.trip ?? "").trim();
+        if (tripRef && trips?.length) {
+          const match = trips.find((t) => t.name.toLowerCase() === tripRef.toLowerCase());
+          if (match) trip_id = match.id;
+        }
         payload.push({
           user_id: user.id,
           url,
@@ -374,6 +390,8 @@ function GalleryPage() {
           taken_at,
           country,
           city_name,
+          city_id,
+          trip_id,
           visibility: uploadVisibility,
         });
       }
@@ -494,7 +512,7 @@ function GalleryPage() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        <strong>Excel:</strong> columnas esperadas <code>url</code>, <code>fecha</code>, <code>ubicacion</code> (Ciudad, País), <code>comentario</code>.
+        <strong>Excel:</strong> columnas esperadas <code>url</code>, <code>fecha</code>, <code>ubicacion</code> (Ciudad, País), <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>.
       </p>
 
       {filtered.length === 0 ? (
@@ -556,6 +574,7 @@ function GalleryPage() {
                   <SelectItem value="public">Pública</SelectItem>
                 </SelectContent>
               </Select>
+              <Input type="date" value={editingTakenAt} onChange={(e) => setEditingTakenAt(e.target.value)} placeholder="Fecha" className="bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
               <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("wa", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><MessageCircle className="h-4 w-4" /> WhatsApp</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("mail", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><Mail className="h-4 w-4" /> Email</Button>

@@ -314,9 +314,11 @@ function TripDetail() {
 
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
-        {photos && photos.length > 0 ? (
+        {(() => {
+          const gridPhotos = (photos ?? []).filter((p: any) => !p.is_favorite);
+          return gridPhotos.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-            {photos.map((p: any) => (
+            {gridPhotos.map((p: any) => (
               <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
                 <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
                 {canEdit && (
@@ -336,9 +338,10 @@ function TripDetail() {
               </div>
             ))}
           </div>
-        ) : (
+          ) : (
           <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" className="text-primary hover:underline">Sube algunas →</Link></p>
-        )}
+          );
+        })()}
       </section>
 
       <div className="flex flex-wrap justify-end gap-2">
