@@ -559,6 +559,7 @@ function GalleryPage() {
                   <SelectItem value="public">Pública</SelectItem>
                 </SelectContent>
               </Select>
+              <Input type="date" value={editingTakenAt} onChange={(e) => setEditingTakenAt(e.target.value)} placeholder="Fecha" className="bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
               <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("wa", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><MessageCircle className="h-4 w-4" /> WhatsApp</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("mail", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><Mail className="h-4 w-4" /> Email</Button>
