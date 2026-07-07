@@ -98,6 +98,7 @@ function GalleryPage() {
   const [editingTripId, setEditingTripId] = useState<string>("none");
   const [editingCityId, setEditingCityId] = useState<string>("none");
   const [editingVisibility, setEditingVisibility] = useState<Visibility>("private");
+  const [editingTakenAt, setEditingTakenAt] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -274,6 +275,7 @@ function GalleryPage() {
     setEditingTripId(it.trip_id ?? "none");
     setEditingCityId(it.city_id ?? "none");
     setEditingVisibility(it.visibility);
+    setEditingTakenAt(it.taken_at ? it.taken_at.slice(0, 10) : "");
   };
 
   const saveItem = async () => {
@@ -286,6 +288,7 @@ function GalleryPage() {
       country: editingCountry.trim() || null,
       city_name: editingCityName.trim() || null,
       visibility: editingVisibility,
+      taken_at: editingTakenAt ? new Date(editingTakenAt).toISOString() : null,
     };
     const table = lightbox.kind === "photo" ? "photos" : "instagram_embeds";
     const { error } = await supabase.from(table).update(patch as never).eq("id", lightbox.id);
