@@ -370,6 +370,19 @@ function GalleryPage() {
         } else if (loc) {
           city_name = loc;
         }
+        // optional city + trip references (by name)
+        let city_id: string | null = null, trip_id: string | null = null;
+        const cityRef = String(r.ciudad ?? r.city ?? "").trim();
+        if (cityRef && cities?.length) {
+          const match = cities.find((c) => c.name.toLowerCase() === cityRef.toLowerCase());
+          if (match) { city_id = match.id; if (!city_name) city_name = match.name; if (!country) country = match.country; }
+          else if (!city_name) city_name = cityRef;
+        }
+        const tripRef = String(r.viaje ?? r.trip ?? "").trim();
+        if (tripRef && trips?.length) {
+          const match = trips.find((t) => t.name.toLowerCase() === tripRef.toLowerCase());
+          if (match) trip_id = match.id;
+        }
         payload.push({
           user_id: user.id,
           url,
@@ -377,6 +390,8 @@ function GalleryPage() {
           taken_at,
           country,
           city_name,
+          city_id,
+          trip_id,
           visibility: uploadVisibility,
         });
       }
