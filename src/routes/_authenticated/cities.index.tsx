@@ -9,11 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
+import { Plus, MapPin, Sun, Coins, Languages, Clock, FileSpreadsheet, Download } from "lucide-react";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
+import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
+import { useRef } from "react";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
@@ -25,6 +27,22 @@ function CitiesPage() {
   const [open, setOpen] = useState(false);
   const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
   const runGeocode = useServerFn(geocodeCity);
+  const excelRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = async () => {
+    try { await exportCitiesToExcel(); toast.success("Exportado"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Error al exportar"); }
+  };
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      const res = await importCitiesFromExcel(f);
+      toast.success(`${res.cities} ciudades y ${res.items} elementos importados`);
+      qc.invalidateQueries({ queryKey: ["cities"] });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Error al importar"); }
+    if (excelRef.current) excelRef.current.value = "";
+  };
 
   const { data: cities } = useQuery({
     queryKey: ["cities"],
@@ -87,10 +105,14 @@ function CitiesPage() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
           <h1 className="mt-2 font-display text-4xl font-bold">Ciudades</h1>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nueva ciudad</Button>
-          </DialogTrigger>
+        <div className="flex flex-wrap items-center gap-2">
+          <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImport} />
+          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}><FileSpreadsheet className="h-4 w-4" /> Importar Excel</Button>
+          <Button size="sm" variant="outline" onClick={handleExport}><Download className="h-4 w-4" /> Exportar Excel</Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nueva ciudad</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader><DialogTitle className="font-display text-2xl">Nueva ciudad</DialogTitle></DialogHeader>
             <form onSubmit={handleCreate} className="space-y-4">
@@ -137,6 +159,7 @@ function CitiesPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {cities && cities.length > 0 ? (
