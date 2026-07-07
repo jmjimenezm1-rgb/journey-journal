@@ -512,7 +512,7 @@ function GalleryPage() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        <strong>Excel:</strong> columnas esperadas <code>url</code>, <code>fecha</code>, <code>ubicacion</code> (Ciudad, País), <code>comentario</code>.
+        <strong>Excel:</strong> columnas esperadas <code>url</code>, <code>fecha</code>, <code>ubicacion</code> (Ciudad, País), <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>.
       </p>
 
       {filtered.length === 0 ? (
