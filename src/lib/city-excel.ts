@@ -1,0 +1,114 @@
+import * as XLSX from "xlsx";
+import { supabase } from "@/integrations/supabase/client";
+
+type CityRow = {
+  tipo: "ciudad" | "lugar" | "restaurante" | "hotel";
+  ciudad: string;
+  pais: string;
+  descripcion: string;
+  url_google: string;
+  mejor_epoca: string;
+  clima: string;
+  moneda: string;
+  nombre_item: string;
+  categoria: string;
+  direccion: string;
+  url_google_maps: string;
+};
+
+export async function exportCitiesToExcel() {
+  const { data: cities } = await supabase.from("cities").select("*").order("name");
+  if (!cities?.length) throw new Error("No hay ciudades que exportar");
+  const cityIds = cities.map((c: any) => c.id);
+  const [{ data: places }, { data: rests }, { data: hotels }] = await Promise.all([
+    supabase.from("places").select("city_id,name,category,address,google_maps_url").in("city_id", cityIds),
+    supabase.from("restaurants").select("city_id,name,cuisine,address,google_maps_url").in("city_id", cityIds),
+    supabase.from("hotels").select("city_id,name,address,google_maps_url").in("city_id", cityIds),
+  ]);
+  const rows: CityRow[] = [];
+  const empty = { nombre_item: "", categoria: "", direccion: "", url_google_maps: "" };
+  for (const c of cities as any[]) {
+    rows.push({
+      tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
+      descripcion: c.description ?? "", url_google: c.google_maps_url ?? "",
+      mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
+      ...empty,
+    });
+    const base = { ciudad: c.name ?? "", pais: c.country ?? "", descripcion: "", url_google: "", mejor_epoca: "", clima: "", moneda: "" };
+    for (const p of (places ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
+      rows.push({ tipo: "lugar", ...base, nombre_item: p.name ?? "", categoria: p.category ?? "", direccion: p.address ?? "", url_google_maps: p.google_maps_url ?? "" });
+    }
+    for (const r of (rests ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
+      rows.push({ tipo: "restaurante", ...base, nombre_item: r.name ?? "", categoria: r.cuisine ?? "", direccion: r.address ?? "", url_google_maps: r.google_maps_url ?? "" });
+    }
+    for (const h of (hotels ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
+      rows.push({ tipo: "hotel", ...base, nombre_item: h.name ?? "", categoria: "", direccion: h.address ?? "", url_google_maps: h.google_maps_url ?? "" });
+    }
+  }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Ciudades");
+  XLSX.writeFile(wb, `ciudades-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export async function importCitiesFromExcel(file: File): Promise<{ cities: number; items: number }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Debes iniciar sesión");
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf);
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+
+  const cityIds = new Map<string, string>(); // name(lower) → id
+  let created = 0, items = 0;
+  for (const r of rows) {
+    const tipo = String(r.tipo ?? "").trim().toLowerCase();
+    const cityName = String(r.ciudad ?? r.city ?? "").trim();
+    if (!cityName) continue;
+    const key = cityName.toLowerCase();
+    let cityId = cityIds.get(key);
+    if (!cityId) {
+      const { data: existing } = await supabase.from("cities").select("id").eq("user_id", user.id).ilike("name", cityName).maybeSingle();
+      cityId = existing?.id;
+    }
+    if (tipo === "ciudad" || (!tipo && !cityId)) {
+      if (!cityId) {
+        const { data: c } = await supabase.from("cities").insert({
+          user_id: user.id, name: cityName,
+          country: String(r.pais ?? r["país"] ?? "").trim(),
+          description: String(r.descripcion ?? r["descripción"] ?? "").trim() || null,
+          google_maps_url: String(r.url_google ?? "").trim() || null,
+          best_season: String(r.mejor_epoca ?? r["mejor época"] ?? "").trim() || null,
+          climate: String(r.clima ?? "").trim() || null,
+          currency: String(r.moneda ?? "").trim() || null,
+          visibility: "private",
+        }).select("id").single();
+        cityId = c?.id;
+        if (cityId) created++;
+      }
+      if (cityId) cityIds.set(key, cityId);
+      continue;
+    }
+    if (!cityId) continue;
+    cityIds.set(key, cityId);
+    const name = String(r.nombre_item ?? r.nombre ?? "").trim();
+    if (!name) continue;
+    const common = {
+      user_id: user.id, city_id: cityId, name,
+      address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
+      google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
+      visibility: "private" as const,
+    };
+    if (tipo === "lugar" || tipo === "place") {
+      await supabase.from("places").insert({ ...common, category: (String(r.categoria ?? "other").trim() || "other") as any });
+      items++;
+    } else if (tipo === "restaurante" || tipo === "restaurant") {
+      await supabase.from("restaurants").insert({ ...common, cuisine: String(r.categoria ?? "").trim() || null });
+      items++;
+    } else if (tipo === "hotel") {
+      await supabase.from("hotels").insert(common);
+      items++;
+    }
+  }
+  return { cities: created, items };
+}
