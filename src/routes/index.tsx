@@ -71,6 +71,7 @@ function Index() {
           ].map((f) => (="
             <Link key={f.title} to={f.to} className="group relative overflow-hidden rounded-2xl border border-border p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"5  
             style={{backgroundImage: `url(${f.bgImage})`, backgroundSize: "cover", backgroundPosition: "center",}}
+            >
               <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                 <f.icon className="h-5 w-5" />
               </div>
