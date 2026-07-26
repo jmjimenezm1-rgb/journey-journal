@@ -60,9 +60,10 @@ function Dashboard() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" />
-        <Stat icon={Globe2} label="Países visitados" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
+        <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
+        <Stat icon={MapPin} label="Nuevos viajes" value={stats?.photos ?? 0} to="/trip-generator" />
       </div>
 
       <section>
