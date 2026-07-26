@@ -69,10 +69,15 @@ function Index() {
             { icon: Camera, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const , bgImage: "rutaImg"},
             { icon: Map, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const , bgImage: "rutaImg"},
           ].map((f) => (="
-            <Link key={f.title} to={f.to} className="group relative overflow-hidden rounded-2xl border border-border p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"5  
+            <Link 
+            key={f.title} to={f.to} 
+            className="group relative overflow-hidden rounded-2xl border border-border p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"5  
             style={{backgroundImage: `url(${f.bgImage})`, backgroundSize: "cover", backgroundPosition: "center",}}
             >
-              <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
+            <div className="absolute inset-0 bg-black/50 group-hover:bg-black/40 transition-all" />
+            <div className="relative z-10">  <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm text-white">    <f.icon className="h-5 w-5" />  </div>  <h3 className="font-display text-lg font-semibold text-white">    {f.title}  </h3>  <p className="mt-2 text-sm text-white/90 leading-relaxed">   {f.desc}  </p></div>
+             
+          <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                 <f.icon className="h-5 w-5" />
               </div>
               <h3 className="font-display text-lg font-semibold">{f.title}</h3>
