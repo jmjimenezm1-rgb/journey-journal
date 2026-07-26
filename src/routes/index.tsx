@@ -8,10 +8,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Atlas — Tu diario de viajes editorial" },
-      { name: "description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de viajes inspirada en las grandes revistas de exploración." },
-      { property: "og:title", content: "Atlas — Tu diario de viajes editorial" },
-      { property: "og:description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de viajes." },
+      { title: "Tu diario de viajes" },
+      { name: "description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
+      { property: "og:title", content: "Tu diario de viajes" },
+      { property: "og:description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
     ],
   }),
   component: Index,
