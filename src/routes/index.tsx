@@ -63,10 +63,10 @@ function Index() {
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: BookMarked, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const },
-            { icon: Map, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const },
-            { icon: Globe2, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const },
-            { icon: Camera, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const },
+            { icon: BookMarked, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const , bgImage: "rutaImg"},
+            { icon: Map, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const , bgImage: "rutaImg"},
+            { icon: Globe2, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const , bgImage: "rutaImg"},
+            { icon: Camera, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const , bgImage: "rutaImg"},
             { icon: Map, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const , bgImage: "rutaImg"},
           ].map((f) => (="
             <Link key={f.title} to={f.to} className="group relative overflow-hidden rounded-2xl border border-border p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"5  
