@@ -38,7 +38,7 @@ function Index() {
             Cada viaje merece <span className="italic text-accent">ser contado</span>.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/85">
-            Atlas es tu biblioteca personal de exploración: viajes, ciudades, rutas y fotografías
+            Tu biblioteca personal de exploración: viajes, ciudades, rutas y fotografías
             organizadas con la elegancia de una revista de viajes premium.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
@@ -57,15 +57,15 @@ function Index() {
           <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Tu cuaderno digital</span>
           <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo que viviste, en un solo lugar</h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Olvida las notas dispersas. Atlas estructura tus viajes por países, ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
+            Olvida las notas dispersas. Topos tus viajes, las ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
           </p>
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: BookMarked, title: "Biblioteca de viajes", desc: "Cada aventura como una entidad con fechas, presupuesto y etiquetas.", to: "/explore/trips" as const },
-            { icon: Camera, title: "Galería inteligente", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const },
-            { icon: Map, title: "Ciudades y rutas", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const },
+            { icon: BookMarked, title: "Biblioteca de viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const },
+            { icon: Map, title: "Las ciudades que dejaron huella", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const },
             { icon: Globe2, title: "Mapamundi personal", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const },
+            { icon: Camera, title: "Galería de imágenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const },
           ].map((f) => (
             <Link key={f.title} to={f.to} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
               <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
