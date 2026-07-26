@@ -33,6 +33,7 @@ function Dashboard() {
       ]);
       const countries = new Set<string>();
       (trips.data ?? []).forEach((t: any) => (t.countries ?? []).forEach((c: string) => countries.add(c)));
+      const rutas = "";
       return {
         trips: trips.count ?? 0,
         cities: cities.count ?? 0,
@@ -63,7 +64,7 @@ function Dashboard() {
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
-        <icon={MapPin} label="Nuevas rutas" to="/trip-generator" />
+        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? 0} to="/trip-generator" />
       </div>
 
       <section>
