@@ -40,7 +40,7 @@ function Index() {
             Diario de viajes · Edición 2026
           </p>
           <h1 className="font-display text-5xl font-bold leading-[1.05] text-cream md:text-7xl lg:text-[5.5rem] max-w-4xl">
-            Cada viaje merece <span className="italic text-accent">ser contado</span>.
+            Cada viaje merece <span className="italic text-accent">ser contado</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/85">
             Tu biblioteca personal de exploración: viajes, ciudades, rutas y fotografías
