@@ -60,12 +60,12 @@ function Dashboard() {
         <p className="mt-2 text-muted-foreground">Aquí está el resumen de tu diario de viajes.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" bgImage: rutaImg >
         <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" />
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
-        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator", bgImage: rutaImg />
+        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" />
       </div>
 
       <section>
