@@ -2,23 +2,39 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Plane, MapPin, Camera, Globe2 } from "lucide-react";
-import rutaImg from "@/assets/rutas.jpg";
+import bgTrips from "@/assets/viajes.jpg";
+import bgCities from "@/assets/ciudades.jpg";
+import bgMap from "@/assets/paises.jpg";
+import bgGallery from "@/assets/fotografias.jpg";
+import bgRoutes from "@/assets/rutas.jpg";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
   component: Dashboard,
 });
 
-function Stat({ icon: Icon, label, value, to }: any) {
+function Stat({ icon: Icon, label, value, to, bg }: any) {
   return (
-    <Link to={to} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
-      <div className="flex items-center justify-between">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
-          <Icon className="h-5 w-5" />
+    <Link
+      to={to}
+      className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm overflow-hidden aspect-[16/9]"
+    >
+      {/* Imagen de fondo que cubre todo el cuadro, mantiene proporción (object-cover) */}
+      <img src={bg} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105" />
+
+      {/* overlay para contraste (opcional, mantenemos texto legible) */}
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/30 to-transparent" />
+
+      {/* Contenido por encima de la imagen */}
+      <div className="relative z-10 flex h-full flex-col justify-between p-6">
+        <div className="flex items-center justify-between">
+          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
+            <Icon className="h-5 w-5" />
+          </div>
+          <span className="text-3xl font-display font-bold">{value}</span>
         </div>
-        <span className="text-3xl font-display font-bold">{value}</span>
+        <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
       </div>
-      <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
     </Link>
   );
 }
@@ -40,6 +56,7 @@ function Dashboard() {
         cities: cities.count ?? 0,
         photos: photos.count ?? 0,
         countries: countries.size,
+        rutas,
       };
     },
   });
@@ -61,11 +78,11 @@ function Dashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" >
-        <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" />
-        <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
-        <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
-        <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
-        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" />
+        <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" bg={bgTrips} />
+        <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" bg={bgCities} />
+        <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" bg={bgMap} />
+        <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
+        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />
       </div>
 
       <section>
@@ -100,3 +117,5 @@ function Dashboard() {
     </div>
   );
 }
+
+export default Dashboard;
