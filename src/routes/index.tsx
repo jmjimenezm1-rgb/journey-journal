@@ -73,19 +73,31 @@ function Index() {
             { icon: Camera, bg: bgGallery, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
             { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
           ].map((f) => (
-          <Link key={f.title} to={f.to} className="group rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
-              <div 
-                className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl text-primary group-hover:text-accent-foreground transition-colors"
-                style={{ 
-                  backgroundImage: `url(${f.bg})`, 
-                  backgroundSize: 'cover', 
-                  backgroundPosition: 'center'
-                }}
-              >
+            <Link
+              key={f.title}
+              to={f.to}
+              className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm overflow-hidden h-72"
+            >
+              {/* Imagen de fondo que ocupa toda la tarjeta */}
+              <img
+                src={f.bg}
+                alt={f.title}
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+
+              {/* overlay para contraste */}
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/40 to-transparent" />
+
+              {/* icono como badge */}
+              <div className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-primary group-hover:text-accent-foreground transition-colors z-10">
                 <f.icon className="h-5 w-5 drop-shadow-md" />
               </div>
-              <h3 className="font-display text-lg font-semibold">{f.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+
+              {/* contenido sobre la imagen (alineado abajo) */}
+              <div className="relative z-10 flex h-full flex-col justify-end p-6 text-cream">
+                <h3 className="font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">{f.title}</h3>
+                <p className="mt-2 max-w-[95%] text-sm leading-relaxed text-cream/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">{f.desc}</p>
+              </div>
             </Link>
           ))}
         </div>
