@@ -2,12 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { Camera, Map, BookMarked, Globe2 } from "lucide-react";
 import heroImg from "@/assets/hero-travel.jpg";
-import rutaImg from "@/assets/rutas.jpg";
-import bgTrips from "@/assets/bg-trips.jpg";
-import bgCities from "@/assets/bg-cities.jpg";
-import bgMap from "@/assets/bg-map.jpg";
-import bgGallery from "@/assets/bg-gallery.jpg";
-import bgRoutes from "@/assets/bg-routes.jpg";
+import bgTrips from "@/assets/viajes.jpg";
+import bgCities from "@/assets/ciudades.jpg";
+import bgMap from "@/assets/paises.jpg";
+import bgGallery from "@/assets/fotografias.jpg";
+import bgRoutes from "@/assets/rutas.jpg";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -63,7 +62,7 @@ function Index() {
           <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Tu cuaderno digital</span>
           <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo que viviste, en un solo lugar</h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Olvida las notas dispersas. Topos tus viajes, las ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
+            Olvida las notas dispersas. Todos tus viajes, las ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
           </p>
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
