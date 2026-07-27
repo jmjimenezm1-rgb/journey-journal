@@ -65,7 +65,7 @@ function Dashboard() {
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
-        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator", bgImage: "rutaImg" />
+        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator", bgImage: rutaImg />
       </div>
 
       <section>
