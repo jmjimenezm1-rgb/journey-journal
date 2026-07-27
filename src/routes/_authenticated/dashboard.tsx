@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Plane, MapPin, Camera, Globe2 } from "lucide-react";
+import rutaImg from "@/assets/rutas.jpg";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
@@ -64,7 +65,7 @@ function Dashboard() {
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/trips" />
         <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" />
-        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? "" bgImage: "/assets/rutas.jpg"} to="/trip-generator" />
+        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? "" bgImage: "rutaImg"} to="/trip-generator" />
       </div>
 
       <section>
