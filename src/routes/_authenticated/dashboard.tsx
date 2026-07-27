@@ -20,7 +20,7 @@ function Stat({ icon: Icon, label, value, to, bg }: any) {
       className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm overflow-hidden aspect-[16/9]"
     >
       {/* Imagen de fondo que cubre todo el cuadro, mantiene proporción (object-cover) */}
-      <img src={bg} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105" />
+      <img src={bg} alt={label} className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105" />
 
       {/* overlay para contraste (opcional, mantenemos texto legible) */}
       <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-ink/30 to-transparent" />
@@ -33,8 +33,12 @@ function Stat({ icon: Icon, label, value, to, bg }: any) {
           </div>
           <span className="text-3xl font-display font-bold">{value}</span>
         </div>
-        <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
       </div>
+
+      {/* Etiqueta posicionada por encima de la imagen (absoluta, z más alto) */}
+      <p className="absolute left-6 bottom-6 z-20 text-sm font-medium text-cream/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+        {label}
+      </p>
     </Link>
   );
 }
