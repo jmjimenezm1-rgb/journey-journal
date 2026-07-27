@@ -35,7 +35,7 @@ function Index() {
           height={1080}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
-        <div className="relative z-10 container mx-auto flex h-full flex-coljustify-end px-6 pb-24 md:pb-32">
+        <div className="relative z-10 container mx-auto flex h-full flex-col justify-end px-6 pb-24 md:pb-32">
           <p className="mb-4 inline-block w-fit rounded-full border border-cream/30 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.2em] text-cream/90 backdrop-blur">
             Diario de viajes · Edición 2026
           </p>
