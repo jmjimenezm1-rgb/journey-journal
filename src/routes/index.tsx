@@ -76,13 +76,13 @@ function Index() {
             <Link
               key={f.title}
               to={f.to}
-              className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm overflow-hidden h-72"
+              className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm overflow-hidden aspect-[16/9]"
             >
               {/* Imagen de fondo que ocupa toda la tarjeta */}
               <img
                 src={f.bg}
                 alt={f.title}
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                className="absolute inset-0 h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
               />
 
               {/* overlay para contraste */}
