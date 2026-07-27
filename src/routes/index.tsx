@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { Camera, Map, BookMarked, Globe2 } from "lucide-react";
 import heroImg from "@/assets/hero-travel.jpg";
-import rutaImg from "@/assets/ruta.jpg";
+import rutaImg from "@/assets/rutas.jpg";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/SiteHeader";
 
