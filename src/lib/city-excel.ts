@@ -141,17 +141,39 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
     cityIds.set(key, cityId);
     const name = String(r.nombre_item ?? r.nombre ?? "").trim();
     if (!name) continue;
+    
+    const description = String(r.descripcion ?? r["descripción"] ?? "").trim() || null;
+    const visited = r.visitado === true || r.visitado === "true" || r.visitado === 1 || r.visitado === "1";
+    const visibility = String(r.visibilidad ?? "private").trim() || "private";
+    const relevance = r.relevancia ? (isNaN(Number(r.relevancia)) ? null : Number(r.relevancia)) : null;
+    const googleRating = r.calificacion_google ? (isNaN(Number(r.calificacion_google)) ? null : Number(r.calificacion_google)) : null;
+    const phone = String(r.telefono ?? "").trim() || null;
+    const website = String(r.sitio_web ?? r.website ?? "").trim() || null;
+    
     const common = {
       user_id: user.id, city_id: cityId, name,
+      description,
       address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
       google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-      visibility: "private" as const,
+      visited,
+      visibility: visibility as any,
+      relevance: relevance,
+      google_rating: googleRating,
+      phone,
+      website,
     };
+    
     if (tipo === "lugar" || tipo === "place") {
-      await supabase.from("places").insert({ ...common, category: (String(r.categoria ?? "other").trim() || "other") as any });
+      await supabase.from("places").insert({ 
+        ...common, 
+        category: (String(r.categoria ?? "other").trim() || "other") as any 
+      });
       items++;
     } else if (tipo === "restaurante" || tipo === "restaurant") {
-      await supabase.from("restaurants").insert({ ...common, cuisine: String(r.categoria ?? "").trim() || null });
+      await supabase.from("restaurants").insert({ 
+        ...common, 
+        cuisine: String(r.categoria ?? "").trim() || null 
+      });
       items++;
     } else if (tipo === "hotel") {
       await supabase.from("hotels").insert(common);
