@@ -121,7 +121,7 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
     }
     if (tipo === "ciudad" || (!tipo && !cityId)) {
       if (!cityId) {
-        const { data: c } = await supabase.from("cities").insert({
+        const { data: c, error: cityError } = await supabase.from("cities").insert({
           user_id: user.id, name: cityName,
           country: String(r.pais ?? r["país"] ?? "").trim(),
           description: String(r.descripcion ?? r["descripción"] ?? "").trim() || null,
@@ -131,6 +131,10 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           currency: String(r.moneda ?? "").trim() || null,
           visibility: "private",
         }).select("id").single();
+        if (cityError) {
+          console.error(`Error creating city ${cityName}:`, cityError);
+          continue;
+        }
         cityId = c?.id;
         if (cityId) created++;
       }
@@ -163,21 +167,37 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
       website,
     };
     
-    if (tipo === "lugar" || tipo === "place") {
-      await supabase.from("places").insert({ 
-        ...common, 
-        category: (String(r.categoria ?? "other").trim() || "other") as any 
-      });
-      items++;
-    } else if (tipo === "restaurante" || tipo === "restaurant") {
-      await supabase.from("restaurants").insert({ 
-        ...common, 
-        cuisine: String(r.categoria ?? "").trim() || null 
-      });
-      items++;
-    } else if (tipo === "hotel") {
-      await supabase.from("hotels").insert(common);
-      items++;
+    try {
+      if (tipo === "lugar" || tipo === "place") {
+        const { error } = await supabase.from("places").insert({ 
+          ...common, 
+          category: (String(r.categoria ?? "other").trim() || "other") as any 
+        });
+        if (error) {
+          console.error(`Error importing place ${name}:`, error);
+          continue;
+        }
+        items++;
+      } else if (tipo === "restaurante" || tipo === "restaurant") {
+        const { error } = await supabase.from("restaurants").insert({ 
+          ...common, 
+          cuisine: String(r.categoria ?? "").trim() || null 
+        });
+        if (error) {
+          console.error(`Error importing restaurant ${name}:`, error);
+          continue;
+        }
+        items++;
+      } else if (tipo === "hotel") {
+        const { error } = await supabase.from("hotels").insert(common);
+        if (error) {
+          console.error(`Error importing hotel ${name}:`, error);
+          continue;
+        }
+        items++;
+      }
+    } catch (err) {
+      console.error(`Unexpected error importing ${tipo} ${name}:`, err);
     }
   }
   return { cities: created, items };
