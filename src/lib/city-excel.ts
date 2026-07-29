@@ -182,7 +182,8 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
     const visited = r.visitado === true || r.visitado === "true" || r.visitado === 1 || r.visitado === "1";
     const visibility = String(r.visibilidad ?? "private").trim() || "private";
     // Use 0 as default instead of null for NOT NULL columns
-    const relevance = r.relevancia ? (isNaN(Number(r.relevancia)) ? 0 : Number(r.relevancia)) : 0;
+    //const relevance = r.relevancia ? (isNaN(Number(r.relevancia)) ? 0 : Number(r.relevancia)) : 0;
+    const relevance = String(r.relevancia ?? "otros").trim() || "otros";
     const googleRating = r.calificacion_google ? (isNaN(Number(r.calificacion_google)) ? 0 : Number(r.calificacion_google)) : 0;
     const phone = String(r.telefono ?? "").trim() || null;
     const website = String(r.sitio_web ?? r.website ?? "").trim() || null;
