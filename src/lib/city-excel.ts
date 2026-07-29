@@ -14,6 +14,12 @@ type CityRow = {
   categoria: string;
   direccion: string;
   url_google_maps: string;
+  visitado: boolean | string;
+  visibilidad: string;
+  relevancia: number | string;
+  calificacion_google: number | string;
+  telefono: string;
+  sitio_web: string;
 };
 
 export async function exportCitiesToExcel() {
@@ -21,12 +27,12 @@ export async function exportCitiesToExcel() {
   if (!cities?.length) throw new Error("No hay ciudades que exportar");
   const cityIds = cities.map((c: any) => c.id);
   const [{ data: places }, { data: rests }, { data: hotels }] = await Promise.all([
-    supabase.from("places").select("city_id,name,category,address,google_maps_url").in("city_id", cityIds),
-    supabase.from("restaurants").select("city_id,name,cuisine,address,google_maps_url").in("city_id", cityIds),
-    supabase.from("hotels").select("city_id,name,address,google_maps_url").in("city_id", cityIds),
+    supabase.from("places").select("city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
+    supabase.from("restaurants").select("city_id,name,cuisine,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
+    supabase.from("hotels").select("city_id,name,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
   ]);
   const rows: CityRow[] = [];
-  const empty = { nombre_item: "", categoria: "", direccion: "", url_google_maps: "" };
+  const empty = { nombre_item: "", categoria: "", direccion: "", url_google_maps: "", visitado: "", visibilidad: "", relevancia: "", calificacion_google: "", telefono: "", sitio_web: "" };
   for (const c of cities as any[]) {
     rows.push({
       tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
@@ -36,13 +42,52 @@ export async function exportCitiesToExcel() {
     });
     const base = { ciudad: c.name ?? "", pais: c.country ?? "", descripcion: "", url_google: "", mejor_epoca: "", clima: "", moneda: "" };
     for (const p of (places ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ tipo: "lugar", ...base, nombre_item: p.name ?? "", categoria: p.category ?? "", direccion: p.address ?? "", url_google_maps: p.google_maps_url ?? "" });
+      rows.push({ 
+        tipo: "lugar", 
+        ...base, 
+        nombre_item: p.name ?? "", 
+        categoria: p.category ?? "", 
+        direccion: p.address ?? "", 
+        url_google_maps: p.google_maps_url ?? "",
+        visitado: p.visited ?? false,
+        visibilidad: p.visibility ?? "",
+        relevancia: p.relevance ?? "",
+        calificacion_google: p.google_rating ?? "",
+        telefono: p.phone ?? "",
+        sitio_web: p.website ?? "",
+      });
     }
     for (const r of (rests ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ tipo: "restaurante", ...base, nombre_item: r.name ?? "", categoria: r.cuisine ?? "", direccion: r.address ?? "", url_google_maps: r.google_maps_url ?? "" });
+      rows.push({ 
+        tipo: "restaurante", 
+        ...base, 
+        nombre_item: r.name ?? "", 
+        categoria: r.cuisine ?? "", 
+        direccion: r.address ?? "", 
+        url_google_maps: r.google_maps_url ?? "",
+        visitado: r.visited ?? false,
+        visibilidad: r.visibility ?? "",
+        relevancia: r.relevance ?? "",
+        calificacion_google: r.google_rating ?? "",
+        telefono: r.phone ?? "",
+        sitio_web: r.website ?? "",
+      });
     }
     for (const h of (hotels ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ tipo: "hotel", ...base, nombre_item: h.name ?? "", categoria: "", direccion: h.address ?? "", url_google_maps: h.google_maps_url ?? "" });
+      rows.push({ 
+        tipo: "hotel", 
+        ...base, 
+        nombre_item: h.name ?? "", 
+        categoria: "", 
+        direccion: h.address ?? "", 
+        url_google_maps: h.google_maps_url ?? "",
+        visitado: h.visited ?? false,
+        visibilidad: h.visibility ?? "",
+        relevancia: h.relevance ?? "",
+        calificacion_google: h.google_rating ?? "",
+        telefono: h.phone ?? "",
+        sitio_web: h.website ?? "",
+      });
     }
   }
   const ws = XLSX.utils.json_to_sheet(rows);
