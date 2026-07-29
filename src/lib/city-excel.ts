@@ -40,11 +40,12 @@ export async function exportCitiesToExcel() {
       mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
       ...empty,
     });
-    const base = { ciudad: c.name ?? "", pais: c.country ?? "", descripcion: "", url_google: "", mejor_epoca: "", clima: "", moneda: "" };
+    const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "" };
     for (const p of (places ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
       rows.push({ 
         tipo: "lugar", 
         ...base, 
+        descripcion: p.description ?? "",
         nombre_item: p.name ?? "", 
         categoria: p.category ?? "", 
         direccion: p.address ?? "", 
@@ -61,6 +62,7 @@ export async function exportCitiesToExcel() {
       rows.push({ 
         tipo: "restaurante", 
         ...base, 
+        descripcion: r.description ?? "",
         nombre_item: r.name ?? "", 
         categoria: r.cuisine ?? "", 
         direccion: r.address ?? "", 
@@ -77,6 +79,7 @@ export async function exportCitiesToExcel() {
       rows.push({ 
         tipo: "hotel", 
         ...base, 
+        descripcion: h.description ?? "",
         nombre_item: h.name ?? "", 
         categoria: "", 
         direccion: h.address ?? "", 
