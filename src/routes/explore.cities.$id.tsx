@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
+import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 
@@ -124,6 +126,13 @@ function PublicCityDetail() {
         <div className="mt-10">
           <InstagramEmbeds cityId={id} canEdit={false} />
         </div>
+
+        <section className="mt-10">
+          <h2 className="mb-4 font-display text-2xl font-semibold">Rutas</h2>
+          <AIManagerProvider>
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={false} />
+          </AIManagerProvider>
+        </section>
       </main>
     </div>
   );
