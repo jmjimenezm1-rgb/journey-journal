@@ -627,7 +627,17 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               <Input type="number" min={1} value={f.viajeros} onChange={(e) => setF({ ...f, viajeros: e.target.value })} />
             </div>
           </div>
-          <Button className="w-full" onClick={generate} disabled={loading}>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={f.restringirCiudades}
+              onChange={(e) => setF({ ...f, restringirCiudades: e.target.checked })} />
+            Restringir a las ciudades seleccionadas
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={f.usarRutas}
+              onChange={(e) => setF({ ...f, usarRutas: e.target.checked })} />
+            Usar las rutas ya creadas en esas ciudades
+          </label>
+          <Button className="w-full" onClick={() => generate()} disabled={loading}>
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
             {loading ? "Generando..." : "Generar propuesta con IA"}
           </Button>
@@ -649,7 +659,8 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           {proposal && (
             <>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={generate} disabled={loading}><Sparkles className="size-3.5" /> Regenerar</Button>
+                <Button variant="outline" onClick={() => generate()} disabled={loading}><Sparkles className="size-3.5" /> Regenerar</Button>
+                <Button variant="outline" onClick={() => generate({ soloNuevo: true })} disabled={loading}><Wand2 className="size-3.5" /> Regenerar solo lo nuevo</Button>
                 <Button onClick={saveDraft} disabled={saving}><Save className="size-3.5" /> {saving ? "Guardando..." : savedTripId ? "Guardado" : "Guardar propuesta"}</Button>
                 <Button variant="outline" onClick={() => exportProposalPDF(proposal, displayName)}><FileDown className="size-3.5" /> PDF</Button>
                 <Button variant="outline" onClick={() => exportProposalWord(proposal, displayName)}><FileText className="size-3.5" /> Word</Button>
