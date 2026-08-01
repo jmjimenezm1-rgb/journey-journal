@@ -677,6 +677,12 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 <Button variant="outline" onClick={() => generate()} disabled={loading}><Sparkles className="size-3.5" /> Regenerar</Button>
                 <Button variant="outline" onClick={() => generate({ soloNuevo: true })} disabled={loading}><Wand2 className="size-3.5" /> Regenerar solo lo nuevo</Button>
                 <Button onClick={saveDraft} disabled={saving}><Save className="size-3.5" /> {saving ? "Guardando..." : savedTripId ? "Guardado" : "Guardar propuesta"}</Button>
+                {savedTripId && (
+                  <Button variant="secondary" disabled={saving || materializing}
+                    onClick={async () => { await saveDraft(); await materialize(); }}>
+                    <Cloud className="size-3.5" /> Guardar y sincronizar viaje
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => exportProposalPDF(proposal, displayName)}><FileDown className="size-3.5" /> PDF</Button>
                 <Button variant="outline" onClick={() => exportProposalWord(proposal, displayName)}><FileText className="size-3.5" /> Word</Button>
                 <Button variant="default" onClick={materialize} disabled={materializing}>
