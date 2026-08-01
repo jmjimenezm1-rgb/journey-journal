@@ -1,106 +1,52 @@
-# Generador inteligente de rutas de viaje
+## Objetivo
 
-Nuevo módulo end-to-end: filtros → prompt al AI Hub (módulo `viajes`) → propuesta editable → guardar / exportar PDF/Word / materializar como viaje real con ciudades, lugares, hoteles y transportes.
+Añadir un apartado **Rutas** dentro de la ficha de ciudad y conectar las rutas y los viajes manuales con el generador de viajes.
 
-## 1. Modelo de datos (migración Supabase)
+Es un bloque grande; lo propongo en 3 fases para poder validar cada una.
 
-Reutilizo las tablas existentes (`trips`, `cities`, `places`, `hotels`) añadiendo columnas nuevas, y creo lo que falta.
+---
 
-**Ampliar `trips`** (añadir columnas si no existen):
-`zona_geografica`, `numero_dias`, `numero_viajeros`, `presupuesto_usuario`, `presupuesto_estimado`, `diferencia_presupuesto`, `moneda`, `medio_transporte_principal`, `estado`, `propuesta_ia_texto`, `propuesta_ia_json` (jsonb), `fecha_generacion`, `observaciones`.
+## Fase 1 — Apartado "Rutas" en la ciudad
 
-**Ampliar `trip_cities`** (relación viaje↔ciudad ya existe): añadir `orden_visita`, `dias_estancia`, `fecha_llegada`, `fecha_salida`, `es_solicitada_usuario`, `es_sugerida_ia`, `es_pivote`, `tipo_alojamiento` (enum), `tiene_alojamiento_propio`, `coste_estimado`, `clima_esperado`, `moneda`, `observaciones`.
+**Datos (nuevas tablas)**
+- `city_routes`: ciudad, viaje opcional, título, número de días, notas, si fue generada por IA, visibilidad.
+- `city_route_days`: día (1, 2, 3…) dentro de una ruta, con título y notas.
+- `city_route_stops`: parada de un día — referencia a un lugar, restaurante u hotel ya existente, orden de visita, duración en minutos, coste estimado y comentario.
 
-**Ampliar `places`**: `prioridad`, `dia_recomendado`, `duracion_estimada_min`, `coste_estimado`, `requiere_reserva`.
+Acceso: el dueño de la ciudad gestiona todo; si la ciudad es pública, las rutas públicas se ven sin iniciar sesión (igual que lugares/restaurantes/hoteles hoy).
 
-**Ampliar `hotels`**: `zona_recomendada`, `numero_noches`, `enlace_busqueda_booking`, `localizador_reserva`, `estado_reserva`.
+**Interfaz**
+- Nueva columna "Rutas" junto a Lugares, Restaurantes y Hoteles en `/cities/:id`.
+- Cada ruta se muestra como tarjeta: titular + bloques Día 1, Día 2… con la lista ordenada de paradas y el tiempo de visita de cada una.
+- Iconos por tarjeta:
+  1. **Mapa** — abre Google Maps con las paradas numeradas en orden de visita (direcciones multi-punto).
+  2. **Detalle** — despliega lugares/restaurantes/hoteles en orden con el mismo formato de tarjeta que ya usa la app.
+  3. **Editar** — reordenar paradas (subir/bajar), borrar y añadir manualmente desde los elementos ya dados de alta.
+  4. **PDF** — exporta la ruta con toda la información: descripción, horario, tiempo de visita, coste, enlace a Google Maps y totales por día.
+  5. **Borrar** — elimina la ruta.
+- Botón "Nueva ruta" con dos opciones: **manual** (selección de lugares/restaurantes/hoteles existentes) y **automática (IA)**.
 
-**Nueva tabla `transports`**:
-```
-id, trip_id, city_origen_id, city_destino_id, nombre_ciudad_origen,
-nombre_ciudad_destino, fecha_transporte, tipo_transporte, compania_operadora,
-identificador (vuelo/tren/bus), horario_salida, lugar_salida, horario_llegada,
-lugar_llegada, duracion_estimada_min, coste_estimado, moneda,
-localizador_reserva, enlace_reserva, estado_reserva, observaciones,
-created_by, created_at, updated_at
-```
-+ enums `tipo_transporte`, `estado_reserva`, `tipo_alojamiento`.
-+ RLS: dueño del `trip` gestiona; lectura pública si `trip.visibility='public'`.
-+ GRANT authenticated / service_role (+ anon SELECT).
+## Fase 2 — Rutas asistidas por IA
 
-**Prompt "viajes" en `ai_prompts`**: insertar registro con `module='viajes'` y plantilla que produce dos bloques (texto narrativo + JSON `{ viaje, ciudades, lugares_interes, hoteles, transportes, presupuesto }`).
+- Nuevo prompt `rutas` en el AI Hub (editable como el resto).
+- **Generación automática**: parámetros = nº de días y un check "usar solo lugares ya dados de alta" / "permitir proponer lugares nuevos". Devuelve una ruta por día, agrupando por proximidad geográfica y relevancia. Si se permiten lugares nuevos, se dan de alta en la ciudad (lugares, restaurantes, hoteles) antes de crear las paradas.
+- **Optimizar ruta existente**: reordena las paradas de una ruta ya creada según tiempo asignado y proximidad; si se piden varios días, reparte en tantas rutas/días como corresponda e incluye propuestas de comida y cena.
+- Toda la IA pasa por `runModule` del AI Hub, como el resto de la app.
 
-## 2. Backend / lógica
+## Fase 3 — Generador de viajes
 
-- `src/lib/trip-generator.functions.ts` (createServerFn + `requireSupabaseAuth`):
-  - `generateTripProposal({ filtros })` → construye prompt, llama al gateway AI (reutilizando `createLovableAiGatewayProvider` con la key del connector `chatgpt`/`gemini` del AI Hub si existe, o `LOVABLE_API_KEY`), devuelve `{ texto, json }`.
-  - `materializeTrip({ tripDraft })` → inserta `trip` + `cities` (busca/crea), `trip_cities`, `places`, `hotels`, `transports` en una sola llamada transaccional (RPC o secuencial con rollback manual).
-- Reutilizar `useAIManager().runModule({ module: 'viajes', input })` desde el cliente cuando haya conexión activa; fallback al server-fn.
+- **Usar rutas existentes**: check en los filtros para que el generador incorpore las rutas ya creadas de las ciudades seleccionadas y las respete al planificar los días.
+- **Ciudades abiertas o restringidas**: check "restringir a las ciudades seleccionadas" vs "permitir que la IA proponga ciudades nuevas".
+- **Guardar con sincronización**: si el viaje ya se materializó como viaje estructurado, al guardar se ofrece además volcar los cambios al viaje estructurado.
+- **Regenerar solo lo nuevo**: acción que detecta ciudades/lugares añadidos y solo genera para ellos (lugares, alojamiento, transportes) recalculando el presupuesto, dejando el resto intacto.
+- **Desde un viaje manual**: botón "Planificar con IA" en la ficha de un viaje creado a mano, que carga sus ciudades/fechas/presupuesto en el generador para completar transportes, alojamiento y presupuesto, pudiendo añadir o quitar ciudades y sitios.
 
-## 3. UI — `/trip-generator` (ruta `_authenticated/trip-generator.tsx`)
+---
 
-Layout:
-- **Panel filtros** (izquierda / superior):
-  zona, ciudades (chips add), tipo alojamiento por ciudad + toggle "alojamiento propio → pivote", fechas o duración, transporte principal (público/propio), presupuesto, moneda (select), nº viajeros.
-- **Botón "Generar propuesta con IA"** → llama al server fn.
-- **Área resultado editable**:
-  - Tabs: Resumen | Ciudades | Alojamientos | Transportes | Presupuesto | Mapa.
-  - Resumen: textarea con narrativa editable.
-  - Tablas editables (shadcn Table + inputs inline) alimentadas por el JSON.
-  - Mapa: reutiliza `map.tsx` markers desde lat/lng del JSON.
-  - Aviso presupuesto si `usuario < estimado`.
-- **Acciones**: Regenerar · Guardar propuesta · Exportar PDF · Exportar Word · Generar viaje estructurado · Editar.
+## Detalles técnicos
 
-Nav: añadir "Generador IA" en `AppHeader`.
-
-## 4. Exportación
-
-- PDF: `jspdf` + `jspdf-autotable` (client-side, sin nueva dependencia server).
-- Word: `docx` (bun add `docx`, `file-saver`).
-- Ambos consumen el mismo JSON de propuesta.
-
-## 5. Enlaces auto-generados
-
-- Booking search: `https://www.booking.com/searchresults.html?ss={ciudad}&checkin={in}&checkout={out}&group_adults={n}`.
-- Transporte: por tipo → Google Flights / Trainline / Rome2Rio search URLs.
-
-## 6. Materializar viaje estructurado
-
-Al pulsar "Generar viaje estructurado":
-1. Crea `trip` con todos los campos + `propuesta_ia_json`.
-2. Para cada ciudad JSON: `upsert` en `cities` por nombre+país (del usuario), enlaza en `trip_cities` con orden/fechas/pivote/tipo alojamiento.
-3. Inserta `places`, `hotels` (salvo ciudades pivote con alojamiento propio), `transports` entre pares consecutivos.
-4. Redirige a `/trips/{id}`.
-
-## 7. Detalles técnicos
-
-- Prompt sistema fuerza salida:
-  ```
-  ===NARRATIVA===
-  <texto markdown>
-  ===JSON===
-  { ... }
-  ```
-  Parser separa por marcadores.
-- Todos los campos IA son editables antes de materializar.
-- Estado local en `useState` (propuesta), sin persistir hasta "Guardar".
-- "Guardar propuesta" = crea `trip` en estado `borrador` con `propuesta_ia_json` sin explotar sub-tablas.
-- "Generar viaje estructurado" = explota sub-tablas (idempotente si ya materializado: skip).
-
-## Ficheros a crear/editar
-
-Crear:
-- `supabase/migrations/<ts>_trip_generator.sql`
-- `src/lib/trip-generator.functions.ts`
-- `src/lib/trip-export.ts` (PDF/Word helpers)
-- `src/routes/_authenticated/trip-generator.tsx`
-- `src/components/trip-generator/FiltersPanel.tsx`
-- `src/components/trip-generator/ProposalTabs.tsx`
-- `src/components/trip-generator/{CitiesTable,HotelsTable,TransportsTable,BudgetPanel}.tsx`
-
-Editar:
-- `src/components/AppHeader.tsx` (nav)
-- `package.json` (deps: `docx`, `jspdf`, `jspdf-autotable`, `file-saver`)
-- `src/integrations/supabase/types.ts` se regenera tras migración.
-
-¿Apruebas el plan para implementar?
+- Migración con `GRANT` + RLS por tabla; lectura pública condicionada a la visibilidad de la ciudad.
+- PDF de ruta reutilizando el generador ya existente en `src/lib/trip-export.ts`.
+- Enlace de mapa: `https://www.google.com/maps/dir/?api=1&origin=…&waypoints=…&destination=…` usando `google_place_id` cuando esté disponible y coordenadas si no.
+- Componentes nuevos en `src/components/city-routes/` para no engordar `cities.$id.tsx`.
+- El generador de viajes seguirá guardando la propuesta en `trips.propuesta_ia_json`, añadiendo las rutas al JSON para el modo "regenerar solo lo nuevo".

@@ -180,10 +180,15 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
     
     const description = String(r.descripcion ?? r["descripción"] ?? "").trim() || null;
     const visited = r.visitado === true || r.visitado === "true" || r.visitado === 1 || r.visitado === "1";
-    const visibility = String(r.visibilidad ?? "private").trim() || "private";
+    const visibility = (String(r.visibilidad ?? "private").trim() || "private") as "private" | "public";
     // Use 0 as default instead of null for NOT NULL columns
     //const relevance = r.relevancia ? (isNaN(Number(r.relevancia)) ? 0 : Number(r.relevancia)) : 0;
-    const relevance = String(r.relevancia ?? "otros").trim() || "otros";
+    const relevance = (String(r.relevancia ?? "otros").trim() || "otros") as
+      | "imprescindible"
+      | "muy_interesante"
+      | "interesante"
+      | "recomendable"
+      | "otros";
     const googleRating = r.calificacion_google ? (isNaN(Number(r.calificacion_google)) ? 0 : Number(r.calificacion_google)) : 0;
     const phone = String(r.telefono ?? "").trim() || null;
     const website = String(r.sitio_web ?? r.website ?? "").trim() || null;
@@ -290,8 +295,7 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           name,
           address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
           google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          description,
-          visited,
+          notes: description,
           visibility,
           relevance,
           google_rating: googleRating,

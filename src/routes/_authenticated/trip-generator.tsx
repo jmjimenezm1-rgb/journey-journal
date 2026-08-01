@@ -43,6 +43,8 @@ type Filtros = {
   presupuesto: string;
   moneda: string;
   viajeros: string;
+  usarRutas: boolean;
+  restringirCiudades: boolean;
 };
 
 const ALOJ_LABEL: Record<Alojamiento, string> = {
@@ -72,6 +74,8 @@ function TripGeneratorPage() {
     presupuesto: "",
     moneda: "EUR",
     viajeros: "2",
+    usarRutas: true,
+    restringirCiudades: true,
   });
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<TripProposal | null>(null);
@@ -93,8 +97,23 @@ function TripGeneratorPage() {
       if (data.propuesta_ia_texto || data.propuesta_ia_json) {
         setProposal({ narrativa: String(data.propuesta_ia_texto ?? ""), json: (data.propuesta_ia_json as TripProposal["json"]) ?? {} });
       }
+      // Load the trip's own cities so a manually created trip can be planned with AI
+      const { data: tc } = await supabase
+        .from("trip_cities")
+        .select("position, noches_pernocta, tipo_alojamiento, es_pivote, cities(name)")
+        .eq("trip_id", tid)
+        .order("position", { ascending: true });
+      const loadedCities: CityFilter[] = ((tc ?? []) as any[])
+        .map((r) => ({
+          nombre: r.cities?.name ?? "",
+          alojamiento: (r.tipo_alojamiento ?? "undefined") as Alojamiento,
+          pivote: Boolean(r.es_pivote),
+          noches: r.noches_pernocta != null ? String(r.noches_pernocta) : undefined,
+        }))
+        .filter((c) => c.nombre);
       setF((v) => ({
         ...v,
+        ciudades: v.ciudades.length ? v.ciudades : loadedCities,
         nombre: data.name ?? v.nombre,
         zona: (data.zona_geografica as string) ?? v.zona,
         ciudadOrigen: (data.ciudad_origen as string) ?? v.ciudadOrigen,
@@ -117,7 +136,7 @@ function TripGeneratorPage() {
   const updateCity = (i: number, patch: Partial<CityFilter>) =>
     setF((v) => ({ ...v, ciudades: v.ciudades.map((c, idx) => (idx === i ? { ...c, ...patch, ...(patch.alojamiento === "own" ? { pivote: true } : {}) } : c)) }));
 
-  const buildInput = () => {
+  const buildInput = (extra?: { rutas?: string; soloNuevo?: string[] }) => {
     const ciudadesTxt = f.ciudades.length
       ? f.ciudades
           .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""}${c.noches ? `, noches pernocta: ${c.noches}` : ""})`)
@@ -134,11 +153,33 @@ Transporte principal: ${f.transporte === "public" ? "Público" : f.transporte ==
 Presupuesto: ${f.presupuesto || "(no informado, estíma)"} ${f.moneda}
 Viajeros: ${f.viajeros}
 Moneda: ${f.moneda}
+${f.restringirCiudades
+  ? "Restricción de ciudades: usa EXCLUSIVAMENTE las ciudades indicadas por el usuario. No añadas ninguna ciudad nueva."
+  : "Restricción de ciudades: puedes proponer ciudades adicionales además de las indicadas si mejoran el itinerario."}
+${extra?.rutas ? `\nRutas ya creadas por el usuario en estas ciudades (RESPÉTALAS e intégralas en la planificación de los días):\n${extra.rutas}` : ""}
+${extra?.soloNuevo?.length ? `\nREGENERACIÓN PARCIAL: las siguientes ciudades ya están planificadas y NO deben modificarse: ${extra.soloNuevo.join(", ")}. Genera contenido nuevo (lugares, restaurantes, alojamiento y transportes) SOLO para el resto de ciudades y recalcula el presupuesto total incluyendo todo.` : ""}
 
 RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se te indicó.`;
   };
 
-  const generate = async () => {
+  const collectRoutesContext = async (): Promise<string> => {
+    if (!f.usarRutas || !f.ciudades.length) return "";
+    const names = f.ciudades.map((c) => c.nombre.trim()).filter(Boolean);
+    if (!names.length) return "";
+    const { data: cities } = await supabase.from("cities").select("id, name").in("name", names);
+    if (!cities?.length) return "";
+    const { data: routes } = await supabase
+      .from("city_routes")
+      .select("id, city_id, title, num_days, notes")
+      .in("city_id", cities.map((c) => c.id));
+    if (!routes?.length) return "";
+    const byCity = new Map(cities.map((c) => [c.id, c.name]));
+    return routes
+      .map((r) => `- ${byCity.get(r.city_id) ?? ""}: "${r.title}" (${r.num_days} día/s)${r.notes ? ` — ${r.notes}` : ""}`)
+      .join("\n");
+  };
+
+  const generate = async (opts?: { soloNuevo?: boolean }) => {
     if (!f.ciudades.length && !f.zona.trim() && !f.ciudadOrigen.trim()) {
       toast.error("Indica al menos una zona geográfica, una ciudad o ciudad de origen.");
       return;
@@ -146,7 +187,12 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
     setLoading(true);
     setProposal(null);
     try {
-      const res = await runModule({ module: "viajes", input: buildInput() });
+      const rutas = await collectRoutesContext();
+      const yaPlanificadas = opts?.soloNuevo
+        ? ((proposal?.json.ciudades ?? []) as Array<Record<string, unknown>>)
+            .map((c) => String(c.nombre ?? "")).filter(Boolean)
+        : [];
+      const res = await runModule({ module: "viajes", input: buildInput({ rutas, soloNuevo: yaPlanificadas }) });
       if (res.status === "error") {
         toast.error(res.response);
         return;
@@ -596,7 +642,17 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               <Input type="number" min={1} value={f.viajeros} onChange={(e) => setF({ ...f, viajeros: e.target.value })} />
             </div>
           </div>
-          <Button className="w-full" onClick={generate} disabled={loading}>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={f.restringirCiudades}
+              onChange={(e) => setF({ ...f, restringirCiudades: e.target.checked })} />
+            Restringir a las ciudades seleccionadas
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={f.usarRutas}
+              onChange={(e) => setF({ ...f, usarRutas: e.target.checked })} />
+            Usar las rutas ya creadas en esas ciudades
+          </label>
+          <Button className="w-full" onClick={() => generate()} disabled={loading}>
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
             {loading ? "Generando..." : "Generar propuesta con IA"}
           </Button>
@@ -618,8 +674,15 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           {proposal && (
             <>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={generate} disabled={loading}><Sparkles className="size-3.5" /> Regenerar</Button>
+                <Button variant="outline" onClick={() => generate()} disabled={loading}><Sparkles className="size-3.5" /> Regenerar</Button>
+                <Button variant="outline" onClick={() => generate({ soloNuevo: true })} disabled={loading}><Wand2 className="size-3.5" /> Regenerar solo lo nuevo</Button>
                 <Button onClick={saveDraft} disabled={saving}><Save className="size-3.5" /> {saving ? "Guardando..." : savedTripId ? "Guardado" : "Guardar propuesta"}</Button>
+                {savedTripId && (
+                  <Button variant="secondary" disabled={saving || materializing}
+                    onClick={async () => { await saveDraft(); await materialize(); }}>
+                    <Cloud className="size-3.5" /> Guardar y sincronizar viaje
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => exportProposalPDF(proposal, displayName)}><FileDown className="size-3.5" /> PDF</Button>
                 <Button variant="outline" onClick={() => exportProposalWord(proposal, displayName)}><FileText className="size-3.5" /> Word</Button>
                 <Button variant="default" onClick={materialize} disabled={materializing}>

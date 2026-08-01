@@ -146,6 +146,184 @@ export type Database = {
         }
         Relationships: []
       }
+      city_route_days: {
+        Row: {
+          created_at: string
+          day_number: number
+          id: string
+          notes: string | null
+          route_id: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day_number: number
+          id?: string
+          notes?: string | null
+          route_id: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day_number?: number
+          id?: string
+          notes?: string | null
+          route_id?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "city_route_days_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "city_routes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      city_route_stops: {
+        Row: {
+          comentario: string | null
+          coste_estimado: number | null
+          created_at: string
+          day_id: string
+          duracion_min: number | null
+          hora_prevista: string | null
+          hotel_id: string | null
+          id: string
+          place_id: string | null
+          position: number
+          restaurant_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          comentario?: string | null
+          coste_estimado?: number | null
+          created_at?: string
+          day_id: string
+          duracion_min?: number | null
+          hora_prevista?: string | null
+          hotel_id?: string | null
+          id?: string
+          place_id?: string | null
+          position?: number
+          restaurant_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          comentario?: string | null
+          coste_estimado?: number | null
+          created_at?: string
+          day_id?: string
+          duracion_min?: number | null
+          hora_prevista?: string | null
+          hotel_id?: string | null
+          id?: string
+          place_id?: string | null
+          position?: number
+          restaurant_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "city_route_stops_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "city_route_days"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "city_route_stops_hotel_id_fkey"
+            columns: ["hotel_id"]
+            isOneToOne: false
+            referencedRelation: "hotels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "city_route_stops_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "city_route_stops_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      city_routes: {
+        Row: {
+          city_id: string
+          created_at: string
+          generated_by_ai: boolean
+          id: string
+          notes: string | null
+          num_days: number
+          position: number
+          title: string
+          trip_id: string | null
+          updated_at: string
+          user_id: string
+          visibility: Database["public"]["Enums"]["content_visibility"]
+        }
+        Insert: {
+          city_id: string
+          created_at?: string
+          generated_by_ai?: boolean
+          id?: string
+          notes?: string | null
+          num_days?: number
+          position?: number
+          title: string
+          trip_id?: string | null
+          updated_at?: string
+          user_id: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          generated_by_ai?: boolean
+          id?: string
+          notes?: string | null
+          num_days?: number
+          position?: number
+          title?: string
+          trip_id?: string | null
+          updated_at?: string
+          user_id?: string
+          visibility?: Database["public"]["Enums"]["content_visibility"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "city_routes_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "city_routes_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hotels: {
         Row: {
           address: string | null
