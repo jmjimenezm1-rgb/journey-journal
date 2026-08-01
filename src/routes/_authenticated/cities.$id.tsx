@@ -16,6 +16,9 @@ import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
 import { HeicImage } from "@/components/HeicImage";
+import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
+import { AIManagerProvider } from "@/lib/ai-manager/store";
+import { Route as RouteIcon } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -200,10 +203,16 @@ function CityDetail() {
           <TabsTrigger value="places"><Landmark className="h-4 w-4" /> Lugares</TabsTrigger>
           <TabsTrigger value="restaurants"><Utensils className="h-4 w-4" /> Restaurantes</TabsTrigger>
           <TabsTrigger value="hotels"><HotelIcon className="h-4 w-4" /> Hoteles</TabsTrigger>
+          <TabsTrigger value="routes"><RouteIcon className="h-4 w-4" /> Rutas</TabsTrigger>
         </TabsList>
         <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
+        <TabsContent value="routes" className="mt-6">
+          <AIManagerProvider>
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} />
+          </AIManagerProvider>
+        </TabsContent>
       </Tabs>
 
       <section>
