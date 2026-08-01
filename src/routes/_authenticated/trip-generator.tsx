@@ -43,6 +43,8 @@ type Filtros = {
   presupuesto: string;
   moneda: string;
   viajeros: string;
+  usarRutas: boolean;
+  restringirCiudades: boolean;
 };
 
 const ALOJ_LABEL: Record<Alojamiento, string> = {
@@ -72,6 +74,8 @@ function TripGeneratorPage() {
     presupuesto: "",
     moneda: "EUR",
     viajeros: "2",
+    usarRutas: true,
+    restringirCiudades: true,
   });
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<TripProposal | null>(null);
