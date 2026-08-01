@@ -121,7 +121,7 @@ function TripGeneratorPage() {
   const updateCity = (i: number, patch: Partial<CityFilter>) =>
     setF((v) => ({ ...v, ciudades: v.ciudades.map((c, idx) => (idx === i ? { ...c, ...patch, ...(patch.alojamiento === "own" ? { pivote: true } : {}) } : c)) }));
 
-  const buildInput = () => {
+  const buildInput = (extra?: { rutas?: string; soloNuevo?: string[] }) => {
     const ciudadesTxt = f.ciudades.length
       ? f.ciudades
           .map((c) => `- ${c.nombre} (alojamiento: ${ALOJ_LABEL[c.alojamiento]}${c.pivote ? ", PIVOTE" : ""}${c.noches ? `, noches pernocta: ${c.noches}` : ""})`)
@@ -138,11 +138,33 @@ Transporte principal: ${f.transporte === "public" ? "Público" : f.transporte ==
 Presupuesto: ${f.presupuesto || "(no informado, estíma)"} ${f.moneda}
 Viajeros: ${f.viajeros}
 Moneda: ${f.moneda}
+${f.restringirCiudades
+  ? "Restricción de ciudades: usa EXCLUSIVAMENTE las ciudades indicadas por el usuario. No añadas ninguna ciudad nueva."
+  : "Restricción de ciudades: puedes proponer ciudades adicionales además de las indicadas si mejoran el itinerario."}
+${extra?.rutas ? `\nRutas ya creadas por el usuario en estas ciudades (RESPÉTALAS e intégralas en la planificación de los días):\n${extra.rutas}` : ""}
+${extra?.soloNuevo?.length ? `\nREGENERACIÓN PARCIAL: las siguientes ciudades ya están planificadas y NO deben modificarse: ${extra.soloNuevo.join(", ")}. Genera contenido nuevo (lugares, restaurantes, alojamiento y transportes) SOLO para el resto de ciudades y recalcula el presupuesto total incluyendo todo.` : ""}
 
 RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se te indicó.`;
   };
 
-  const generate = async () => {
+  const collectRoutesContext = async (): Promise<string> => {
+    if (!f.usarRutas || !f.ciudades.length) return "";
+    const names = f.ciudades.map((c) => c.nombre.trim()).filter(Boolean);
+    if (!names.length) return "";
+    const { data: cities } = await supabase.from("cities").select("id, name").in("name", names);
+    if (!cities?.length) return "";
+    const { data: routes } = await supabase
+      .from("city_routes")
+      .select("id, city_id, title, num_days, notes")
+      .in("city_id", cities.map((c) => c.id));
+    if (!routes?.length) return "";
+    const byCity = new Map(cities.map((c) => [c.id, c.name]));
+    return routes
+      .map((r) => `- ${byCity.get(r.city_id) ?? ""}: "${r.title}" (${r.num_days} día/s)${r.notes ? ` — ${r.notes}` : ""}`)
+      .join("\n");
+  };
+
+  const generate = async (opts?: { soloNuevo?: boolean }) => {
     if (!f.ciudades.length && !f.zona.trim() && !f.ciudadOrigen.trim()) {
       toast.error("Indica al menos una zona geográfica, una ciudad o ciudad de origen.");
       return;
@@ -150,7 +172,12 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
     setLoading(true);
     setProposal(null);
     try {
-      const res = await runModule({ module: "viajes", input: buildInput() });
+      const rutas = await collectRoutesContext();
+      const yaPlanificadas = opts?.soloNuevo
+        ? ((proposal?.json.ciudades ?? []) as Array<Record<string, unknown>>)
+            .map((c) => String(c.nombre ?? "")).filter(Boolean)
+        : [];
+      const res = await runModule({ module: "viajes", input: buildInput({ rutas, soloNuevo: yaPlanificadas }) });
       if (res.status === "error") {
         toast.error(res.response);
         return;
