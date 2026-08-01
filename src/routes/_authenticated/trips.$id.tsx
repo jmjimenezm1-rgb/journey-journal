@@ -345,10 +345,16 @@ function TripDetail() {
       </section>
 
       <div className="flex flex-wrap justify-end gap-2">
-        {(trip as any).propuesta_ia_texto && (
+        {(trip as any).propuesta_ia_texto ? (
           <Button asChild variant="outline">
             <Link to="/trip-generator" search={{ tripId: id } as any}>
               <Wand2 className="h-4 w-4" /> Ver en Generador IA
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild variant="outline">
+            <Link to="/trip-generator" search={{ tripId: id } as any}>
+              <Wand2 className="h-4 w-4" /> Planificar con IA
             </Link>
           </Button>
         )}
