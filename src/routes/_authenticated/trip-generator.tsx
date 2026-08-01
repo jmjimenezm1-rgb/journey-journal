@@ -97,8 +97,23 @@ function TripGeneratorPage() {
       if (data.propuesta_ia_texto || data.propuesta_ia_json) {
         setProposal({ narrativa: String(data.propuesta_ia_texto ?? ""), json: (data.propuesta_ia_json as TripProposal["json"]) ?? {} });
       }
+      // Load the trip's own cities so a manually created trip can be planned with AI
+      const { data: tc } = await supabase
+        .from("trip_cities")
+        .select("position, noches_pernocta, tipo_alojamiento, es_pivote, cities(name)")
+        .eq("trip_id", tid)
+        .order("position", { ascending: true });
+      const loadedCities: CityFilter[] = ((tc ?? []) as any[])
+        .map((r) => ({
+          nombre: r.cities?.name ?? "",
+          alojamiento: (r.tipo_alojamiento ?? "undefined") as Alojamiento,
+          pivote: Boolean(r.es_pivote),
+          noches: r.noches_pernocta != null ? String(r.noches_pernocta) : undefined,
+        }))
+        .filter((c) => c.nombre);
       setF((v) => ({
         ...v,
+        ciudades: v.ciudades.length ? v.ciudades : loadedCities,
         nombre: data.name ?? v.nombre,
         zona: (data.zona_geografica as string) ?? v.zona,
         ciudadOrigen: (data.ciudad_origen as string) ?? v.ciudadOrigen,
