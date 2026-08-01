@@ -295,8 +295,6 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           name,
           address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
           google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          description,
-          visited,
           visibility,
           relevance,
           google_rating: googleRating,
