@@ -9,19 +9,28 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
-  ChevronLeft, ChevronRight, FileSpreadsheet, Instagram, Mail, MessageCircle,
-  Trash2,
+  FileSpreadsheet, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
+  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
+import { IconAction } from "@/components/IconAction";
 import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
 import { ShareDialog } from "@/components/ShareDialog";
+import { fetchSites, parseSiteKey, siteKey, SITE_KIND_LABEL, type Site, type SiteKind } from "@/lib/sites";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
   ssr: false,
+  validateSearch: (s: Record<string, unknown>) => ({
+    trip: typeof s.trip === "string" ? s.trip : undefined,
+    city: typeof s.city === "string" ? s.city : undefined,
+    site: typeof s.site === "string" ? s.site : undefined,
+  }),
   component: GalleryPage,
 });
 
@@ -44,6 +53,7 @@ type Visibility = "private" | "public";
 type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
 type TripOption = { id: string; name: string };
 type CityOption = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+type TileSize = "sm" | "md" | "lg";
 
 type Item = {
   id: string;
@@ -57,10 +67,11 @@ type Item = {
   created_at: string;
   taken_at: string | null;
   visibility: Visibility;
-  // photo-only
+  site_type: SiteKind | null;
+  site_id: string | null;
+  site_name: string | null;
   storage_path?: string;
   category?: PhotoCategory | null;
-  // instagram-only
   url?: string;
 };
 
@@ -75,20 +86,36 @@ const CATEGORIES = [
   { value: "other", label: "Otras" },
 ];
 
+const GRID_COLS: Record<TileSize, string> = {
+  sm: "grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8",
+  md: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6",
+  lg: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
+};
+
 function GalleryPage() {
   const qc = useQueryClient();
+  const search = Route.useSearch();
   const fileRef = useRef<HTMLInputElement>(null);
   const excelRef = useRef<HTMLInputElement>(null);
 
   const [viewMode, setViewMode] = useState<"grid" | "carousel">("grid");
+  const [tileSize, setTileSize] = useState<TileSize>("md");
+  const [showCaption, setShowCaption] = useState(true);
   const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("all");
   const [category, setCategory] = useState("all");
   const [textFilter, setTextFilter] = useState("");
+  const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
+  const [cityFilter, setCityFilter] = useState<string>(search.city ?? "all");
+  const [siteFilter, setSiteFilter] = useState<string>(search.site ?? "all");
   const [sort, setSort] = useState<"date_desc" | "date_asc" | "name_asc" | "favorites">("date_desc");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [uploading, setUploading] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadCaption, setUploadCaption] = useState("");
   const [uploadTripId, setUploadTripId] = useState<string>("none");
   const [uploadCityId, setUploadCityId] = useState<string>("none");
+  const [uploadSite, setUploadSite] = useState<string>("none");
   const [uploadVisibility, setUploadVisibility] = useState<Visibility>("private");
 
   const [lightbox, setLightbox] = useState<Item | null>(null);
@@ -97,6 +124,7 @@ function GalleryPage() {
   const [editingCityName, setEditingCityName] = useState("");
   const [editingTripId, setEditingTripId] = useState<string>("none");
   const [editingCityId, setEditingCityId] = useState<string>("none");
+  const [editingSite, setEditingSite] = useState<string>("none");
   const [editingVisibility, setEditingVisibility] = useState<Visibility>("private");
   const [editingTakenAt, setEditingTakenAt] = useState<string>("");
   const [saving, setSaving] = useState(false);
@@ -124,74 +152,110 @@ function GalleryPage() {
     queryFn: async () => ((await supabase.from("cities").select("id,name,country,lat,lng").order("name")).data ?? []) as CityOption[],
   });
 
+  const { data: tripCities } = useQuery({
+    queryKey: ["trip-cities-all"],
+    queryFn: async () => ((await supabase.from("trip_cities").select("trip_id,city_id")).data ?? []) as Array<{ trip_id: string; city_id: string }>,
+  });
+
+  const { data: sites } = useQuery({
+    queryKey: ["sites-all"],
+    queryFn: () => fetchSites(),
+  });
+
   const { data: photos } = useQuery({
     queryKey: ["photos-all"],
-    queryFn: async () => {
-      const { data } = await supabase.from("photos").select("*").order("created_at", { ascending: false });
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("photos").select("*").order("created_at", { ascending: false })).data ?? [],
   });
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
-    queryFn: async () => {
-      const { data } = await supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false })).data ?? [],
   });
 
   const { data: favorites } = useQuery({
     queryKey: ["user-favorites", userId],
     enabled: !!userId,
-    queryFn: async () => {
-      const { data } = await supabase.from("user_favorites").select("*").eq("user_id", userId!);
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("user_favorites").select("*").eq("user_id", userId!)).data ?? [],
   });
   const favSet = useMemo(() => new Set((favorites ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [favorites]);
 
-  const items: Item[] = useMemo(() => {
-    const p = (photos ?? []).map((r: any): Item => ({
-      id: r.id,
-      kind: "photo",
-      user_id: r.user_id,
-      caption: r.caption,
-      city_id: r.city_id,
-      trip_id: r.trip_id,
-      city_name: r.city_name ?? (cities?.find((c) => c.id === r.city_id)?.name ?? null),
-      country: r.country ?? (cities?.find((c) => c.id === r.city_id)?.country ?? null),
-      created_at: r.created_at,
-      taken_at: r.taken_at,
-      visibility: r.visibility,
-      storage_path: r.storage_path,
-      category: r.category,
-    }));
-    const e = (embeds ?? []).map((r: any): Item => ({
-      id: r.id,
-      kind: "instagram",
-      user_id: r.user_id,
-      caption: r.caption,
-      city_id: r.city_id,
-      trip_id: r.trip_id,
-      city_name: r.city_name ?? (cities?.find((c) => c.id === r.city_id)?.name ?? null),
-      country: r.country ?? (cities?.find((c) => c.id === r.city_id)?.country ?? null),
-      created_at: r.created_at,
-      taken_at: r.taken_at,
-      visibility: r.visibility,
-      url: r.url,
-    }));
-    return [...p, ...e];
-  }, [photos, embeds, cities]);
+  /* ---------- chained option lists ---------- */
+  const cityOptions = useMemo(() => {
+    const all = cities ?? [];
+    if (tripFilter === "all") return all;
+    const ids = new Set((tripCities ?? []).filter((tc) => tc.trip_id === tripFilter).map((tc) => tc.city_id));
+    const fromPhotos = [...(photos ?? []), ...(embeds ?? [])]
+      .filter((r: any) => r.trip_id === tripFilter && r.city_id)
+      .map((r: any) => r.city_id as string);
+    fromPhotos.forEach((id) => ids.add(id));
+    return all.filter((c) => ids.has(c.id));
+  }, [cities, tripCities, tripFilter, photos, embeds]);
+
+  const siteOptions = useMemo(() => {
+    let all = sites ?? [];
+    if (cityFilter !== "all") all = all.filter((s) => s.city_id === cityFilter);
+    else if (tripFilter !== "all") {
+      const ids = new Set(cityOptions.map((c) => c.id));
+      all = all.filter((s) => (s.city_id && ids.has(s.city_id)) || s.trip_id === tripFilter);
+    }
+    return all;
+  }, [sites, cityFilter, tripFilter, cityOptions]);
+
+  const uploadSiteOptions = useMemo(
+    () => (uploadCityId !== "none" ? (sites ?? []).filter((s) => s.city_id === uploadCityId) : (sites ?? [])),
+    [sites, uploadCityId],
+  );
+  const editingSiteOptions = useMemo(
+    () => (editingCityId !== "none" ? (sites ?? []).filter((s) => s.city_id === editingCityId) : (sites ?? [])),
+    [sites, editingCityId],
+  );
+
+  useEffect(() => {
+    if (cityFilter !== "all" && !cityOptions.some((c) => c.id === cityFilter)) setCityFilter("all");
+  }, [cityOptions, cityFilter]);
+  useEffect(() => {
+    const parsed = parseSiteKey(siteFilter);
+    if (parsed && !siteOptions.some((s) => s.id === parsed.id && s.kind === parsed.kind)) setSiteFilter("all");
+  }, [siteOptions, siteFilter]);
+
+  const toItem = (r: any, kind: "photo" | "instagram"): Item => ({
+    id: r.id,
+    kind,
+    user_id: r.user_id,
+    caption: r.caption,
+    city_id: r.city_id,
+    trip_id: r.trip_id,
+    city_name: r.city_name ?? (cities?.find((c) => c.id === r.city_id)?.name ?? null),
+    country: r.country ?? (cities?.find((c) => c.id === r.city_id)?.country ?? null),
+    created_at: r.created_at,
+    taken_at: r.taken_at,
+    visibility: r.visibility,
+    site_type: r.site_type ?? null,
+    site_id: r.site_id ?? null,
+    site_name: r.site_name ?? (sites?.find((s) => s.id === r.site_id)?.name ?? null),
+    ...(kind === "photo" ? { storage_path: r.storage_path, category: r.category } : { url: r.url }),
+  });
+
+  const items: Item[] = useMemo(
+    () => [...(photos ?? []).map((r: any) => toItem(r, "photo")), ...(embeds ?? []).map((r: any) => toItem(r, "instagram"))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [photos, embeds, cities, sites],
+  );
 
   const filtered = useMemo(() => {
     let out = items;
     if (typeFilter !== "all") out = out.filter((it) => it.kind === typeFilter);
     if (category !== "all") out = out.filter((it) => it.kind === "photo" && it.category === category);
+    if (tripFilter !== "all") out = out.filter((it) => it.trip_id === tripFilter);
+    if (cityFilter !== "all") out = out.filter((it) => it.city_id === cityFilter);
+    const parsedSite = parseSiteKey(siteFilter);
+    if (parsedSite) out = out.filter((it) => it.site_id === parsedSite.id && it.site_type === parsedSite.kind);
     if (textFilter.trim()) {
       const q = textFilter.trim().toLowerCase();
       out = out.filter((it) =>
         (it.caption ?? "").toLowerCase().includes(q) ||
         (it.city_name ?? "").toLowerCase().includes(q) ||
+        (it.site_name ?? "").toLowerCase().includes(q) ||
         (it.country ?? "").toLowerCase().includes(q),
       );
     }
@@ -204,11 +268,20 @@ function GalleryPage() {
     );
     else if (sort === "favorites") out = out.slice().sort((a, b) => Number(isFav(b)) - Number(isFav(a)) || dateKey(b) - dateKey(a));
     return out;
-  }, [items, typeFilter, category, textFilter, sort, favSet]);
+  }, [items, typeFilter, category, tripFilter, cityFilter, siteFilter, textFilter, sort, favSet]);
 
   useEffect(() => {
     if (filtered.some((i) => i.kind === "instagram")) loadInstagramScript();
   }, [filtered]);
+
+  const activeFilterCount =
+    (typeFilter !== "all" ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
+    (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
+
+  const clearFilters = () => {
+    setTypeFilter("all"); setCategory("all"); setTripFilter("all");
+    setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
+  };
 
   const toggleFavorite = async (it: Item) => {
     if (!userId) return;
@@ -219,6 +292,13 @@ function GalleryPage() {
       await supabase.from("user_favorites").insert({ user_id: userId, target_type: it.kind, target_id: it.id });
     }
     qc.invalidateQueries({ queryKey: ["user-favorites", userId] });
+  };
+
+  const sitePatch = (value: string, list: Site[]) => {
+    const parsed = parseSiteKey(value);
+    if (!parsed) return { site_type: null, site_id: null, site_name: null };
+    const found = list.find((s) => s.id === parsed.id && s.kind === parsed.kind);
+    return { site_type: parsed.kind, site_id: parsed.id, site_name: found?.name ?? null };
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -256,7 +336,8 @@ function GalleryPage() {
         visibility: uploadVisibility,
         lat: uploadCityId !== "none" ? (city?.lat ?? null) : null,
         lng: uploadCityId !== "none" ? (city?.lng ?? null) : null,
-      });
+        ...sitePatch(uploadSite, sites ?? []),
+      } as never);
       if (insErr) fail++; else ok++;
     }
     setUploading(false);
@@ -274,6 +355,7 @@ function GalleryPage() {
     setEditingCityName(it.city_name ?? "");
     setEditingTripId(it.trip_id ?? "none");
     setEditingCityId(it.city_id ?? "none");
+    setEditingSite(it.site_type && it.site_id ? siteKey(it.site_type, it.site_id) : "none");
     setEditingVisibility(it.visibility);
     setEditingTakenAt(it.taken_at ? it.taken_at.slice(0, 10) : "");
   };
@@ -289,13 +371,14 @@ function GalleryPage() {
       city_name: editingCityName.trim() || null,
       visibility: editingVisibility,
       taken_at: editingTakenAt ? new Date(editingTakenAt).toISOString() : null,
+      ...sitePatch(editingSite, sites ?? []),
     };
     const table = lightbox.kind === "photo" ? "photos" : "instagram_embeds";
     const { error } = await supabase.from(table).update(patch as never).eq("id", lightbox.id);
     setSaving(false);
     if (error) { toast.error("No se pudo guardar"); return; }
     toast.success("Actualizado");
-    setLightbox({ ...lightbox, ...patch });
+    setLightbox({ ...lightbox, ...(patch as any) });
     qc.invalidateQueries({ queryKey: ["photos-all"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
@@ -327,7 +410,10 @@ function GalleryPage() {
       city_name: instaCityName.trim() || null,
       taken_at: instaTakenAt ? new Date(instaTakenAt).toISOString() : null,
       visibility: uploadVisibility,
-    });
+      trip_id: uploadTripId !== "none" ? uploadTripId : null,
+      city_id: uploadCityId !== "none" ? uploadCityId : null,
+      ...sitePatch(uploadSite, sites ?? []),
+    } as never);
     if (error) return toast.error(error.message);
     toast.success("Post añadido");
     setInstaOpen(false);
@@ -353,7 +439,6 @@ function GalleryPage() {
         let taken_at: string | null = null;
         if (rawDate) {
           if (typeof rawDate === "number") {
-            // Excel serial date
             const d = XLSX.SSF.parse_date_code(rawDate);
             if (d) taken_at = new Date(Date.UTC(d.y, d.m - 1, d.d, d.H || 0, d.M || 0)).toISOString();
           } else {
@@ -370,7 +455,6 @@ function GalleryPage() {
         } else if (loc) {
           city_name = loc;
         }
-        // optional city + trip references (by name)
         let city_id: string | null = null, trip_id: string | null = null;
         const cityRef = String(r.ciudad ?? r.city ?? "").trim();
         if (cityRef && cities?.length) {
@@ -383,15 +467,20 @@ function GalleryPage() {
           const match = trips.find((t) => t.name.toLowerCase() === tripRef.toLowerCase());
           if (match) trip_id = match.id;
         }
+        // Sitio (lugar / restaurante / hotel) por nombre
+        let site_type: SiteKind | null = null, site_id: string | null = null, site_name: string | null = null;
+        const siteRef = String(r.sitio ?? r.site ?? r.lugar ?? "").trim();
+        if (siteRef) {
+          site_name = siteRef;
+          const pool = (sites ?? []).filter((s) => !city_id || s.city_id === city_id);
+          const match = (pool.length ? pool : (sites ?? [])).find((s) => s.name.toLowerCase() === siteRef.toLowerCase());
+          if (match) { site_type = match.kind; site_id = match.id; site_name = match.name; }
+        }
         payload.push({
-          user_id: user.id,
-          url,
+          user_id: user.id, url,
           caption: String(r.comentario ?? r.caption ?? r.Caption ?? "").trim() || null,
-          taken_at,
-          country,
-          city_name,
-          city_id,
-          trip_id,
+          taken_at, country, city_name, city_id, trip_id,
+          site_type, site_id, site_name,
           visibility: uploadVisibility,
         });
       }
@@ -406,99 +495,191 @@ function GalleryPage() {
     }
   };
 
+  const exportExcel = () => {
+    const rows = filtered.map((it) => ({
+      tipo: it.kind === "photo" ? "foto" : "instagram",
+      url: it.kind === "instagram" ? it.url ?? "" : it.storage_path ?? "",
+      fecha: (it.taken_at ?? it.created_at).slice(0, 10),
+      comentario: it.caption ?? "",
+      ciudad: it.city_name ?? "",
+      pais: it.country ?? "",
+      sitio: it.site_name ?? "",
+      tipo_sitio: it.site_type ? SITE_KIND_LABEL[it.site_type] : "",
+      viaje: trips?.find((t) => t.id === it.trip_id)?.name ?? "",
+      visibilidad: it.visibility === "public" ? "publica" : "privada",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Galeria");
+    XLSX.writeFile(wb, "galeria-atlas.xlsx");
+    toast.success("Exportado");
+  };
+
   const shareItem = (channel: "wa" | "mail", it: Item) => {
     const link = it.kind === "instagram" ? it.url ?? "" : signedOrPublicUrl(it);
     const text = `${it.caption ?? ""} ${link}`.trim();
-    if (channel === "wa") {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-    } else {
-      window.open(`mailto:?subject=${encodeURIComponent("Compartido desde Atlas")}&body=${encodeURIComponent(text)}`);
-    }
+    if (channel === "wa") window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    else window.open(`mailto:?subject=${encodeURIComponent("Compartido desde Atlas")}&body=${encodeURIComponent(text)}`);
   };
 
+  const activeSite = parseSiteKey(siteFilter);
+  const activeSiteName = activeSite ? (sites ?? []).find((s) => s.id === activeSite.id)?.name : null;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+    <div className="space-y-5">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Memorias</p>
-          <h1 className="mt-2 font-display text-4xl font-bold">Galería</h1>
-          <p className="text-sm text-muted-foreground">Fotos y publicaciones de Instagram unificadas.</p>
+          <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                aria-label="Filtros"
+                className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${activeFilterCount ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted"}`}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                <span className="hidden xl:inline">Filtros</span>
+                {activeFilterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeFilterCount}</span>}
+              </button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
+              <SheetHeader><SheetTitle>Filtros</SheetTitle></SheetHeader>
+              <div className="mt-6 space-y-4">
+                <div>
+                  <Label>Búsqueda</Label>
+                  <Input value={textFilter} onChange={(e) => setTextFilter(e.target.value)} placeholder="Texto, país, ciudad o sitio…" />
+                </div>
+                <div>
+                  <Label>Tipo</Label>
+                  <div className="mt-1 flex gap-1.5">
+                    {(["all", "photo", "instagram"] as const).map((t) => (
+                      <button key={t} onClick={() => setTypeFilter(t)} className={`rounded-full border px-3 py-1 text-xs ${typeFilter === t ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
+                        {t === "all" ? "Todos" : t === "photo" ? "Fotos" : "Instagram"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <Label>Viaje</Label>
+                  <Select value={tripFilter} onValueChange={(v) => { setTripFilter(v); setCityFilter("all"); setSiteFilter("all"); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los viajes</SelectItem>
+                      {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Ciudad</Label>
+                  <Select value={cityFilter} onValueChange={(v) => { setCityFilter(v); setSiteFilter("all"); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas las ciudades</SelectItem>
+                      {cityOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.country ? `, ${c.country}` : ""}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Sitio</Label>
+                  <Select value={siteFilter} onValueChange={setSiteFilter}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los sitios</SelectItem>
+                      {siteOptions.map((s) => (
+                        <SelectItem key={siteKey(s.kind, s.id)} value={siteKey(s.kind, s.id)}>
+                          {SITE_KIND_LABEL[s.kind]} · {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Categoría</Label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <Button variant="outline" className="w-full" onClick={clearFilters}><Eraser className="h-4 w-4" /> Limpiar filtros</Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+
           <div className="inline-flex rounded-md border border-input p-0.5">
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs ${viewMode === "grid" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
-            ><Grid3x3 className="h-3.5 w-3.5" /> Cuadrícula</button>
-            <button
-              onClick={() => setViewMode("carousel")}
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs ${viewMode === "carousel" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
-            ><GalleryHorizontal className="h-3.5 w-3.5" /> Carrusel</button>
+            <IconAction icon={Grid3x3} label="Cuadrícula" labelFrom="never" variant="ghost" active={viewMode === "grid"} onClick={() => setViewMode("grid")} className={viewMode === "grid" ? "bg-secondary text-foreground" : ""} />
+            <IconAction icon={GalleryHorizontal} label="Carrusel" labelFrom="never" variant="ghost" active={viewMode === "carousel"} onClick={() => setViewMode("carousel")} className={viewMode === "carousel" ? "bg-secondary text-foreground" : ""} />
           </div>
-          <Button size="sm" variant="outline" onClick={() => setInstaOpen((v) => !v)}>
-            <Instagram className="h-4 w-4" /> Añadir post
-          </Button>
+          <div className="inline-flex rounded-md border border-input p-0.5">
+            <IconAction icon={LayoutGrid} label="Miniaturas pequeñas" labelFrom="never" variant="ghost" onClick={() => setTileSize("sm")} className={tileSize === "sm" ? "bg-secondary text-foreground" : ""} />
+            <IconAction icon={Grid3x3} label="Miniaturas medianas" labelFrom="never" variant="ghost" onClick={() => setTileSize("md")} className={tileSize === "md" ? "bg-secondary text-foreground" : ""} />
+            <IconAction icon={Rows3} label="Miniaturas grandes" labelFrom="never" variant="ghost" onClick={() => setTileSize("lg")} className={tileSize === "lg" ? "bg-secondary text-foreground" : ""} />
+          </div>
+          <IconAction icon={Type} label={showCaption ? "Ocultar textos" : "Mostrar textos"} labelFrom="never" active={showCaption} onClick={() => setShowCaption((v) => !v)} />
+
+          <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
+            <SelectTrigger className="h-9 w-9 justify-center p-0 xl:w-48 xl:justify-between xl:px-3" aria-label="Ordenar">
+              <ArrowDownWideNarrow className="h-4 w-4 shrink-0 xl:hidden" />
+              <span className="hidden xl:inline"><SelectValue /></span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="date_desc">Fecha (más reciente)</SelectItem>
+              <SelectItem value="date_asc">Fecha (más antiguo)</SelectItem>
+              <SelectItem value="name_asc">País / ciudad (A-Z)</SelectItem>
+              <SelectItem value="favorites">Favoritos primero</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <IconAction icon={Instagram} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
+          <IconAction icon={Camera} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
-          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}>
-            <FileSpreadsheet className="h-4 w-4" /> Importar Excel
-          </Button>
+          <IconAction icon={FileSpreadsheet} label="Importar Excel" onClick={() => excelRef.current?.click()} />
+          <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
           <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
-          <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-            <Upload className="h-4 w-4" /> {uploading ? "Subiendo…" : "Subir fotos"}
-          </Button>
+          <IconAction icon={Upload} label={uploading ? "Subiendo…" : "Subir fotos"} variant="primary" disabled={uploading} onClick={() => fileRef.current?.click()} />
         </div>
-      </div>
+      </header>
 
-      {/* Bulk-upload options + filters */}
-      <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 md:grid-cols-[1fr_1fr_1fr_1fr_1fr_1fr]">
-        <Input value={uploadCaption} onChange={(e) => setUploadCaption(e.target.value)} placeholder="Pie de foto (subida)" />
-        <Select value={uploadTripId} onValueChange={setUploadTripId}>
-          <SelectTrigger><SelectValue placeholder="Viaje" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Sin viaje</SelectItem>
-            {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={uploadCityId} onValueChange={setUploadCityId}>
-          <SelectTrigger><SelectValue placeholder="Ciudad" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Sin ciudad</SelectItem>
-            {cities?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.country ? `, ${c.country}` : ""}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={uploadVisibility} onValueChange={(v) => setUploadVisibility(v as Visibility)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="private">Privada</SelectItem>
-            <SelectItem value="public">Pública</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
-        </Select>
-        <Input value={textFilter} onChange={(e) => setTextFilter(e.target.value)} placeholder="Buscar por texto, país o ciudad…" />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Tipo:</span>
-        {(["all", "photo", "instagram"] as const).map((t) => (
-          <button key={t} onClick={() => setTypeFilter(t)} className={`rounded-full border px-3 py-1 text-xs ${typeFilter === t ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
-            {t === "all" ? "Todos" : t === "photo" ? "Fotos" : "Instagram"}
-          </button>
-        ))}
-        <span className="ml-4 text-muted-foreground">Orden:</span>
-        <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
-          <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="date_desc">Fecha (más reciente)</SelectItem>
-            <SelectItem value="date_asc">Fecha (más antiguo)</SelectItem>
-            <SelectItem value="name_asc">País / ciudad (A-Z)</SelectItem>
-            <SelectItem value="favorites">Favoritos primero</SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="ml-auto text-xs text-muted-foreground">{filtered.length} elementos</span>
-      </div>
+      {uploadOpen && (
+        <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 md:grid-cols-3 lg:grid-cols-5">
+          <Input value={uploadCaption} onChange={(e) => setUploadCaption(e.target.value)} placeholder="Pie de foto (subida)" />
+          <Select value={uploadTripId} onValueChange={setUploadTripId}>
+            <SelectTrigger><SelectValue placeholder="Viaje" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin viaje</SelectItem>
+              {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={uploadCityId} onValueChange={(v) => { setUploadCityId(v); setUploadSite("none"); }}>
+            <SelectTrigger><SelectValue placeholder="Ciudad" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin ciudad</SelectItem>
+              {cities?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.country ? `, ${c.country}` : ""}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={uploadSite} onValueChange={setUploadSite}>
+            <SelectTrigger><SelectValue placeholder="Sitio" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin sitio</SelectItem>
+              {uploadSiteOptions.map((s) => (
+                <SelectItem key={siteKey(s.kind, s.id)} value={siteKey(s.kind, s.id)}>{SITE_KIND_LABEL[s.kind]} · {s.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={uploadVisibility} onValueChange={(v) => setUploadVisibility(v as Visibility)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="private">Privada</SelectItem>
+              <SelectItem value="public">Pública</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground md:col-span-3 lg:col-span-5">
+            <strong>Excel:</strong> <code>url</code>, <code>fecha</code>, <code>ubicacion</code>, <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>, <code>sitio</code>.
+          </p>
+        </div>
+      )}
 
       {instaOpen && (
         <div className="grid gap-2 rounded-2xl border border-border bg-card p-3 md:grid-cols-6">
@@ -511,9 +692,13 @@ function GalleryPage() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        <strong>Excel:</strong> columnas esperadas <code>url</code>, <code>fecha</code>, <code>ubicacion</code> (Ciudad, País), <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>.
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>{filtered.length} elementos</span>
+        {tripFilter !== "all" && <Chip label={trips?.find((t) => t.id === tripFilter)?.name ?? "Viaje"} onClear={() => { setTripFilter("all"); setCityFilter("all"); setSiteFilter("all"); }} />}
+        {cityFilter !== "all" && <Chip label={cities?.find((c) => c.id === cityFilter)?.name ?? "Ciudad"} onClear={() => { setCityFilter("all"); setSiteFilter("all"); }} />}
+        {activeSiteName && <Chip label={activeSiteName} onClear={() => setSiteFilter("all")} />}
+        {textFilter.trim() && <Chip label={`"${textFilter.trim()}"`} onClear={() => setTextFilter("")} />}
+      </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
@@ -521,16 +706,16 @@ function GalleryPage() {
           <p className="mt-4 text-muted-foreground">No hay elementos con estos filtros.</p>
         </div>
       ) : viewMode === "grid" ? (
-        <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
+        <div className={`grid gap-3 ${GRID_COLS[tileSize]}`}>
           {filtered.map((it) => (
-            <CardItem key={`${it.kind}:${it.id}`} it={it} favSet={favSet} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+            <CardItem key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
           ))}
         </div>
       ) : (
-        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4">
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4">
           {filtered.map((it) => (
-            <div key={`${it.kind}:${it.id}`} className="w-72 shrink-0 snap-start">
-              <CardItem it={it} favSet={favSet} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+            <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
+              <CardItem it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
             </div>
           ))}
         </div>
@@ -560,11 +745,20 @@ function GalleryPage() {
                   {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Select value={editingCityId} onValueChange={setEditingCityId}>
+              <Select value={editingCityId} onValueChange={(v) => { setEditingCityId(v); setEditingSite("none"); }}>
                 <SelectTrigger className="bg-white/10 text-cream border-white/20"><SelectValue placeholder="Ciudad relacionada" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Sin ciudad</SelectItem>
                   {cities?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.country ? `, ${c.country}` : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={editingSite} onValueChange={setEditingSite}>
+                <SelectTrigger className="bg-white/10 text-cream border-white/20"><SelectValue placeholder="Sitio" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin sitio</SelectItem>
+                  {editingSiteOptions.map((s) => (
+                    <SelectItem key={siteKey(s.kind, s.id)} value={siteKey(s.kind, s.id)}>{SITE_KIND_LABEL[s.kind]} · {s.name}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <Select value={editingVisibility} onValueChange={(v) => setEditingVisibility(v as Visibility)}>
@@ -574,7 +768,7 @@ function GalleryPage() {
                   <SelectItem value="public">Pública</SelectItem>
                 </SelectContent>
               </Select>
-              <Input type="date" value={editingTakenAt} onChange={(e) => setEditingTakenAt(e.target.value)} placeholder="Fecha" className="bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
+              <Input type="date" value={editingTakenAt} onChange={(e) => setEditingTakenAt(e.target.value)} className="bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
               <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("wa", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><MessageCircle className="h-4 w-4" /> WhatsApp</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => shareItem("mail", lightbox)} className="border-white/20 bg-white/10 text-cream hover:bg-white/20"><Mail className="h-4 w-4" /> Email</Button>
@@ -595,6 +789,15 @@ function GalleryPage() {
   );
 }
 
+function Chip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-primary">
+      {label}
+      <button onClick={onClear} aria-label={`Quitar filtro ${label}`}><X className="h-3 w-3" /></button>
+    </span>
+  );
+}
+
 function signedOrPublicUrl(it: Item): string {
   if (it.kind === "instagram") return it.url ?? "";
   if (!it.storage_path) return "";
@@ -603,66 +806,54 @@ function signedOrPublicUrl(it: Item): string {
 }
 
 function CardItem({
-  it, favSet, onOpen, onFav, onShare,
+  it, favSet, showCaption, onOpen, onFav, onShare,
 }: {
   it: Item;
   favSet: Set<string>;
+  showCaption: boolean;
   onOpen: (it: Item) => void;
   onFav: (it: Item) => void;
   onShare: (channel: "wa" | "mail", it: Item) => void;
 }) {
   const isFav = favSet.has(`${it.kind}:${it.id}`);
+  const meta = [it.site_name, it.city_name, it.country].filter(Boolean).join(" · ");
   return (
-    <div className="group relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid">
+    <div className="group relative overflow-hidden rounded-xl bg-secondary shadow-soft">
       <button onClick={() => onOpen(it)} className="block w-full text-left">
-        {it.kind === "photo" ? (
-          <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="block w-full h-auto transition-transform group-hover:scale-[1.02]" />
-        ) : (
-          <div className="bg-white">
-            <blockquote className="instagram-media" data-instgrm-permalink={it.url} data-instgrm-version="14" style={{ background: "#FFF", border: 0, margin: 0, minWidth: "100%", padding: 0 }}>
-              <a href={it.url} target="_blank" rel="noreferrer">Ver en Instagram</a>
-            </blockquote>
-          </div>
-        )}
-        {(it.caption || it.city_name || it.country) && (
-          <div className="p-3 text-left text-sm">
-            {it.caption && <p className="line-clamp-2">{it.caption}</p>}
-            {(it.city_name || it.country) && (
-              <p className="mt-1 text-xs text-muted-foreground">{[it.city_name, it.country].filter(Boolean).join(", ")}</p>
-            )}
-          </div>
-        )}
+        <div className="relative aspect-square w-full overflow-hidden">
+          {it.kind === "photo" ? (
+            <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-clay/40 to-primary/30 p-3 text-center">
+              <Instagram className="h-8 w-8 text-primary" />
+              <span className="line-clamp-3 text-xs text-foreground/80">{it.caption ?? "Publicación de Instagram"}</span>
+            </div>
+          )}
+          {showCaption && (it.caption || meta) && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+              {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
+              {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
+            </div>
+          )}
+        </div>
       </button>
-      <div className="absolute right-2 top-2 flex gap-1 opacity-90">
-        <button
-          onClick={(e) => { e.stopPropagation(); onFav(it); }}
-          title={isFav ? "Quitar favorito" : "Marcar favorito"}
-          className="rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur transition hover:bg-background"
-        >
-          <Star className={`h-4 w-4 ${isFav ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
+      <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition group-hover:opacity-100">
+        <button onClick={(e) => { e.stopPropagation(); onFav(it); }} title={isFav ? "Quitar favorito" : "Marcar favorito"} className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+          <Star className={`h-3.5 w-3.5 ${isFav ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
         </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); onShare("wa", it); }}
-          title="Compartir en WhatsApp"
-          className="rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur transition hover:bg-background"
-        >
-          <MessageCircle className="h-4 w-4 text-muted-foreground" />
+        <button onClick={(e) => { e.stopPropagation(); onShare("wa", it); }} title="Compartir en WhatsApp" className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+          <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); onShare("mail", it); }}
-          title="Compartir por email"
-          className="rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur transition hover:bg-background"
-        >
-          <Mail className="h-4 w-4 text-muted-foreground" />
+        <button onClick={(e) => { e.stopPropagation(); onShare("mail", it); }} title="Compartir por email" className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+          <Mail className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       </div>
-      <div className="absolute left-2 top-2 flex gap-1">
-        {it.visibility === "public" ? <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] backdrop-blur"><Globe className="inline h-3 w-3" /> pública</span> : <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] backdrop-blur"><Lock className="inline h-3 w-3" /> privada</span>}
-        {it.kind === "instagram" && <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] backdrop-blur"><Instagram className="inline h-3 w-3" /></span>}
+      <div className="absolute left-1.5 top-1.5 flex gap-1">
+        <span className="rounded bg-background/80 p-1 backdrop-blur" title={it.visibility === "public" ? "Pública" : "Privada"}>
+          {it.visibility === "public" ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+        </span>
+        {isFav && <span className="rounded bg-background/80 p-1 backdrop-blur"><Star className="h-3 w-3 fill-yellow-400 text-yellow-500" /></span>}
       </div>
     </div>
   );
 }
-
-// Keep chevron icons imported so tree-shaking preserves them; used implicitly if we ever add nav buttons.
-void ChevronLeft; void ChevronRight;

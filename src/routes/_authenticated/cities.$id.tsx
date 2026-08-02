@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
@@ -199,11 +199,11 @@ function CityDetail() {
       </Dialog>
 
       <Tabs defaultValue="places">
-        <TabsList>
-          <TabsTrigger value="places"><Landmark className="h-4 w-4" /> Lugares</TabsTrigger>
-          <TabsTrigger value="restaurants"><Utensils className="h-4 w-4" /> Restaurantes</TabsTrigger>
-          <TabsTrigger value="hotels"><HotelIcon className="h-4 w-4" /> Hoteles</TabsTrigger>
-          <TabsTrigger value="routes"><RouteIcon className="h-4 w-4" /> Rutas</TabsTrigger>
+        <TabsList className="w-full justify-start gap-0.5 overflow-x-auto px-1">
+          <TabsTrigger value="places" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Landmark className="h-4 w-4 shrink-0" /> Lugares</TabsTrigger>
+          <TabsTrigger value="restaurants" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Utensils className="h-4 w-4 shrink-0" /> Restaurantes</TabsTrigger>
+          <TabsTrigger value="hotels" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><HotelIcon className="h-4 w-4 shrink-0" /> Hoteles</TabsTrigger>
+          <TabsTrigger value="routes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /> Rutas</TabsTrigger>
         </TabsList>
         <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
@@ -301,6 +301,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
                     <div className="mt-3 flex items-center justify-between">
                       <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}</Button>
                       <div className="flex gap-1">
+                        <SitePhotosLink cityId={cityId} kind="place" id={p.id} />
                         <Button size="sm" variant="ghost" onClick={() => setEditItem(p)}><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
@@ -430,6 +431,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
                     <GoogleMeta item={r} />
                     <div className="mt-3 flex justify-end gap-1">
+                      <SitePhotosLink cityId={cityId} kind="restaurant" id={r.id} />
                       <Button size="sm" variant="ghost" onClick={() => setEditItem(r)}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button size="sm" variant="ghost" onClick={() => del(r.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
@@ -548,6 +550,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     <div className="mt-3 flex items-center justify-between">
                       {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
                       <div className="flex gap-1">
+                        <SitePhotosLink cityId={cityId} kind="hotel" id={h.id} />
                         <Button size="sm" variant="ghost" onClick={() => setEditItem(h)}><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
@@ -630,4 +633,17 @@ function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
 
 function EmptyState({ text }: { text: string }) {
   return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">{text}</div>;
+}
+function SitePhotosLink({ cityId, kind, id }: { cityId: string; kind: "place" | "restaurant" | "hotel"; id: string }) {
+  return (
+    <Link
+      to="/gallery"
+      search={{ city: cityId, site: `${kind}:${id}` }}
+      title="Ver fotos de este sitio"
+      aria-label="Ver fotos de este sitio"
+      className="inline-flex h-8 items-center rounded-md px-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+    >
+      <CameraIcon className="h-3.5 w-3.5" />
+    </Link>
+  );
 }
