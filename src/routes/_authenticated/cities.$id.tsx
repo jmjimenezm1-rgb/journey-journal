@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
@@ -633,4 +633,17 @@ function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
 
 function EmptyState({ text }: { text: string }) {
   return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">{text}</div>;
+}
+function SitePhotosLink({ cityId, kind, id }: { cityId: string; kind: "place" | "restaurant" | "hotel"; id: string }) {
+  return (
+    <Link
+      to="/gallery"
+      search={{ city: cityId, site: `${kind}:${id}` }}
+      title="Ver fotos de este sitio"
+      aria-label="Ver fotos de este sitio"
+      className="inline-flex h-8 items-center rounded-md px-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+    >
+      <CameraIcon className="h-3.5 w-3.5" />
+    </Link>
+  );
 }
