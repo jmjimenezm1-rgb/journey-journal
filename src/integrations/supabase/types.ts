@@ -443,6 +443,9 @@ export type Database = {
           country: string | null
           created_at: string
           id: string
+          site_id: string | null
+          site_name: string | null
+          site_type: string | null
           taken_at: string | null
           trip_id: string | null
           url: string
@@ -456,6 +459,9 @@ export type Database = {
           country?: string | null
           created_at?: string
           id?: string
+          site_id?: string | null
+          site_name?: string | null
+          site_type?: string | null
           taken_at?: string | null
           trip_id?: string | null
           url: string
@@ -469,6 +475,9 @@ export type Database = {
           country?: string | null
           created_at?: string
           id?: string
+          site_id?: string | null
+          site_name?: string | null
+          site_type?: string | null
           taken_at?: string | null
           trip_id?: string | null
           url?: string
@@ -505,6 +514,9 @@ export type Database = {
           is_favorite: boolean
           lat: number | null
           lng: number | null
+          site_id: string | null
+          site_name: string | null
+          site_type: string | null
           storage_path: string
           taken_at: string | null
           trip_id: string | null
@@ -524,6 +536,9 @@ export type Database = {
           is_favorite?: boolean
           lat?: number | null
           lng?: number | null
+          site_id?: string | null
+          site_name?: string | null
+          site_type?: string | null
           storage_path: string
           taken_at?: string | null
           trip_id?: string | null
@@ -543,6 +558,9 @@ export type Database = {
           is_favorite?: boolean
           lat?: number | null
           lng?: number | null
+          site_id?: string | null
+          site_name?: string | null
+          site_type?: string | null
           storage_path?: string
           taken_at?: string | null
           trip_id?: string | null
