@@ -806,7 +806,7 @@ function signedOrPublicUrl(it: Item): string {
 }
 
 function CardItem({
-  it, favSet, showCaption, onOpen, onFav, onShare,
+  it, favSet, showCaption, onOpen, onFav, onShare, selectMode, selected, onToggleSelect,
 }: {
   it: Item;
   favSet: Set<string>;
@@ -814,15 +814,30 @@ function CardItem({
   onOpen: (it: Item) => void;
   onFav: (it: Item) => void;
   onShare: (channel: "wa" | "mail", it: Item) => void;
+  selectMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (it: Item) => void;
 }) {
   const isFav = favSet.has(`${it.kind}:${it.id}`);
   const meta = [it.site_name, it.city_name, it.country].filter(Boolean).join(" · ");
+  const instaEmbed = it.kind === "instagram" && it.url ? `${it.url.replace(/\/$/, "")}/embed` : null;
   return (
-    <div className="group relative overflow-hidden rounded-xl bg-secondary shadow-soft">
-      <button onClick={() => onOpen(it)} className="block w-full text-left">
+    <div className={`group relative overflow-hidden rounded-xl bg-secondary shadow-soft ${selected ? "ring-2 ring-primary" : ""}`}>
+      <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
         <div className="relative aspect-square w-full overflow-hidden">
           {it.kind === "photo" ? (
             <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+          ) : instaEmbed ? (
+            <>
+              <iframe
+                src={instaEmbed}
+                title={it.caption ?? "Instagram"}
+                loading="lazy"
+                scrolling="no"
+                className="pointer-events-none absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
+              />
+              <span className="absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
+            </>
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-clay/40 to-primary/30 p-3 text-center">
               <Instagram className="h-8 w-8 text-primary" />
@@ -837,7 +852,16 @@ function CardItem({
           )}
         </div>
       </button>
-      <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition group-hover:opacity-100">
+      {selectMode && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onToggleSelect?.(it); }}
+          aria-label={selected ? "Quitar de la selección" : "Seleccionar"}
+          className="absolute left-1.5 bottom-1.5 z-10 rounded-md bg-background/90 p-1 shadow-soft backdrop-blur"
+        >
+          {selected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}
+        </button>
+      )}
+      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-0 transition group-hover:opacity-100">
         <button onClick={(e) => { e.stopPropagation(); onFav(it); }} title={isFav ? "Quitar favorito" : "Marcar favorito"} className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
           <Star className={`h-3.5 w-3.5 ${isFav ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
         </button>
