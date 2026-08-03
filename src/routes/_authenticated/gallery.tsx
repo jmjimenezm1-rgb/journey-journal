@@ -634,6 +634,25 @@ function GalleryPage() {
             </SelectContent>
           </Select>
 
+          <IconAction
+            icon={CheckSquare}
+            label={selectMode ? "Salir de selección" : "Seleccionar elementos"}
+            active={selectMode}
+            onClick={() => { setSelectMode((v) => !v); setSelected(new Set()); }}
+          />
+          {selectMode && (
+            <>
+              <IconAction icon={LayoutGrid} label="Seleccionar todo" onClick={selectAllFiltered} />
+              <IconAction icon={Eraser} label="Quitar selección" onClick={() => setSelected(new Set())} />
+              <IconAction
+                icon={Trash2}
+                label={`Eliminar seleccionados (${selected.size})`}
+                variant="danger"
+                disabled={selected.size === 0}
+                onClick={deleteSelected}
+              />
+            </>
+          )}
           <IconAction icon={Instagram} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
           <IconAction icon={Camera} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
@@ -710,14 +729,22 @@ function GalleryPage() {
       ) : viewMode === "grid" ? (
         <div className={`grid gap-3 ${GRID_COLS[tileSize]}`}>
           {filtered.map((it) => (
-            <CardItem key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+            <CardItem
+              key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
+              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+              selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
+            />
           ))}
         </div>
       ) : (
         <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4">
           {filtered.map((it) => (
             <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
-              <CardItem it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+              <CardItem
+                it={it} favSet={favSet} showCaption={showCaption}
+                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+                selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
+              />
             </div>
           ))}
         </div>
