@@ -374,51 +374,6 @@ function TripDetail() {
         })()}
       </section>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        {(trip as any).propuesta_ia_texto ? (
-          <Button asChild variant="outline">
-            <Link to="/trip-generator" search={{ tripId: id } as any}>
-              <Wand2 className="h-4 w-4" /> Ver en Generador IA
-            </Link>
-          </Button>
-        ) : (
-          <Button asChild variant="outline">
-            <Link to="/trip-generator" search={{ tripId: id } as any}>
-              <Wand2 className="h-4 w-4" /> Planificar con IA
-            </Link>
-          </Button>
-        )}
-        {(trip as any).pdf_storage_path && (
-          <Button variant="outline" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)}>
-            <FileDown className="h-4 w-4" /> PDF
-          </Button>
-        )}
-        {(trip as any).word_storage_path && (
-          <Button variant="outline" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)}>
-            <FileText className="h-4 w-4" /> Word
-          </Button>
-        )}
-        <Button asChild variant="outline">
-          <Link to="/map" search={{ trip: id } as any}>
-            <Globe2 className="h-4 w-4" /> Ver en mapa
-          </Link>
-        </Button>
-        {canEdit && (
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-4 w-4" /> Editar
-          </Button>
-        )}
-        <Button variant="outline" onClick={toggleVisibility}>
-          {trip.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-          {trip.visibility === "public" ? "Público" : "Privado"}
-        </Button>
-        <Button variant="outline" onClick={() => setShareOpen(true)}>
-          <Share2 className="h-4 w-4" /> Compartir acceso
-        </Button>
-        <Button variant="outline" onClick={handleDelete} className="text-destructive hover:bg-destructive/10">
-          <Trash2 className="h-4 w-4" /> Eliminar viaje
-        </Button>
-      </div>
       <ShareDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
