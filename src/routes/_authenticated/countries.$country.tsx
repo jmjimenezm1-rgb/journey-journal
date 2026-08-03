@@ -139,7 +139,7 @@ function CitiesTable({ country, cities }: { country: string; cities: City[] }) {
           {cities.map((c) => (
             <tr key={c.id} className="border-t border-border/60 hover:bg-secondary/40">
               <td className="p-3 font-medium">
-                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} className="hover:text-primary">{c.name}</Link>
+                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} className="hover:text-primary">{c.name}</Link>
               </td>
               <td className="p-3 text-muted-foreground">{c.lat != null && c.lng != null ? `${Number(c.lat).toFixed(3)}, ${Number(c.lng).toFixed(3)}` : "—"}</td>
               <td className="p-3 text-right">

@@ -110,7 +110,7 @@ function CountriesPage() {
               {rows.map((r) => (
                 <tr key={r.country} className="border-t border-border/60 hover:bg-secondary/40">
                   <td className="p-3 font-medium">
-                    <Link to="/countries/$country" params={{ country: r.country }} className="hover:text-primary">{r.country}</Link>
+                    <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} className="hover:text-primary">{r.country}</Link>
                   </td>
                   <td className="p-3">{r.trips}</td>
                   <td className="p-3">{r.cities}</td>
@@ -160,7 +160,7 @@ function CountriesMap({ rows }: { rows: CountryRow[] }) {
             clickable: true,
           });
           const marker = new g.maps.Marker({ map, position: pos, title: `${r.country} · ${r.cities} ciudades` });
-          const go = () => navigate({ to: "/countries/$country", params: { country: r.country } });
+          const go = () => navigate({ to: "/countries/$country", params: { country: r.country }, search: { tab: "trips" } as any });
           circle.addListener("click", go);
           marker.addListener("click", go);
           bounds.extend(pos);

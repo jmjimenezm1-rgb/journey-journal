@@ -369,7 +369,7 @@ function TripDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>
