@@ -701,14 +701,21 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               )}
 
               <Tabs defaultValue="resumen" className="w-full">
-                <TabsList className="grid w-full grid-cols-7">
-                  <TabsTrigger value="resumen">Resumen</TabsTrigger>
-                  <TabsTrigger value="ciudades">Ciudades</TabsTrigger>
-                  <TabsTrigger value="lugares">Lugares</TabsTrigger>
-                  <TabsTrigger value="restaurantes">Restaurantes</TabsTrigger>
-                  <TabsTrigger value="hoteles">Alojamientos</TabsTrigger>
-                  <TabsTrigger value="transportes">Transportes</TabsTrigger>
-                  <TabsTrigger value="presupuesto">Presupuesto</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-7 gap-0.5 p-1">
+                  {([
+                    ["resumen", "Resumen", FileText],
+                    ["ciudades", "Ciudades", MapPin],
+                    ["lugares", "Lugares", Landmark],
+                    ["restaurantes", "Restaurantes", UtensilsCrossed],
+                    ["hoteles", "Alojamientos", BedDouble],
+                    ["transportes", "Transportes", Bus],
+                    ["presupuesto", "Presupuesto", Wallet],
+                  ] as const).map(([value, label, Icon]) => (
+                    <TabsTrigger key={value} value={value} title={label} aria-label={label} className="min-w-0 gap-1.5 px-1.5">
+                      <Icon className="size-4 shrink-0" />
+                      <span className="hidden truncate xl:inline">{label}</span>
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
                 <TabsContent value="resumen">
                   <Card className="p-4">
