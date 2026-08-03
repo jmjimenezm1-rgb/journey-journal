@@ -199,6 +199,7 @@ function TripDetail() {
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
         <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
+          {headerActions}
           {favorite ? (
             <HeicImage storagePath={favorite.storage_path} alt={trip.name} className="h-full w-full object-cover" />
           ) : trip.cover_url ? (
