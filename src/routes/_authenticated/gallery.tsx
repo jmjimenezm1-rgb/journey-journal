@@ -398,6 +398,7 @@ function GalleryPage() {
   };
 
   const addInstagram = async () => {
+    void 0;
     if (!/^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(instaUrl.trim())) {
       toast.error("URL de Instagram no válida");
       return;
