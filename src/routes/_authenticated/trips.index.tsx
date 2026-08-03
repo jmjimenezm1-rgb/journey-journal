@@ -60,6 +60,42 @@ function TripsPage() {
     },
   });
 
+  const visible = useMemo(() => {
+    let out = (trips ?? []) as any[];
+    const q = query.trim().toLowerCase();
+    if (q) {
+      out = out.filter((t) => {
+        const year = t.start_date ? String(new Date(t.start_date).getFullYear()) : "";
+        const endYear = t.end_date ? String(new Date(t.end_date).getFullYear()) : "";
+        const countries = (t.countries ?? []).join(" ").toLowerCase();
+        const status = (STATUS_LABEL[t.status] ?? "").toLowerCase();
+        return (
+          (t.name ?? "").toLowerCase().includes(q) ||
+          countries.includes(q) ||
+          status.includes(q) ||
+          year.includes(q) ||
+          endYear.includes(q)
+        );
+      });
+    }
+    const dateKey = (t: any) => new Date(t.start_date ?? t.created_at).getTime();
+    if (sortBy === "status") {
+      out = out.slice().sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || dateKey(b) - dateKey(a));
+    } else {
+      out = out.slice().sort((a, b) => dateKey(b) - dateKey(a));
+    }
+    return out;
+  }, [trips, query, sortBy]);
+
+  const groups = useMemo(() => {
+    if (sortBy === "status") {
+      return (["ongoing", "planned", "finished"] as const)
+        .map((s) => ({ key: s, label: STATUS_LABEL[s], items: visible.filter((t) => t.status === s) }))
+        .filter((g) => g.items.length > 0);
+    }
+    return groupByRelevance(visible);
+  }, [visible, sortBy]);
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
