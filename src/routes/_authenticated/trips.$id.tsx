@@ -8,6 +8,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { IconAction } from "@/components/IconAction";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -145,6 +146,34 @@ function TripDetail() {
   if (!trip) return <p>No encontrado. <Link to="/trips" className="text-primary">Volver</Link></p>;
   const canEdit = currentUserId === trip.user_id;
   const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
+
+  const headerActions = (
+    <div className="absolute right-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] flex-col items-end gap-1.5 overflow-y-auto">
+      <Link to="/trip-generator" search={{ tripId: id } as any}>
+        <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} className="bg-background/85 backdrop-blur" />
+      </Link>
+      {(trip as any).pdf_storage_path && (
+        <IconAction icon={FileDown} label="Descargar PDF" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)} className="bg-background/85 backdrop-blur" />
+      )}
+      {(trip as any).word_storage_path && (
+        <IconAction icon={FileText} label="Descargar Word" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)} className="bg-background/85 backdrop-blur" />
+      )}
+      <Link to="/map" search={{ trip: id } as any}>
+        <IconAction icon={Globe2} label="Ver en mapa" className="bg-background/85 backdrop-blur" />
+      </Link>
+      {canEdit && (
+        <IconAction icon={Pencil} label="Editar" onClick={() => setEditOpen(true)} className="bg-background/85 backdrop-blur" />
+      )}
+      <IconAction
+        icon={trip.visibility === "public" ? Globe : Lock}
+        label={trip.visibility === "public" ? "Público" : "Privado"}
+        onClick={toggleVisibility}
+        className="bg-background/85 backdrop-blur"
+      />
+      <IconAction icon={Share2} label="Compartir acceso" onClick={() => setShareOpen(true)} className="bg-background/85 backdrop-blur" />
+      <IconAction icon={Trash2} label="Eliminar viaje" onClick={handleDelete} variant="danger" className="bg-background/85 backdrop-blur" />
+    </div>
+  );
 
   const toggleFavorite = async (photo: any) => {
     if (!canEdit) return;
