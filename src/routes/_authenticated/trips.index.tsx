@@ -190,11 +190,30 @@ function TripsPage() {
         </div>
       </div>
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por año, país, nombre o estado…"
+            className="pl-9"
+          />
+        </div>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "status")}>
+          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date">Ordenar por fecha</SelectItem>
+            <SelectItem value="status">Ordenar por estado del viaje</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {isLoading ? (
         <p className="text-muted-foreground">Cargando…</p>
-      ) : trips && trips.length > 0 ? (
+      ) : visible.length > 0 ? (
         <div className="space-y-10">
-          {groupByRelevance(trips as any[]).map((group) => (
+          {groups.map((group) => (
             <section key={group.key}>
               <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -226,7 +245,9 @@ function TripsPage() {
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <Plane className="mx-auto h-10 w-10 text-muted-foreground" />
-          <p className="mt-4 text-muted-foreground">Tu biblioteca está vacía. Crea tu primer viaje para empezar.</p>
+          <p className="mt-4 text-muted-foreground">
+            {query.trim() ? "Ningún viaje coincide con la búsqueda." : "Tu biblioteca está vacía. Crea tu primer viaje para empezar."}
+          </p>
         </div>
       )}
     </div>
