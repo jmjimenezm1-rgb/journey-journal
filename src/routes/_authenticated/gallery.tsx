@@ -795,11 +795,11 @@ function GalleryPage() {
             {lightbox.kind === "photo" ? (
               <HeicImage storagePath={lightbox.storage_path!} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
             ) : (
-              <div className="mx-auto max-h-[65vh] w-full max-w-md overflow-hidden rounded-lg bg-white">
-                <blockquote className="instagram-media" data-instgrm-permalink={lightbox.url} data-instgrm-version="14" style={{ background: "#FFF", border: 0, margin: 0, minWidth: "100%", padding: 0 }}>
-                  <a href={lightbox.url} target="_blank" rel="noreferrer">Ver en Instagram</a>
-                </blockquote>
-              </div>
+              <iframe
+                src={`${(lightbox.url ?? "").replace(/\/$/, "")}/embed`}
+                title={lightbox.caption ?? "Instagram"}
+                className="mx-auto h-[65vh] w-full max-w-md rounded-lg border-0 bg-white"
+              />
             )}
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea value={editingCaption} onChange={(e) => setEditingCaption(e.target.value)} placeholder="Pie de foto / comentario" rows={2} className="md:col-span-2 bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
