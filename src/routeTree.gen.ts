@@ -24,6 +24,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
 import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
 import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
+import { Route as AuthenticatedCountriesIndexRouteImport } from './routes/_authenticated/countries.index'
 import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
 import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
@@ -106,6 +107,12 @@ const AuthenticatedTripsIndexRoute = AuthenticatedTripsIndexRouteImport.update({
   path: '/trips/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCountriesIndexRoute =
+  AuthenticatedCountriesIndexRouteImport.update({
+    id: '/countries/',
+    path: '/countries/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCitiesIndexRoute =
   AuthenticatedCitiesIndexRouteImport.update({
     id: '/cities/',
@@ -156,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
+  '/countries/': typeof AuthenticatedCountriesIndexRoute
   '/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
@@ -178,6 +186,7 @@ export interface FileRoutesByTo {
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
+  '/countries': typeof AuthenticatedCountriesIndexRoute
   '/trips': typeof AuthenticatedTripsIndexRoute
   '/explore/cities': typeof ExploreCitiesIndexRoute
   '/explore/trips': typeof ExploreTripsIndexRoute
@@ -202,6 +211,7 @@ export interface FileRoutesById {
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
+  '/_authenticated/countries/': typeof AuthenticatedCountriesIndexRoute
   '/_authenticated/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities/'
+    | '/countries/'
     | '/trips/'
     | '/explore/cities/'
     | '/explore/trips/'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/cities'
+    | '/countries'
     | '/trips'
     | '/explore/cities'
     | '/explore/trips'
@@ -271,6 +283,7 @@ export interface FileRouteTypes {
     | '/explore/cities/$id'
     | '/explore/trips/$id'
     | '/_authenticated/cities/'
+    | '/_authenticated/countries/'
     | '/_authenticated/trips/'
     | '/explore/cities/'
     | '/explore/trips/'
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTripsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/countries/': {
+      id: '/_authenticated/countries/'
+      path: '/countries'
+      fullPath: '/countries/'
+      preLoaderRoute: typeof AuthenticatedCountriesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cities/': {
       id: '/_authenticated/cities/'
       path: '/cities'
@@ -452,6 +472,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCitiesIdRoute: typeof AuthenticatedCitiesIdRoute
   AuthenticatedTripsIdRoute: typeof AuthenticatedTripsIdRoute
   AuthenticatedCitiesIndexRoute: typeof AuthenticatedCitiesIndexRoute
+  AuthenticatedCountriesIndexRoute: typeof AuthenticatedCountriesIndexRoute
   AuthenticatedTripsIndexRoute: typeof AuthenticatedTripsIndexRoute
 }
 
@@ -466,6 +487,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCitiesIdRoute: AuthenticatedCitiesIdRoute,
   AuthenticatedTripsIdRoute: AuthenticatedTripsIdRoute,
   AuthenticatedCitiesIndexRoute: AuthenticatedCitiesIndexRoute,
+  AuthenticatedCountriesIndexRoute: AuthenticatedCountriesIndexRoute,
   AuthenticatedTripsIndexRoute: AuthenticatedTripsIndexRoute,
 }
 

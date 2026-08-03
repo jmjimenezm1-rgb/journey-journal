@@ -1,0 +1,237 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { IconAction } from "@/components/IconAction";
+import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin } from "lucide-react";
+import { loadMaps, hasMapsKey } from "@/lib/gmaps";
+import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
+
+export const Route = createFileRoute("/_authenticated/countries/$country")({
+  head: ({ params }) => ({
+    meta: [
+      { title: `${params.country} · Países · Atlas` },
+      { name: "description", content: `Viajes y ciudades registradas en ${params.country}, en vista de tabla o mapa.` },
+      { property: "og:title", content: `${params.country} · Atlas` },
+      { property: "og:description", content: `Viajes y ciudades registradas en ${params.country}.` },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  ssr: false,
+  validateSearch: (s: Record<string, unknown>) => ({
+    tab: s.tab === "cities" ? "cities" : "trips",
+  }),
+  component: CountryDetail,
+});
+
+type City = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+
+function CountryDetail() {
+  const { country } = Route.useParams();
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate();
+  const [view, setView] = useState<"table" | "map">("table");
+
+  const { data: cities } = useQuery({
+    queryKey: ["country-cities", country],
+    queryFn: async () =>
+      ((await supabase.from("cities").select("id,name,country,lat,lng").eq("country", country)).data ?? []) as City[],
+  });
+
+  const { data: trips } = useQuery({
+    queryKey: ["country-trips", country],
+    queryFn: async () =>
+      ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country])).data ?? []) as any[],
+  });
+
+  const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
+
+  const { data: legs } = useQuery({
+    enabled: tripIds.length > 0,
+    queryKey: ["country-trip-legs", tripIds],
+    queryFn: async () => {
+      const { data: tc } = await supabase
+        .from("trip_cities")
+        .select("trip_id,position,cities:city_id(id,name,country,lat,lng)")
+        .in("trip_id", tripIds)
+        .order("position");
+      const { data: tr } = await supabase
+        .from("transports")
+        .select("trip_id,orden,tipo_transporte,nombre_ciudad_origen,nombre_ciudad_destino")
+        .in("trip_id", tripIds);
+      return { tc: (tc ?? []) as any[], tr: (tr ?? []) as any[] };
+    },
+  });
+
+  const setTab = (next: "trips" | "cities") => navigate({ to: "/countries/$country", params: { country }, search: { tab: next } });
+
+  return (
+    <div className="container mx-auto space-y-6 px-6 py-8">
+      <Link to="/countries" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Países visitados
+      </Link>
+
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-3xl font-bold">{country}</h1>
+          <p className="text-sm text-muted-foreground">{(trips ?? []).length} viajes · {(cities ?? []).length} ciudades</p>
+        </div>
+        <div className="inline-flex shrink-0 rounded-md border border-input p-0.5">
+          <IconAction icon={Table2} label="Vista tabla" labelFrom="lg" variant="ghost" active={view === "table"} onClick={() => setView("table")} className={view === "table" ? "bg-secondary text-foreground" : ""} />
+          <IconAction icon={MapIcon} label="Vista mapa" labelFrom="lg" variant="ghost" active={view === "map"} onClick={() => setView("map")} className={view === "map" ? "bg-secondary text-foreground" : ""} />
+        </div>
+      </header>
+
+      <div className="inline-flex rounded-md border border-input p-0.5">
+        <IconAction icon={Plane} label="Viajes" labelFrom="lg" variant="ghost" active={tab === "trips"} onClick={() => setTab("trips")} className={tab === "trips" ? "bg-secondary text-foreground" : ""} />
+        <IconAction icon={MapPin} label="Ciudades" labelFrom="lg" variant="ghost" active={tab === "cities"} onClick={() => setTab("cities")} className={tab === "cities" ? "bg-secondary text-foreground" : ""} />
+      </div>
+
+      {tab === "cities" ? (
+        view === "table" ? <CitiesTable country={country} cities={cities ?? []} /> : <CitiesMap country={country} cities={cities ?? []} />
+      ) : view === "table" ? (
+        <TripsTable trips={trips ?? []} />
+      ) : (
+        <TripsMap trips={trips ?? []} legs={legs} />
+      )}
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
+
+function TripsTable({ trips }: { trips: any[] }) {
+  if (!trips.length) return <Empty text="No hay viajes en este país." />;
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <tr><th className="p-3">Viaje</th><th className="p-3">Estado</th><th className="p-3">Fechas</th><th className="p-3">Países</th></tr>
+        </thead>
+        <tbody>
+          {trips.map((t) => (
+            <tr key={t.id} className="border-t border-border/60 hover:bg-secondary/40">
+              <td className="p-3 font-medium"><Link to="/trips/$id" params={{ id: t.id }} className="hover:text-primary">{t.name}</Link></td>
+              <td className="p-3">{STATUS_LABEL[t.status] ?? t.status}</td>
+              <td className="p-3 text-muted-foreground">
+                {t.start_date ? new Date(t.start_date).toLocaleDateString() : "—"}
+                {t.end_date ? ` → ${new Date(t.end_date).toLocaleDateString()}` : ""}
+              </td>
+              <td className="p-3 text-muted-foreground">{(t.countries ?? []).join(" · ")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CitiesTable({ country, cities }: { country: string; cities: City[] }) {
+  if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <tr><th className="p-3">Ciudad</th><th className="p-3">Coordenadas</th><th className="p-3 text-right">Ir a</th></tr>
+        </thead>
+        <tbody>
+          {cities.map((c) => (
+            <tr key={c.id} className="border-t border-border/60 hover:bg-secondary/40">
+              <td className="p-3 font-medium">
+                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} className="hover:text-primary">{c.name}</Link>
+              </td>
+              <td className="p-3 text-muted-foreground">{c.lat != null && c.lng != null ? `${Number(c.lat).toFixed(3)}, ${Number(c.lng).toFixed(3)}` : "—"}</td>
+              <td className="p-3 text-right">
+                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} className="text-xs text-primary hover:underline">Sitios</Link>
+                <span className="px-2 text-muted-foreground">·</span>
+                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "media" } as any} className="text-xs text-primary hover:underline">Imágenes</Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
+    let cancelled = false;
+    loadMaps()
+      .then(() => {
+        if (cancelled || !ref.current) return;
+        const g = (window as any).google;
+        const map = new g.maps.Map(ref.current, { zoom: 4, center: { lat: 40, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+        draw(g, map);
+      })
+      .catch((e) => setError(e.message));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return { ref, error };
+}
+
+function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
+  const navigate = useNavigate();
+  const { ref, error } = useGoogleMap((g, map) => {
+    const bounds = new g.maps.LatLngBounds();
+    cities.filter((c) => c.lat != null && c.lng != null).forEach((c) => {
+      const pos = { lat: Number(c.lat), lng: Number(c.lng) };
+      const m = new g.maps.Marker({ map, position: pos, title: c.name });
+      m.addListener("click", () => navigate({ to: "/countries/$country/cities/$cityId", params: { country, cityId: c.id }, search: { tab: "sites" } as any }));
+      bounds.extend(pos);
+    });
+    if (!bounds.isEmpty()) map.fitBounds(bounds);
+  }, [cities, country]);
+  if (error) return <Empty text={error} />;
+  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+}
+
+function TripsMap({ trips, legs }: { trips: any[]; legs?: { tc: any[]; tr: any[] } }) {
+  const { ref, error } = useGoogleMap((g, map) => {
+    const bounds = new g.maps.LatLngBounds();
+    const byTrip = new Map<string, any[]>();
+    for (const r of legs?.tc ?? []) {
+      if (!r.cities?.lat || !r.cities?.lng) continue;
+      const arr = byTrip.get(r.trip_id) ?? [];
+      arr.push(r);
+      byTrip.set(r.trip_id, arr);
+    }
+    for (const t of trips) {
+      const stops = (byTrip.get(t.id) ?? []).sort((a, b) => a.position - b.position);
+      const path = stops.map((s) => ({ lat: Number(s.cities.lat), lng: Number(s.cities.lng) }));
+      path.forEach((p, i) => {
+        bounds.extend(p);
+        new g.maps.Marker({ map, position: p, title: `${t.name} · ${stops[i].cities.name}`, label: String(i + 1) });
+      });
+      if (path.length > 1) {
+        new g.maps.Polyline({ map, path, strokeColor: "#c2410c", ...DASHED_POLYLINE });
+        for (let i = 0; i < path.length - 1; i++) {
+          const from = stops[i].cities.name;
+          const to = stops[i + 1].cities.name;
+          const leg = (legs?.tr ?? []).find(
+            (x) => x.trip_id === t.id && x.nombre_ciudad_origen === from && x.nombre_ciudad_destino === to,
+          );
+          const mid = midpoint(path[i], path[i + 1]);
+          new g.maps.Marker({
+            map, position: mid,
+            label: { text: transportEmoji(leg?.tipo_transporte, t.medio_transporte_principal), fontSize: "18px" },
+            icon: { path: g.maps.SymbolPath.CIRCLE, scale: 0, fillOpacity: 0, strokeOpacity: 0 },
+            title: `${from} → ${to}`,
+          });
+        }
+      }
+    }
+    if (!bounds.isEmpty()) map.fitBounds(bounds);
+  }, [trips, legs]);
+  if (error) return <Empty text={error} />;
+  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+}
+
+function Empty({ text }: { text: string }) {
+  return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">{text}</div>;
+}
