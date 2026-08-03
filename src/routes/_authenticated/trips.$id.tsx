@@ -8,6 +8,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { IconAction } from "@/components/IconAction";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -146,6 +147,34 @@ function TripDetail() {
   const canEdit = currentUserId === trip.user_id;
   const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
 
+  const headerActions = (
+    <div className="absolute right-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] flex-col items-end gap-1.5 overflow-y-auto">
+      <Link to="/trip-generator" search={{ tripId: id } as any}>
+        <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} className="bg-background/85 backdrop-blur" />
+      </Link>
+      {(trip as any).pdf_storage_path && (
+        <IconAction icon={FileDown} label="Descargar PDF" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)} className="bg-background/85 backdrop-blur" />
+      )}
+      {(trip as any).word_storage_path && (
+        <IconAction icon={FileText} label="Descargar Word" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)} className="bg-background/85 backdrop-blur" />
+      )}
+      <Link to="/map" search={{ trip: id } as any}>
+        <IconAction icon={Globe2} label="Ver en mapa" className="bg-background/85 backdrop-blur" />
+      </Link>
+      {canEdit && (
+        <IconAction icon={Pencil} label="Editar" onClick={() => setEditOpen(true)} className="bg-background/85 backdrop-blur" />
+      )}
+      <IconAction
+        icon={trip.visibility === "public" ? Globe : Lock}
+        label={trip.visibility === "public" ? "Público" : "Privado"}
+        onClick={toggleVisibility}
+        className="bg-background/85 backdrop-blur"
+      />
+      <IconAction icon={Share2} label="Compartir acceso" onClick={() => setShareOpen(true)} className="bg-background/85 backdrop-blur" />
+      <IconAction icon={Trash2} label="Eliminar viaje" onClick={handleDelete} variant="danger" className="bg-background/85 backdrop-blur" />
+    </div>
+  );
+
   const toggleFavorite = async (photo: any) => {
     if (!canEdit) return;
     if (photo.is_favorite) {
@@ -170,6 +199,7 @@ function TripDetail() {
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
         <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
+          {headerActions}
           {favorite ? (
             <HeicImage storagePath={favorite.storage_path} alt={trip.name} className="h-full w-full object-cover" />
           ) : trip.cover_url ? (
@@ -339,56 +369,11 @@ function TripDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>
 
-      <div className="flex flex-wrap justify-end gap-2">
-        {(trip as any).propuesta_ia_texto ? (
-          <Button asChild variant="outline">
-            <Link to="/trip-generator" search={{ tripId: id } as any}>
-              <Wand2 className="h-4 w-4" /> Ver en Generador IA
-            </Link>
-          </Button>
-        ) : (
-          <Button asChild variant="outline">
-            <Link to="/trip-generator" search={{ tripId: id } as any}>
-              <Wand2 className="h-4 w-4" /> Planificar con IA
-            </Link>
-          </Button>
-        )}
-        {(trip as any).pdf_storage_path && (
-          <Button variant="outline" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)}>
-            <FileDown className="h-4 w-4" /> PDF
-          </Button>
-        )}
-        {(trip as any).word_storage_path && (
-          <Button variant="outline" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)}>
-            <FileText className="h-4 w-4" /> Word
-          </Button>
-        )}
-        <Button asChild variant="outline">
-          <Link to="/map" search={{ trip: id } as any}>
-            <Globe2 className="h-4 w-4" /> Ver en mapa
-          </Link>
-        </Button>
-        {canEdit && (
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-4 w-4" /> Editar
-          </Button>
-        )}
-        <Button variant="outline" onClick={toggleVisibility}>
-          {trip.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-          {trip.visibility === "public" ? "Público" : "Privado"}
-        </Button>
-        <Button variant="outline" onClick={() => setShareOpen(true)}>
-          <Share2 className="h-4 w-4" /> Compartir acceso
-        </Button>
-        <Button variant="outline" onClick={handleDelete} className="text-destructive hover:bg-destructive/10">
-          <Trash2 className="h-4 w-4" /> Eliminar viaje
-        </Button>
-      </div>
       <ShareDialog
         open={shareOpen}
         onOpenChange={setShareOpen}

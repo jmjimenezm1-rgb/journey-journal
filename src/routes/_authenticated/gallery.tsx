@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
   FileSpreadsheet, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
-  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser,
+  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
@@ -102,6 +102,8 @@ function GalleryPage() {
   const [tileSize, setTileSize] = useState<TileSize>("md");
   const [showCaption, setShowCaption] = useState(true);
   const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("all");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
   const [textFilter, setTextFilter] = useState("");
   const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
@@ -395,6 +397,44 @@ function GalleryPage() {
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
+  const toggleSelect = (it: Item) => {
+    const key = `${it.kind}:${it.id}`;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => setSelected(new Set(filtered.map((i) => `${i.kind}:${i.id}`)));
+
+  const deleteSelected = async () => {
+    if (!selected.size) return;
+    if (!confirm(`¿Eliminar ${selected.size} elemento(s)?`)) return;
+    const photoIds: string[] = [];
+    const embedIds: string[] = [];
+    for (const key of selected) {
+      const [kind, id] = key.split(":");
+      (kind === "photo" ? photoIds : embedIds).push(id);
+    }
+    const paths = filtered
+      .filter((i) => i.kind === "photo" && photoIds.includes(i.id) && i.storage_path)
+      .map((i) => i.storage_path!) as string[];
+    if (photoIds.length) {
+      const { error } = await supabase.from("photos").delete().in("id", photoIds);
+      if (error) return toast.error(error.message);
+      if (paths.length) await supabase.storage.from("travel-photos").remove(paths);
+    }
+    if (embedIds.length) {
+      const { error } = await supabase.from("instagram_embeds").delete().in("id", embedIds);
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Elementos eliminados");
+    setSelected(new Set());
+    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["embeds-all"] });
+  };
+
   const addInstagram = async () => {
     if (!/^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(instaUrl.trim())) {
       toast.error("URL de Instagram no válida");
@@ -632,6 +672,25 @@ function GalleryPage() {
             </SelectContent>
           </Select>
 
+          <IconAction
+            icon={CheckSquare}
+            label={selectMode ? "Salir de selección" : "Seleccionar elementos"}
+            active={selectMode}
+            onClick={() => { setSelectMode((v) => !v); setSelected(new Set()); }}
+          />
+          {selectMode && (
+            <>
+              <IconAction icon={LayoutGrid} label="Seleccionar todo" onClick={selectAllFiltered} />
+              <IconAction icon={Eraser} label="Quitar selección" onClick={() => setSelected(new Set())} />
+              <IconAction
+                icon={Trash2}
+                label={`Eliminar seleccionados (${selected.size})`}
+                variant="danger"
+                disabled={selected.size === 0}
+                onClick={deleteSelected}
+              />
+            </>
+          )}
           <IconAction icon={Instagram} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
           <IconAction icon={Camera} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
@@ -708,14 +767,22 @@ function GalleryPage() {
       ) : viewMode === "grid" ? (
         <div className={`grid gap-3 ${GRID_COLS[tileSize]}`}>
           {filtered.map((it) => (
-            <CardItem key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+            <CardItem
+              key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
+              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+              selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
+            />
           ))}
         </div>
       ) : (
         <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4">
           {filtered.map((it) => (
             <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
-              <CardItem it={it} favSet={favSet} showCaption={showCaption} onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} />
+              <CardItem
+                it={it} favSet={favSet} showCaption={showCaption}
+                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+                selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
+              />
             </div>
           ))}
         </div>
@@ -728,11 +795,11 @@ function GalleryPage() {
             {lightbox.kind === "photo" ? (
               <HeicImage storagePath={lightbox.storage_path!} alt={lightbox.caption ?? ""} className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg object-contain" />
             ) : (
-              <div className="mx-auto max-h-[65vh] w-full max-w-md overflow-hidden rounded-lg bg-white">
-                <blockquote className="instagram-media" data-instgrm-permalink={lightbox.url} data-instgrm-version="14" style={{ background: "#FFF", border: 0, margin: 0, minWidth: "100%", padding: 0 }}>
-                  <a href={lightbox.url} target="_blank" rel="noreferrer">Ver en Instagram</a>
-                </blockquote>
-              </div>
+              <iframe
+                src={`${(lightbox.url ?? "").replace(/\/$/, "")}/embed`}
+                title={lightbox.caption ?? "Instagram"}
+                className="mx-auto h-[65vh] w-full max-w-md rounded-lg border-0 bg-white"
+              />
             )}
             <div className="grid gap-3 rounded-xl bg-white/5 p-4 md:grid-cols-2">
               <Textarea value={editingCaption} onChange={(e) => setEditingCaption(e.target.value)} placeholder="Pie de foto / comentario" rows={2} className="md:col-span-2 bg-white/10 text-cream placeholder:text-cream/50 border-white/20" />
@@ -806,7 +873,7 @@ function signedOrPublicUrl(it: Item): string {
 }
 
 function CardItem({
-  it, favSet, showCaption, onOpen, onFav, onShare,
+  it, favSet, showCaption, onOpen, onFav, onShare, selectMode, selected, onToggleSelect,
 }: {
   it: Item;
   favSet: Set<string>;
@@ -814,15 +881,30 @@ function CardItem({
   onOpen: (it: Item) => void;
   onFav: (it: Item) => void;
   onShare: (channel: "wa" | "mail", it: Item) => void;
+  selectMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (it: Item) => void;
 }) {
   const isFav = favSet.has(`${it.kind}:${it.id}`);
   const meta = [it.site_name, it.city_name, it.country].filter(Boolean).join(" · ");
+  const instaEmbed = it.kind === "instagram" && it.url ? `${it.url.replace(/\/$/, "")}/embed` : null;
   return (
-    <div className="group relative overflow-hidden rounded-xl bg-secondary shadow-soft">
-      <button onClick={() => onOpen(it)} className="block w-full text-left">
+    <div className={`group relative overflow-hidden rounded-xl bg-secondary shadow-soft ${selected ? "ring-2 ring-primary" : ""}`}>
+      <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
         <div className="relative aspect-square w-full overflow-hidden">
           {it.kind === "photo" ? (
             <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+          ) : instaEmbed ? (
+            <>
+              <iframe
+                src={instaEmbed}
+                title={it.caption ?? "Instagram"}
+                loading="lazy"
+                scrolling="no"
+                className="pointer-events-none absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
+              />
+              <span className="absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
+            </>
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-clay/40 to-primary/30 p-3 text-center">
               <Instagram className="h-8 w-8 text-primary" />
@@ -837,7 +919,16 @@ function CardItem({
           )}
         </div>
       </button>
-      <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition group-hover:opacity-100">
+      {selectMode && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onToggleSelect?.(it); }}
+          aria-label={selected ? "Quitar de la selección" : "Seleccionar"}
+          className="absolute left-1.5 bottom-1.5 z-10 rounded-md bg-background/90 p-1 shadow-soft backdrop-blur"
+        >
+          {selected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}
+        </button>
+      )}
+      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-0 transition group-hover:opacity-100">
         <button onClick={(e) => { e.stopPropagation(); onFav(it); }} title={isFav ? "Quitar favorito" : "Marcar favorito"} className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
           <Star className={`h-3.5 w-3.5 ${isFav ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
         </button>

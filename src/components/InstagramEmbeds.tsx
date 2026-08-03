@@ -111,14 +111,13 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {items.map((it: any) => (
             <div key={it.id} className="rounded-2xl border border-border bg-card p-3 shadow-soft">
-              <blockquote
-                className="instagram-media"
-                data-instgrm-permalink={it.url}
-                data-instgrm-version="14"
-                style={{ background: "#FFF", border: 0, margin: 0, minWidth: "100%", padding: 0 }}
-              >
-                <a href={it.url} target="_blank" rel="noreferrer">Ver en Instagram</a>
-              </blockquote>
+              <iframe
+                src={`${String(it.url).replace(/\/$/, "")}/embed`}
+                title={it.caption ?? "Instagram"}
+                loading="lazy"
+                scrolling="no"
+                className="h-[520px] w-full rounded-xl border-0 bg-white"
+              />
               {it.caption && <p className="mt-2 text-sm text-foreground/80">{it.caption}</p>}
               {canEdit && (
                 <div className="mt-2 flex justify-between">

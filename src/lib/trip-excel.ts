@@ -1,15 +1,33 @@
 import * as XLSX from "xlsx";
 import { supabase } from "@/integrations/supabase/client";
 
+function toISODate(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") {
+    const d = new Date(Date.UTC(1899, 11, 30) as unknown as number);
+    d.setUTCDate(d.getUTCDate() + Math.round(value));
+    return d.toISOString().slice(0, 10);
+  }
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
 export type TripExportRow = {
   nombre_viaje: string;
   descripcion: string;
+  fecha_inicio: string;
+  fecha_fin: string;
+  visibilidad: string;
   ciudad: string;
   url_ciudad: string;
 };
 
 export async function exportTripsToExcel() {
-  const { data: trips } = await supabase.from("trips").select("id,name,description");
+  const { data: trips } = await supabase.from("trips").select("id,name,description,start_date,end_date,visibility");
   if (!trips?.length) throw new Error("No hay viajes que exportar");
   const tripIds = trips.map((t) => t.id);
   const { data: tc } = await supabase
@@ -28,11 +46,18 @@ export async function exportTripsToExcel() {
   const rows: TripExportRow[] = [];
   for (const t of trips) {
     const cities = byTrip.get(t.id) ?? [];
+    const base = {
+      nombre_viaje: t.name,
+      descripcion: t.description ?? "",
+      fecha_inicio: (t as any).start_date ?? "",
+      fecha_fin: (t as any).end_date ?? "",
+      visibilidad: (t as any).visibility === "public" ? "publico" : "privado",
+    };
     if (!cities.length) {
-      rows.push({ nombre_viaje: t.name, descripcion: t.description ?? "", ciudad: "", url_ciudad: "" });
+      rows.push({ ...base, ciudad: "", url_ciudad: "" });
     } else {
       for (const c of cities) {
-        rows.push({ nombre_viaje: t.name, descripcion: t.description ?? "", ciudad: c.name, url_ciudad: c.url });
+        rows.push({ ...base, ciudad: c.name, url_ciudad: c.url });
       }
     }
   }
@@ -50,13 +75,29 @@ export async function importTripsFromExcel(file: File): Promise<{ trips: number;
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-  type G = { name: string; description: string; cities: Array<{ name: string; url: string }> };
+  type G = {
+    name: string; description: string;
+    start_date: string | null; end_date: string | null;
+    visibility: "private" | "public";
+    cities: Array<{ name: string; url: string }>;
+  };
   const groups = new Map<string, G>();
   for (const r of rows) {
     const name = String(r.nombre_viaje ?? r["nombre viaje"] ?? r.viaje ?? "").trim();
     if (!name) continue;
-    const g = groups.get(name) ?? { name, description: String(r.descripcion ?? r["descripción"] ?? "").trim(), cities: [] };
+    const g = groups.get(name) ?? {
+      name,
+      description: String(r.descripcion ?? r["descripción"] ?? "").trim(),
+      start_date: null, end_date: null, visibility: "private" as const,
+      cities: [],
+    };
     if (!g.description && r.descripcion) g.description = String(r.descripcion).trim();
+    const start = toISODate(r.fecha_inicio ?? r["fecha inicio"] ?? r.start_date ?? r.inicio);
+    const end = toISODate(r.fecha_fin ?? r["fecha fin"] ?? r.end_date ?? r.fin);
+    if (start) g.start_date = start;
+    if (end) g.end_date = end;
+    const vis = String(r.visibilidad ?? r.visibility ?? r.publico ?? "").trim().toLowerCase();
+    if (vis) g.visibility = /^(public|publico|público|si|sí|true|1)$/.test(vis) ? "public" : "private";
     const cityName = String(r.ciudad ?? r.city ?? "").trim();
     if (cityName) g.cities.push({ name: cityName, url: String(r.url_ciudad ?? r["url ciudad"] ?? r.url ?? "").trim() });
     groups.set(name, g);
@@ -66,7 +107,11 @@ export async function importTripsFromExcel(file: File): Promise<{ trips: number;
   for (const g of groups.values()) {
     const { data: trip, error: te } = await supabase
       .from("trips")
-      .insert({ user_id: user.id, name: g.name, description: g.description || null, status: "planned", visibility: "private" })
+      .insert({
+        user_id: user.id, name: g.name, description: g.description || null,
+        start_date: g.start_date, end_date: g.end_date,
+        status: "planned", visibility: g.visibility,
+      })
       .select("id")
       .single();
     if (te || !trip) continue;

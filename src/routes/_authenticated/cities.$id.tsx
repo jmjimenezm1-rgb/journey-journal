@@ -157,7 +157,7 @@ function CityDetail() {
             <GoogleMeta item={city} />
           </div>
           <div className="flex flex-col gap-2">
-            <Button asChild variant="outline" size="sm"><Link to="/map" search={{ city: id } as any}><Globe2 className="h-4 w-4" /> Ver en mapa</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to="/map" search={{ trip: undefined, city: id } as any}><Globe2 className="h-4 w-4" /> Ver en mapa</Link></Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" /> Editar</Button>
             <Button variant="outline" size="sm" onClick={toggleVisibility}>{city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />} {city.visibility === "public" ? "Pública" : "Privada"}</Button>
             <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" /> Compartir</Button>
@@ -232,7 +232,7 @@ function CityDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>
@@ -638,7 +638,7 @@ function SitePhotosLink({ cityId, kind, id }: { cityId: string; kind: "place" | 
   return (
     <Link
       to="/gallery"
-      search={{ city: cityId, site: `${kind}:${id}` }}
+      search={{ trip: undefined, city: cityId, site: `${kind}:${id}` }}
       title="Ver fotos de este sitio"
       aria-label="Ver fotos de este sitio"
       className="inline-flex h-8 items-center rounded-md px-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"

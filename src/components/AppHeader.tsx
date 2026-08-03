@@ -10,6 +10,7 @@ const NAV = [
   { to: "/trips", label: "Viajes" },
   { to: "/cities", label: "Ciudades" },
   { to: "/map", label: "Mapa" },
+  { to: "/countries", label: "Países" },
   { to: "/gallery", label: "Galería" },
   { to: "/trip-generator", label: "Generador IA" },
   { to: "/ai-hub", label: "AI Hub" },

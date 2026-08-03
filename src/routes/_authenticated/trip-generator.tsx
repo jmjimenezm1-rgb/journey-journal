@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink, Cloud } from "lucide-react";
+import { Sparkles, Loader2, Plus, Trash2, FileDown, FileText, Save, Wand2, MapPin, ExternalLink, Cloud, Landmark, UtensilsCrossed, BedDouble, Bus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import { Button } from "@/components/ui/button";
@@ -525,7 +525,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               <Label>Zona geográfica</Label>
               <Input value={f.zona} onChange={(e) => setF({ ...f, zona: e.target.value })} placeholder="Ej. Sur de Italia" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <Label>Ciudad origen</Label>
                 <Input value={f.ciudadOrigen} onChange={(e) => setF({ ...f, ciudadOrigen: e.target.value })} placeholder="Ej. Madrid" />
@@ -593,7 +593,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 </Button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <Label>Fecha inicio</Label>
                 <Input type="date" value={f.fechaInicio} onChange={(e) => setF({ ...f, fechaInicio: e.target.value })} />
@@ -619,7 +619,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
                 <option value="own">Transporte propio</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <Label>Presupuesto</Label>
                 <Input type="number" min={0} value={f.presupuesto} onChange={(e) => setF({ ...f, presupuesto: e.target.value })} placeholder="Estima si vacío" />
@@ -701,14 +701,21 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
               )}
 
               <Tabs defaultValue="resumen" className="w-full">
-                <TabsList className="grid w-full grid-cols-7">
-                  <TabsTrigger value="resumen">Resumen</TabsTrigger>
-                  <TabsTrigger value="ciudades">Ciudades</TabsTrigger>
-                  <TabsTrigger value="lugares">Lugares</TabsTrigger>
-                  <TabsTrigger value="restaurantes">Restaurantes</TabsTrigger>
-                  <TabsTrigger value="hoteles">Alojamientos</TabsTrigger>
-                  <TabsTrigger value="transportes">Transportes</TabsTrigger>
-                  <TabsTrigger value="presupuesto">Presupuesto</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-7 gap-0.5 p-1">
+                  {([
+                    ["resumen", "Resumen", FileText],
+                    ["ciudades", "Ciudades", MapPin],
+                    ["lugares", "Lugares", Landmark],
+                    ["restaurantes", "Restaurantes", UtensilsCrossed],
+                    ["hoteles", "Alojamientos", BedDouble],
+                    ["transportes", "Transportes", Bus],
+                    ["presupuesto", "Presupuesto", Wallet],
+                  ] as const).map(([value, label, Icon]) => (
+                    <TabsTrigger key={value} value={value} title={label} aria-label={label} className="min-w-0 gap-1.5 px-1.5">
+                      <Icon className="size-4 shrink-0" />
+                      <span className="hidden truncate xl:inline">{label}</span>
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
                 <TabsContent value="resumen">
                   <Card className="p-4">

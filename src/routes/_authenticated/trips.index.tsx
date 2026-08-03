@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Plane, MapPin, FileSpreadsheet, Download } from "lucide-react";
+import { Plus, Plane, MapPin, FileSpreadsheet, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import { useMemo } from "react";
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { useRef } from "react";
 
@@ -25,10 +26,13 @@ const STATUS_COLOR: Record<string, string> = {
   ongoing: "bg-accent text-accent-foreground",
   finished: "bg-primary text-primary-foreground",
 };
+const STATUS_ORDER: Record<string, number> = { ongoing: 0, planned: 1, finished: 2 };
 
 function TripsPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<"date" | "status">("date");
+  const [query, setQuery] = useState("");
   const excelRef = useRef<HTMLInputElement>(null);
 
   const handleExport = async () => {
@@ -55,6 +59,42 @@ function TripsPage() {
       return data ?? [];
     },
   });
+
+  const visible = useMemo(() => {
+    let out = (trips ?? []) as any[];
+    const q = query.trim().toLowerCase();
+    if (q) {
+      out = out.filter((t) => {
+        const year = t.start_date ? String(new Date(t.start_date).getFullYear()) : "";
+        const endYear = t.end_date ? String(new Date(t.end_date).getFullYear()) : "";
+        const countries = (t.countries ?? []).join(" ").toLowerCase();
+        const status = (STATUS_LABEL[t.status] ?? "").toLowerCase();
+        return (
+          (t.name ?? "").toLowerCase().includes(q) ||
+          countries.includes(q) ||
+          status.includes(q) ||
+          year.includes(q) ||
+          endYear.includes(q)
+        );
+      });
+    }
+    const dateKey = (t: any) => new Date(t.start_date ?? t.created_at).getTime();
+    if (sortBy === "status") {
+      out = out.slice().sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || dateKey(b) - dateKey(a));
+    } else {
+      out = out.slice().sort((a, b) => dateKey(b) - dateKey(a));
+    }
+    return out;
+  }, [trips, query, sortBy]);
+
+  const groups = useMemo(() => {
+    if (sortBy === "status") {
+      return (["ongoing", "planned", "finished"] as const)
+        .map((s) => ({ key: s, label: STATUS_LABEL[s], items: visible.filter((t) => t.status === s) }))
+        .filter((g) => g.items.length > 0);
+    }
+    return groupByRelevance(visible);
+  }, [visible, sortBy]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -150,11 +190,30 @@ function TripsPage() {
         </div>
       </div>
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por año, país, nombre o estado…"
+            className="pl-9"
+          />
+        </div>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "status")}>
+          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date">Ordenar por fecha</SelectItem>
+            <SelectItem value="status">Ordenar por estado del viaje</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {isLoading ? (
         <p className="text-muted-foreground">Cargando…</p>
-      ) : trips && trips.length > 0 ? (
+      ) : visible.length > 0 ? (
         <div className="space-y-10">
-          {groupByRelevance(trips as any[]).map((group) => (
+          {groups.map((group) => (
             <section key={group.key}>
               <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -186,7 +245,9 @@ function TripsPage() {
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <Plane className="mx-auto h-10 w-10 text-muted-foreground" />
-          <p className="mt-4 text-muted-foreground">Tu biblioteca está vacía. Crea tu primer viaje para empezar.</p>
+          <p className="mt-4 text-muted-foreground">
+            {query.trim() ? "Ningún viaje coincide con la búsqueda." : "Tu biblioteca está vacía. Crea tu primer viaje para empezar."}
+          </p>
         </div>
       )}
     </div>
