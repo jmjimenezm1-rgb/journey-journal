@@ -102,6 +102,8 @@ function GalleryPage() {
   const [tileSize, setTileSize] = useState<TileSize>("md");
   const [showCaption, setShowCaption] = useState(true);
   const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("all");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
   const [textFilter, setTextFilter] = useState("");
   const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
