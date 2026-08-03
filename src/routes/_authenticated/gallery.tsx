@@ -397,8 +397,45 @@ function GalleryPage() {
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
+  const toggleSelect = (it: Item) => {
+    const key = `${it.kind}:${it.id}`;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => setSelected(new Set(filtered.map((i) => `${i.kind}:${i.id}`)));
+
+  const deleteSelected = async () => {
+    if (!selected.size) return;
+    if (!confirm(`¿Eliminar ${selected.size} elemento(s)?`)) return;
+    const photoIds: string[] = [];
+    const embedIds: string[] = [];
+    for (const key of selected) {
+      const [kind, id] = key.split(":");
+      (kind === "photo" ? photoIds : embedIds).push(id);
+    }
+    const paths = filtered
+      .filter((i) => i.kind === "photo" && photoIds.includes(i.id) && i.storage_path)
+      .map((i) => i.storage_path!) as string[];
+    if (photoIds.length) {
+      const { error } = await supabase.from("photos").delete().in("id", photoIds);
+      if (error) return toast.error(error.message);
+      if (paths.length) await supabase.storage.from("travel-photos").remove(paths);
+    }
+    if (embedIds.length) {
+      const { error } = await supabase.from("instagram_embeds").delete().in("id", embedIds);
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Elementos eliminados");
+    setSelected(new Set());
+    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["embeds-all"] });
+  };
+
   const addInstagram = async () => {
-    void 0;
     if (!/^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(instaUrl.trim())) {
       toast.error("URL de Instagram no válida");
       return;
