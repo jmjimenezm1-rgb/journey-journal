@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/countries/$country/cities/
   }),
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({ tab: s.tab === "media" ? "media" : "sites" }),
-  component: CountryCityDetail;
+  component: CountryCityDetail,
 });
 
 function CountryCityDetail() {
