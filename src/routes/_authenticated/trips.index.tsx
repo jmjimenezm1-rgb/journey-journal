@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Plane, MapPin, FileSpreadsheet, Download } from "lucide-react";
+import { Plus, Plane, MapPin, FileSpreadsheet, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import { useMemo } from "react";
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { useRef } from "react";
 
@@ -25,10 +26,13 @@ const STATUS_COLOR: Record<string, string> = {
   ongoing: "bg-accent text-accent-foreground",
   finished: "bg-primary text-primary-foreground",
 };
+const STATUS_ORDER: Record<string, number> = { ongoing: 0, planned: 1, finished: 2 };
 
 function TripsPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<"date" | "status">("date");
+  const [query, setQuery] = useState("");
   const excelRef = useRef<HTMLInputElement>(null);
 
   const handleExport = async () => {
