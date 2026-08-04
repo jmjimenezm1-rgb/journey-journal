@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeCity } from "@/lib/geocode.functions";
@@ -9,7 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, MapPin, Sun, Coins, Languages, Clock, FileSpreadsheet, Download } from "lucide-react";
+import { Plus, MapPin, Sun, Coins, Languages, Clock, FileSpreadsheet, Download, Search } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { HeicImage } from "@/components/HeicImage";
+import { useCityCovers } from "@/lib/covers";
 import { toast } from "sonner";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
@@ -28,6 +31,8 @@ function CitiesPage() {
   const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
   const runGeocode = useServerFn(geocodeCity);
   const excelRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"date" | "country" | "city">("city");
 
   const handleExport = async () => {
     try { await exportCitiesToExcel(); toast.success("Exportado"); }
@@ -52,6 +57,45 @@ function CitiesPage() {
       return data ?? [];
     },
   });
+
+  const { data: covers } = useCityCovers();
+
+  // Años en los que se visitó cada ciudad (a partir de los viajes que la incluyen)
+  const { data: cityYears } = useQuery({
+    queryKey: ["city-years"],
+    queryFn: async () => {
+      const { data } = await supabase.from("trip_cities").select("city_id,trips:trip_id(start_date)");
+      const map: Record<string, string[]> = {};
+      for (const r of (data ?? []) as any[]) {
+        const d = r.trips?.start_date;
+        if (!r.city_id || !d) continue;
+        const y = String(new Date(d).getFullYear());
+        (map[r.city_id] ??= []).includes(y) || map[r.city_id].push(y);
+      }
+      return map;
+    },
+  });
+
+  const visible = useMemo(() => {
+    let out = (cities ?? []) as any[];
+    const q = query.trim().toLowerCase();
+    if (q) {
+      out = out.filter((c) => {
+        const years = (cityYears?.[c.id] ?? []).join(" ");
+        return (
+          (c.name ?? "").toLowerCase().includes(q) ||
+          (c.country ?? "").toLowerCase().includes(q) ||
+          years.includes(q)
+        );
+      });
+    }
+    const yearOf = (c: any) => Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+    return out.slice().sort((a, b) => {
+      if (sortBy === "country") return (a.country ?? "").localeCompare(b.country ?? "") || a.name.localeCompare(b.name);
+      if (sortBy === "date") return yearOf(b) - yearOf(a) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return a.name.localeCompare(b.name);
+    });
+  }, [cities, cityYears, query, sortBy]);
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
