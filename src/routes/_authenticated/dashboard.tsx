@@ -78,7 +78,17 @@ function Dashboard() {
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
         <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Buenos días, explorador</h1>
-        <p className="mt-2 text-muted-foreground">Aquí está el resumen de tu diario de viajes.</p>
+        <p className="mt-2 flex items-center gap-2 text-muted-foreground">
+          Aquí está el resumen de tu diario de viajes.
+          <Link
+            to="/current-trip"
+            aria-label="Ir a mi viaje en curso"
+            title="Ir a mi viaje en curso"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"
+          >
+            <Plane className="h-4 w-4" />
+          </Link>
+        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" >

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import { Camera, Map, BookMarked, Globe2 } from "lucide-react";
+import { Camera, Map, BookMarked, Globe2, Plane } from "lucide-react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
@@ -52,6 +52,9 @@ function Index() {
             </Button>
             <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
               <Link to="/login">Ya tengo cuenta</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
+              <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
             </Button>
           </div>
         </div>
