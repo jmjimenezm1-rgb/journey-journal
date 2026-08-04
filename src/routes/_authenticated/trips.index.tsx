@@ -169,14 +169,12 @@ function TripsPage() {
                   </Select>
                 </div>
               </div>
-              <div>
-                <Label htmlFor="visibility">Visibilidad</Label>
-              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="veces_visitado">Veces visitado el país</Label><Input id="veces_visitado" name="veces_visitado" type="number" min="0" step="1" placeholder="1" /></div>
                 <div><Label htmlFor="km_avion">Km en avión en el país</Label><Input id="km_avion" name="km_avion" type="number" min="0" step="1" placeholder="0" /></div>
               </div>
               <div>
+                <Label htmlFor="visibility">Visibilidad</Label>
                 <Select name="visibility" defaultValue="private">
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
