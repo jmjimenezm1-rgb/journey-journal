@@ -780,7 +780,7 @@ function GalleryPage() {
           {filtered.map((it) => (
             <CardItem
               key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
-              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
               selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
             />
           ))}
@@ -791,7 +791,7 @@ function GalleryPage() {
             <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
               <CardItem
                 it={it} favSet={favSet} showCaption={showCaption}
-                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
                 selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
               />
             </div>
