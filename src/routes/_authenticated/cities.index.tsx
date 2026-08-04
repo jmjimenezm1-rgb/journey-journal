@@ -206,29 +206,57 @@ function CitiesPage() {
         </div>
       </div>
 
-      {cities && cities.length > 0 ? (
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por ciudad, país o año…"
+            className="pl-9"
+          />
+        </div>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "country" | "city")}>
+          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date">Ordenar por fecha</SelectItem>
+            <SelectItem value="country">Ordenar por país</SelectItem>
+            <SelectItem value="city">Ordenar por ciudad</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {visible.length > 0 ? (
         <div className="space-y-10">
-          {groupByRelevance(cities as any[]).map((group) => (
+          {groupByRelevance(visible).map((group) => (
             <section key={group.key}>
               <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {group.items.map((c: any) => (
-                  <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="block rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
-                    <div className="flex items-start justify-between">
-                      <div>
+                {group.items.map((c: any) => {
+                  const coverPath = covers?.[c.id];
+                  const hasCover = Boolean(coverPath || c.cover_url);
+                  return (
+                    <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+                      {coverPath ? (
+                        <HeicImage storagePath={coverPath} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                      ) : c.cover_url ? (
+                        <img src={c.cover_url} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                      ) : null}
+                      {hasCover && <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/60 to-ink/30" />}
+                      <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
                         <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
-                        <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
+                        <p className={`mt-0.5 flex items-center gap-1 text-sm ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}><MapPin className="h-3.5 w-3.5" />{c.country}</p>
+                        {c.description && <p className={`mt-3 text-sm line-clamp-3 ${hasCover ? "text-cream/90" : "text-foreground/80"}`}>{c.description}</p>}
+                        <div className={`mt-4 grid grid-cols-2 gap-2 text-xs ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
+                          {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
+                          {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
+                          {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
+                          {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+                        </div>
                       </div>
-                    </div>
-                    {c.description && <p className="mt-3 text-sm text-foreground/80 line-clamp-3">{c.description}</p>}
-                    <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                      {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
-                      {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
-                      {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
-                      {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           ))}

@@ -567,12 +567,12 @@ function GalleryPage() {
 
   return (
     <div className="space-y-5">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+      <header className="space-y-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Memorias</p>
           <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetTrigger asChild>
               <button
