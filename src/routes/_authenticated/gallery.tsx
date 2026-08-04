@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
   FileSpreadsheet, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
-  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square,
+  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
