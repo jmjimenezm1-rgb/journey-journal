@@ -148,30 +148,31 @@ function TripDetail() {
   const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
 
   const headerActions = (
-    <div className="absolute right-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] flex-col items-end gap-1.5 overflow-y-auto">
+    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
       <Link to="/trip-generator" search={{ tripId: id } as any}>
-        <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} className="bg-background/85 backdrop-blur" />
+        <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} labelFrom="never" className="w-full justify-center" />
       </Link>
       {(trip as any).pdf_storage_path && (
-        <IconAction icon={FileDown} label="Descargar PDF" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)} className="bg-background/85 backdrop-blur" />
+        <IconAction icon={FileDown} label="Descargar PDF" labelFrom="never" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)} className="w-full justify-center" />
       )}
       {(trip as any).word_storage_path && (
-        <IconAction icon={FileText} label="Descargar Word" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)} className="bg-background/85 backdrop-blur" />
+        <IconAction icon={FileText} label="Descargar Word" labelFrom="never" onClick={() => downloadDoc((trip as any).word_storage_path, `${trip.name}.doc`)} className="w-full justify-center" />
       )}
       <Link to="/map" search={{ trip: id } as any}>
-        <IconAction icon={Globe2} label="Ver en mapa" className="bg-background/85 backdrop-blur" />
+        <IconAction icon={Globe2} label="Ver en mapa" labelFrom="never" className="w-full justify-center" />
       </Link>
       {canEdit && (
-        <IconAction icon={Pencil} label="Editar" onClick={() => setEditOpen(true)} className="bg-background/85 backdrop-blur" />
+        <IconAction icon={Pencil} label="Editar" labelFrom="never" onClick={() => setEditOpen(true)} className="w-full justify-center" />
       )}
       <IconAction
         icon={trip.visibility === "public" ? Globe : Lock}
         label={trip.visibility === "public" ? "Público" : "Privado"}
+        labelFrom="never"
         onClick={toggleVisibility}
-        className="bg-background/85 backdrop-blur"
+        className="w-full justify-center"
       />
-      <IconAction icon={Share2} label="Compartir acceso" onClick={() => setShareOpen(true)} className="bg-background/85 backdrop-blur" />
-      <IconAction icon={Trash2} label="Eliminar viaje" onClick={handleDelete} variant="danger" className="bg-background/85 backdrop-blur" />
+      <IconAction icon={Share2} label="Compartir acceso" labelFrom="never" onClick={() => setShareOpen(true)} className="w-full justify-center" />
+      <IconAction icon={Trash2} label="Eliminar viaje" labelFrom="never" onClick={handleDelete} variant="danger" className="w-full justify-center" />
     </div>
   );
 
@@ -199,7 +200,6 @@ function TripDetail() {
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
         <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
-          {headerActions}
           {favorite ? (
             <HeicImage storagePath={favorite.storage_path} alt={trip.name} className="h-full w-full object-cover" />
           ) : trip.cover_url ? (
@@ -216,10 +216,12 @@ function TripDetail() {
             )}
           </div>
         </div>
-        <div className="grid gap-6 p-8 md:grid-cols-3">
+        <div className="grid gap-6 p-8 md:grid-cols-4">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Fechas</p>
             <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"} {trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString()}` : ""}</p>
+            <p className="mt-3 text-xs uppercase tracking-wider text-muted-foreground">País</p>
+            <p className="mt-1 text-sm">Visitado {(trip as any).veces_visitado ?? 0} {((trip as any).veces_visitado ?? 0) === 1 ? "vez" : "veces"} · {Number((trip as any).km_avion ?? 0).toLocaleString()} km en avión</p>
           </div>
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Presupuesto</p>
@@ -228,6 +230,10 @@ function TripDetail() {
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
             <p className="mt-1 font-medium">{trip.tags?.length ? trip.tags.join(", ") : "—"}</p>
+          </div>
+          <div>
+            <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Acciones</p>
+            {headerActions}
           </div>
         </div>
         {trip.description && (
