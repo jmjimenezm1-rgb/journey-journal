@@ -297,11 +297,21 @@ function GalleryPage() {
   };
 
   const sitePatch = (value: string, list: Site[]) => {
-
     const parsed = parseSiteKey(value);
     if (!parsed) return { site_type: null, site_id: null, site_name: null };
     const found = list.find((s) => s.id === parsed.id && s.kind === parsed.kind);
     return { site_type: parsed.kind, site_id: parsed.id, site_name: found?.name ?? null };
+  };
+
+  const toggleVisibility = async (it: Item) => {
+    if (userId !== it.user_id) return;
+    const next: Visibility = it.visibility === "public" ? "private" : "public";
+    const table = it.kind === "photo" ? "photos" : "instagram_embeds";
+    const { error } = await supabase.from(table).update({ visibility: next } as never).eq("id", it.id);
+    if (error) return toast.error(error.message);
+    toast.success(next === "public" ? "Ahora es público" : "Ahora es privado");
+    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
