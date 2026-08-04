@@ -297,6 +297,7 @@ function GalleryPage() {
   };
 
   const sitePatch = (value: string, list: Site[]) => {
+
     const parsed = parseSiteKey(value);
     if (!parsed) return { site_type: null, site_id: null, site_name: null };
     const found = list.find((s) => s.id === parsed.id && s.kind === parsed.kind);
