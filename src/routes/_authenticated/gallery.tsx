@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
   FileSpreadsheet, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
-  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square,
+  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
@@ -303,6 +303,17 @@ function GalleryPage() {
     return { site_type: parsed.kind, site_id: parsed.id, site_name: found?.name ?? null };
   };
 
+  const toggleVisibility = async (it: Item) => {
+    if (userId !== it.user_id) return;
+    const next: Visibility = it.visibility === "public" ? "private" : "public";
+    const table = it.kind === "photo" ? "photos" : "instagram_embeds";
+    const { error } = await supabase.from(table).update({ visibility: next } as never).eq("id", it.id);
+    if (error) return toast.error(error.message);
+    toast.success(next === "public" ? "Ahora es público" : "Ahora es privado");
+    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["embeds-all"] });
+  };
+
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (!files.length) return;
@@ -567,12 +578,12 @@ function GalleryPage() {
 
   return (
     <div className="space-y-5">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+      <header className="space-y-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Memorias</p>
           <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetTrigger asChild>
               <button
@@ -769,7 +780,7 @@ function GalleryPage() {
           {filtered.map((it) => (
             <CardItem
               key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
-              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+              onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
               selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
             />
           ))}
@@ -780,7 +791,7 @@ function GalleryPage() {
             <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
               <CardItem
                 it={it} favSet={favSet} showCaption={showCaption}
-                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem}
+                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
                 selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
               />
             </div>
@@ -873,7 +884,7 @@ function signedOrPublicUrl(it: Item): string {
 }
 
 function CardItem({
-  it, favSet, showCaption, onOpen, onFav, onShare, selectMode, selected, onToggleSelect,
+  it, favSet, showCaption, onOpen, onFav, onShare, onToggleVisibility, selectMode, selected, onToggleSelect,
 }: {
   it: Item;
   favSet: Set<string>;
@@ -881,6 +892,7 @@ function CardItem({
   onOpen: (it: Item) => void;
   onFav: (it: Item) => void;
   onShare: (channel: "wa" | "mail", it: Item) => void;
+  onToggleVisibility?: (it: Item) => void;
   selectMode?: boolean;
   selected?: boolean;
   onToggleSelect?: (it: Item) => void;
@@ -888,8 +900,29 @@ function CardItem({
   const isFav = favSet.has(`${it.kind}:${it.id}`);
   const meta = [it.site_name, it.city_name, it.country].filter(Boolean).join(" · ");
   const instaEmbed = it.kind === "instagram" && it.url ? `${it.url.replace(/\/$/, "")}/embed` : null;
+  const interactiveInsta = Boolean(instaEmbed) && !selectMode;
   return (
     <div className={`group relative overflow-hidden rounded-xl bg-secondary shadow-soft ${selected ? "ring-2 ring-primary" : ""}`}>
+      {interactiveInsta ? (
+        <div className="block w-full text-left">
+        <div className="relative aspect-square w-full overflow-hidden">
+          <iframe
+            src={instaEmbed!}
+            title={it.caption ?? "Instagram"}
+            loading="lazy"
+            scrolling="no"
+            className="absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
+          />
+          <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
+          {showCaption && (it.caption || meta) && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+              {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
+              {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
+            </div>
+          )}
+        </div>
+        </div>
+      ) : (
       <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
         <div className="relative aspect-square w-full overflow-hidden">
           {it.kind === "photo" ? (
@@ -919,6 +952,7 @@ function CardItem({
           )}
         </div>
       </button>
+      )}
       {selectMode && (
         <button
           onClick={(e) => { e.stopPropagation(); onToggleSelect?.(it); }}
@@ -929,6 +963,11 @@ function CardItem({
         </button>
       )}
       <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-0 transition group-hover:opacity-100">
+        {it.kind === "instagram" && (
+          <button onClick={(e) => { e.stopPropagation(); onOpen(it); }} title="Editar publicación" aria-label="Editar publicación" className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+          </button>
+        )}
         <button onClick={(e) => { e.stopPropagation(); onFav(it); }} title={isFav ? "Quitar favorito" : "Marcar favorito"} className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
           <Star className={`h-3.5 w-3.5 ${isFav ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
         </button>
@@ -939,10 +978,16 @@ function CardItem({
           <Mail className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       </div>
-      <div className="absolute left-1.5 top-1.5 flex gap-1">
-        <span className="rounded bg-background/80 p-1 backdrop-blur" title={it.visibility === "public" ? "Pública" : "Privada"}>
+      <div className="absolute left-1.5 top-1.5 z-10 flex gap-1">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onToggleVisibility?.(it); }}
+          className="rounded bg-background/80 p-1 backdrop-blur transition hover:bg-background"
+          title={it.visibility === "public" ? "Público · pulsa para hacerlo privado" : "Privado · pulsa para hacerlo público"}
+          aria-label={it.visibility === "public" ? "Hacer privado" : "Hacer público"}
+        >
           {it.visibility === "public" ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-        </span>
+        </button>
         {isFav && <span className="rounded bg-background/80 p-1 backdrop-blur"><Star className="h-3 w-3 fill-yellow-400 text-yellow-500" /></span>}
       </div>
     </div>

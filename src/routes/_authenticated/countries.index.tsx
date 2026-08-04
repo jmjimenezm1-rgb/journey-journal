@@ -26,6 +26,7 @@ type CountryRow = {
   trips: number;
   cities: number;
   years: string;
+  km: number;
   lat: number | null;
   lng: number | null;
 };
@@ -35,7 +36,7 @@ function CountriesPage() {
 
   const { data: trips } = useQuery({
     queryKey: ["countries-trips"],
-    queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date")).data ?? [],
+    queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
   });
   const { data: cities } = useQuery({
     queryKey: ["countries-cities"],
@@ -43,17 +44,18 @@ function CountriesPage() {
   });
 
   const rows = useMemo<CountryRow[]>(() => {
-    const map = new Map<string, { trips: Set<string>; cities: number; years: Set<string>; pts: Array<{ lat: number; lng: number }> }>();
+    const map = new Map<string, { trips: number; cities: number; years: Set<string>; km: number; pts: Array<{ lat: number; lng: number }> }>();
     const get = (c: string) => {
       const key = c.trim();
-      if (!map.has(key)) map.set(key, { trips: new Set(), cities: 0, years: new Set(), pts: [] });
+      if (!map.has(key)) map.set(key, { trips: 0, cities: 0, years: new Set(), km: 0, pts: [] });
       return map.get(key)!;
     };
     for (const t of (trips ?? []) as any[]) {
       for (const c of t.countries ?? []) {
         if (!c) continue;
         const e = get(c);
-        e.trips.add(t.id);
+        e.trips += Number(t.veces_visitado ?? 0);
+        e.km += Number(t.km_avion ?? 0);
         if (t.start_date) e.years.add(String(new Date(t.start_date).getFullYear()));
       }
     }
@@ -66,9 +68,10 @@ function CountriesPage() {
     return [...map.entries()]
       .map(([country, e]) => ({
         country,
-        trips: e.trips.size,
+        trips: e.trips,
         cities: e.cities,
         years: [...e.years].sort().join(", "),
+        km: e.km,
         lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
         lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
       }))
@@ -100,10 +103,11 @@ function CountriesPage() {
             <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="p-3">País</th>
+                <th className="p-3">Ir a</th>
                 <th className="p-3">Viajes</th>
                 <th className="p-3">Ciudades</th>
                 <th className="p-3">Años</th>
-                <th className="p-3 text-right">Ir a</th>
+                <th className="p-3 text-right"><span className="inline-flex items-center gap-1"><Plane className="h-3.5 w-3.5" /> Km</span></th>
               </tr>
             </thead>
             <tbody>
@@ -112,19 +116,20 @@ function CountriesPage() {
                   <td className="p-3 font-medium">
                     <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} className="hover:text-primary">{r.country}</Link>
                   </td>
-                  <td className="p-3">{r.trips}</td>
-                  <td className="p-3">{r.cities}</td>
-                  <td className="p-3 text-muted-foreground">{r.years || "—"}</td>
-                  <td className="p-3 text-right">
+                  <td className="p-3">
                     <div className="inline-flex gap-2">
-                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                        <Plane className="h-3.5 w-3.5" /> Viajes
+                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} title="Viajes" aria-label="Viajes" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+                        <Plane className="h-4 w-4" />
                       </Link>
-                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "cities" } as any} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                        <MapPin className="h-3.5 w-3.5" /> Ciudades
+                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "cities" } as any} title="Ciudades" aria-label="Ciudades" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+                        <MapPin className="h-4 w-4" />
                       </Link>
                     </div>
                   </td>
+                  <td className="p-3">{r.trips}</td>
+                  <td className="p-3">{r.cities}</td>
+                  <td className="p-3 text-muted-foreground">{r.years || "—"}</td>
+                  <td className="p-3 text-right tabular-nums">{r.km ? r.km.toLocaleString() : "—"}</td>
                 </tr>
               ))}
             </tbody>

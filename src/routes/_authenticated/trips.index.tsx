@@ -14,6 +14,8 @@ import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/
 import { useMemo } from "react";
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { useRef } from "react";
+import { HeicImage } from "@/components/HeicImage";
+import { useTripCovers } from "@/lib/covers";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
@@ -59,6 +61,8 @@ function TripsPage() {
       return data ?? [];
     },
   });
+
+  const { data: covers } = useTripCovers();
 
   const visible = useMemo(() => {
     let out = (trips ?? []) as any[];
@@ -113,6 +117,10 @@ function TripsPage() {
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
+    (payload as any).veces_visitado = fd.get("veces_visitado") !== null && String(fd.get("veces_visitado")) !== ""
+      ? Number(fd.get("veces_visitado"))
+      : payload.status === "planned" ? 0 : 1;
+    (payload as any).km_avion = fd.get("km_avion") ? Number(fd.get("km_avion")) : 0;
     const { error } = await supabase.from("trips").insert(payload);
     if (error) toast.error(error.message);
     else {
@@ -160,6 +168,10 @@ function TripsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="veces_visitado">Veces visitado el país</Label><Input id="veces_visitado" name="veces_visitado" type="number" min="0" step="1" placeholder="1" /></div>
+                <div><Label htmlFor="km_avion">Km en avión en el país</Label><Input id="km_avion" name="km_avion" type="number" min="0" step="1" placeholder="0" /></div>
               </div>
               <div>
                 <Label htmlFor="visibility">Visibilidad</Label>
@@ -217,27 +229,33 @@ function TripsPage() {
             <section key={group.key}>
               <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {group.items.map((t: any) => (
-                  <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
-                    <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                      {t.cover_url ? (
-                        <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                {group.items.map((t: any) => {
+                  const coverPath = covers?.[t.id];
+                  return (
+                    <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
+                      {coverPath ? (
+                        <HeicImage storagePath={coverPath} alt={t.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                      ) : t.cover_url ? (
+                        <img src={t.cover_url} alt={t.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
+                        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
                       )}
-                    </div>
-                    <div className="p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
-                        {t.start_date && <span className="text-xs text-muted-foreground">{new Date(t.start_date).getFullYear()}</span>}
+                      <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/35 to-ink/10" />
+                      <div className="relative z-10 flex h-full flex-col justify-between p-5 text-cream">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+                          {t.start_date && <span className="rounded-full bg-ink/50 px-2 py-0.5 text-xs text-cream/90">{new Date(t.start_date).getFullYear()}</span>}
+                        </div>
+                        <div>
+                          <h3 className="font-display text-xl font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">{t.name}</h3>
+                          {t.countries?.length > 0 && (
+                            <p className="mt-1 flex items-center gap-1 text-sm text-cream/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"><MapPin className="h-3.5 w-3.5" />{t.countries.join(" · ")}</p>
+                          )}
+                        </div>
                       </div>
-                      <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
-                      {t.countries?.length > 0 && (
-                        <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{t.countries.join(" · ")}</p>
-                      )}
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           ))}
