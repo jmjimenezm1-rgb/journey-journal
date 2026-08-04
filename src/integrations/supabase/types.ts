@@ -1129,6 +1129,7 @@ export type Database = {
           estado: string | null
           fecha_generacion: string | null
           id: string
+          km_avion: number
           medio_transporte_principal:
             | Database["public"]["Enums"]["main_transport"]
             | null
@@ -1149,6 +1150,7 @@ export type Database = {
           tags: string[]
           updated_at: string
           user_id: string
+          veces_visitado: number
           visibility: Database["public"]["Enums"]["content_visibility"]
           word_storage_path: string | null
           zona_geografica: string | null
@@ -1167,6 +1169,7 @@ export type Database = {
           estado?: string | null
           fecha_generacion?: string | null
           id?: string
+          km_avion?: number
           medio_transporte_principal?:
             | Database["public"]["Enums"]["main_transport"]
             | null
@@ -1187,6 +1190,7 @@ export type Database = {
           tags?: string[]
           updated_at?: string
           user_id: string
+          veces_visitado?: number
           visibility?: Database["public"]["Enums"]["content_visibility"]
           word_storage_path?: string | null
           zona_geografica?: string | null
@@ -1205,6 +1209,7 @@ export type Database = {
           estado?: string | null
           fecha_generacion?: string | null
           id?: string
+          km_avion?: number
           medio_transporte_principal?:
             | Database["public"]["Enums"]["main_transport"]
             | null
@@ -1225,6 +1230,7 @@ export type Database = {
           tags?: string[]
           updated_at?: string
           user_id?: string
+          veces_visitado?: number
           visibility?: Database["public"]["Enums"]["content_visibility"]
           word_storage_path?: string | null
           zona_geografica?: string | null
