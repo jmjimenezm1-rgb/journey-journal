@@ -14,6 +14,8 @@ import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/
 import { useMemo } from "react";
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { useRef } from "react";
+import { HeicImage } from "@/components/HeicImage";
+import { useTripCovers } from "@/lib/covers";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
@@ -59,6 +61,8 @@ function TripsPage() {
       return data ?? [];
     },
   });
+
+  const { data: covers } = useTripCovers();
 
   const visible = useMemo(() => {
     let out = (trips ?? []) as any[];
@@ -113,6 +117,10 @@ function TripsPage() {
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
+    (payload as any).veces_visitado = fd.get("veces_visitado") !== null && String(fd.get("veces_visitado")) !== ""
+      ? Number(fd.get("veces_visitado"))
+      : payload.status === "planned" ? 0 : 1;
+    (payload as any).km_avion = fd.get("km_avion") ? Number(fd.get("km_avion")) : 0;
     const { error } = await supabase.from("trips").insert(payload);
     if (error) toast.error(error.message);
     else {
@@ -163,6 +171,12 @@ function TripsPage() {
               </div>
               <div>
                 <Label htmlFor="visibility">Visibilidad</Label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="veces_visitado">Veces visitado el país</Label><Input id="veces_visitado" name="veces_visitado" type="number" min="0" step="1" placeholder="1" /></div>
+                <div><Label htmlFor="km_avion">Km en avión en el país</Label><Input id="km_avion" name="km_avion" type="number" min="0" step="1" placeholder="0" /></div>
+              </div>
+              <div>
                 <Select name="visibility" defaultValue="private">
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
