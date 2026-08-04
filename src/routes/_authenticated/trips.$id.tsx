@@ -131,7 +131,9 @@ function TripDetail() {
       visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       tags: String(fd.get("tags") || "").split(",").map((s) => s.trim()).filter(Boolean),
       relevance: ((fd.get("relevance") as string) || "otros") as any,
-    };
+      veces_visitado: fd.get("veces_visitado") !== null && String(fd.get("veces_visitado")) !== "" ? Number(fd.get("veces_visitado")) : null,
+      km_avion: fd.get("km_avion") !== null && String(fd.get("km_avion")) !== "" ? Number(fd.get("km_avion")) : null,
+    } as any;
     const { error } = await supabase.from("trips").update(payload).eq("id", id);
     if (error) toast.error(error.message);
     else {
@@ -396,6 +398,10 @@ function TripDetail() {
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="e-start">Inicio</Label><Input id="e-start" name="start_date" type="date" defaultValue={trip.start_date ?? ""} /></div>
               <div><Label htmlFor="e-end">Fin</Label><Input id="e-end" name="end_date" type="date" defaultValue={trip.end_date ?? ""} /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label htmlFor="e-veces">Veces visitado el país</Label><Input id="e-veces" name="veces_visitado" type="number" min="0" step="1" defaultValue={(trip as any).veces_visitado ?? ""} /></div>
+              <div><Label htmlFor="e-km">Km en avión en el país</Label><Input id="e-km" name="km_avion" type="number" min="0" step="1" defaultValue={(trip as any).km_avion ?? ""} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="e-budget">Presupuesto (€)</Label><Input id="e-budget" name="budget" type="number" min="0" step="0.01" defaultValue={trip.budget ?? ""} /></div>
