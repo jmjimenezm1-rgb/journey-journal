@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin } from "lucide-react";
+import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 
@@ -107,7 +107,7 @@ function TripsTable({ trips }: { trips: any[] }) {
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Viaje</th><th className="p-3">Estado</th><th className="p-3">Fechas</th><th className="p-3">Países</th></tr>
+          <tr><th className="p-3">Viaje</th><th className="p-3">Estado</th><th className="p-3">Fechas</th></tr>
         </thead>
         <tbody>
           {trips.map((t) => (
@@ -118,7 +118,6 @@ function TripsTable({ trips }: { trips: any[] }) {
                 {t.start_date ? new Date(t.start_date).toLocaleDateString() : "—"}
                 {t.end_date ? ` → ${new Date(t.end_date).toLocaleDateString()}` : ""}
               </td>
-              <td className="p-3 text-muted-foreground">{(t.countries ?? []).join(" · ")}</td>
             </tr>
           ))}
         </tbody>
@@ -129,29 +128,45 @@ function TripsTable({ trips }: { trips: any[] }) {
 
 function CitiesTable({ country, cities }: { country: string; cities: City[] }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Ciudad</th><th className="p-3">Coordenadas</th><th className="p-3 text-right">Ir a</th></tr>
+          <tr><th className="p-3">Ciudad</th><th className="p-3 text-right">Ir a</th></tr>
         </thead>
         <tbody>
           {cities.map((c) => (
-            <tr key={c.id} className="border-t border-border/60 hover:bg-secondary/40">
-              <td className="p-3 font-medium">
-                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} className="hover:text-primary">{c.name}</Link>
-              </td>
-              <td className="p-3 text-muted-foreground">{c.lat != null && c.lng != null ? `${Number(c.lat).toFixed(3)}, ${Number(c.lng).toFixed(3)}` : "—"}</td>
-              <td className="p-3 text-right">
-                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} className="text-xs text-primary hover:underline">Sitios</Link>
-                <span className="px-2 text-muted-foreground">·</span>
-                <Link to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "media" } as any} className="text-xs text-primary hover:underline">Imágenes</Link>
-              </td>
-            </tr>
+            <CityRow key={c.id} country={country} city={c} stop={stop} />
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function CityRow({ country, city: c, stop }: { country: string; city: City; stop: (e: React.MouseEvent) => void }) {
+  const navigate = useNavigate();
+  return (
+    <tr
+      className="cursor-pointer border-t border-border/60 hover:bg-secondary/40"
+      onClick={() => navigate({ to: "/cities/$id", params: { id: c.id } })}
+    >
+      <td className="p-3 font-medium">{c.name}</td>
+      <td className="p-3 text-right">
+        <div className="inline-flex gap-1">
+          <Link onClick={stop} to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} title="Lugares, hoteles y restaurantes" aria-label="Sitios" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+            <Landmark className="h-4 w-4" />
+          </Link>
+          <Link onClick={stop} to="/gallery" search={{ city: c.id } as any} title="Galería de fotos de la ciudad" aria-label="Galería" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+            <ImageIcon className="h-4 w-4" />
+          </Link>
+          <Link onClick={stop} to="/map" search={{ city: c.id } as any} title="Ver en el mapa" aria-label="Mapa" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+            <MapIcon className="h-4 w-4" />
+          </Link>
+        </div>
+      </td>
+    </tr>
   );
 }
 
