@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
-  FileSpreadsheet, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
+  ArrowUpFromLine, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
   ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -705,7 +705,7 @@ function GalleryPage() {
           <IconAction icon={Instagram} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
           <IconAction icon={Camera} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
-          <IconAction icon={FileSpreadsheet} label="Importar Excel" onClick={() => excelRef.current?.click()} />
+          <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
           <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
           <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
           <IconAction icon={Upload} label={uploading ? "Subiendo…" : "Subir fotos"} variant="primary" disabled={uploading} onClick={() => fileRef.current?.click()} />
@@ -745,6 +745,9 @@ function GalleryPage() {
               <SelectItem value="public">Pública</SelectItem>
             </SelectContent>
           </Select>
+          <Button disabled={uploading} onClick={() => fileRef.current?.click()} className="md:col-span-3 lg:col-span-5">
+            <Upload className="h-4 w-4" /> {uploading ? "Subiendo…" : "Subir foto con estos datos"}
+          </Button>
           <p className="text-xs text-muted-foreground md:col-span-3 lg:col-span-5">
             <strong>Excel:</strong> <code>url</code>, <code>fecha</code>, <code>ubicacion</code>, <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>, <code>sitio</code>.
           </p>
@@ -962,7 +965,7 @@ function CardItem({
           {selected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}
         </button>
       )}
-      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-0 transition group-hover:opacity-100">
+      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
         {it.kind === "instagram" && (
           <button onClick={(e) => { e.stopPropagation(); onOpen(it); }} title="Editar publicación" aria-label="Editar publicación" className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
             <Pencil className="h-3.5 w-3.5 text-muted-foreground" />

@@ -254,18 +254,46 @@ function RouteEditorDialog({
   const [busy, setBusy] = useState(false);
 
   const move = async (dayId: string, index: number, dir: -1 | 1) => {
-    const day = route.days.find((d) => d.id === dayId)!;
-    const a = day.stops[index]; const b = day.stops[index + dir];
-    if (!a || !b) return;
+    const day = route.days.find((d) => d.id === dayId);
+    if (!day) return;
+    const ordered = [...day.stops];
+    const target = index + dir;
+    if (target < 0 || target >= ordered.length) return;
+    const [moved] = ordered.splice(index, 1);
+    ordered.splice(target, 0, moved!);
     setBusy(true);
-    await supabase.from("city_route_stops").update({ position: b.position }).eq("id", a.id);
-    await supabase.from("city_route_stops").update({ position: a.position }).eq("id", b.id);
+    for (let i = 0; i < ordered.length; i++) {
+      const { error } = await supabase.from("city_route_stops").update({ position: i }).eq("id", ordered[i]!.id);
+      if (error) { setBusy(false); return toast.error(error.message); }
+    }
     setBusy(false);
     onDone();
   };
 
-  const removeStop = async (id: string) => {
-    await supabase.from("city_route_stops").delete().eq("id", id);
+  const removeStop = async (dayId: string, id: string) => {
+    setBusy(true);
+    const { error } = await supabase.from("city_route_stops").delete().eq("id", id);
+    if (error) { setBusy(false); return toast.error(error.message); }
+    const day = route.days.find((d) => d.id === dayId);
+    const rest = (day?.stops ?? []).filter((s) => s.id !== id);
+    for (let i = 0; i < rest.length; i++) {
+      await supabase.from("city_route_stops").update({ position: i }).eq("id", rest[i]!.id);
+    }
+    setBusy(false);
+    toast.success("Parada eliminada");
+    onDone();
+  };
+
+  const removeDay = async (dayId: string) => {
+    if (!confirm("¿Eliminar este día y todas sus paradas?")) return;
+    const { error } = await supabase.from("city_route_days").delete().eq("id", dayId);
+    if (error) return toast.error(error.message);
+    const remaining = route.days.filter((d) => d.id !== dayId);
+    for (let i = 0; i < remaining.length; i++) {
+      await supabase.from("city_route_days").update({ day_number: i + 1 }).eq("id", remaining[i]!.id);
+    }
+    await supabase.from("city_routes").update({ num_days: Math.max(remaining.length, 1) }).eq("id", route.id);
+    toast.success("Día eliminado");
     onDone();
   };
 
@@ -297,7 +325,8 @@ function RouteEditorDialog({
 
   const updateStopField = async (id: string, field: string, value: string) => {
     const parsed = value === "" ? null : field === "comentario" || field === "hora_prevista" ? value : Number(value);
-    await supabase.from("city_route_stops").update({ [field]: parsed } as any).eq("id", id);
+    const { error } = await supabase.from("city_route_stops").update({ [field]: parsed } as any).eq("id", id);
+    if (error) return toast.error(error.message);
     onDone();
   };
 
@@ -308,7 +337,12 @@ function RouteEditorDialog({
         <div className="space-y-5">
           {route.days.map((d) => (
             <div key={d.id} className="rounded-xl border border-border p-4">
-              <p className="mb-3 font-semibold">Día {d.day_number}</p>
+              <div className="mb-3 flex items-center justify-between">
+                <p className="font-semibold">Día {d.day_number}</p>
+                <Button size="icon" variant="ghost" className="text-destructive" title="Eliminar día" onClick={() => removeDay(d.id)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
               <ul className="space-y-2">
                 {d.stops.map((s, i) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 p-2">
@@ -322,7 +356,7 @@ function RouteEditorDialog({
                       onBlur={(e) => updateStopField(s.id, "coste_estimado", e.target.value)} />
                     <Button size="icon" variant="ghost" disabled={busy || i === 0} onClick={() => move(d.id, i, -1)}><ArrowUp className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" disabled={busy || i === d.stops.length - 1} onClick={() => move(d.id, i, 1)}><ArrowDown className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" className="text-destructive" onClick={() => removeStop(s.id)}><X className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" disabled={busy} className="text-destructive" title="Quitar parada" onClick={() => removeStop(d.id, s.id)}><X className="h-4 w-4" /></Button>
                   </li>
                 ))}
               </ul>

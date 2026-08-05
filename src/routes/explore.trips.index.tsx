@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Plane, MapPin } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
+import { HeicImage } from "@/components/HeicImage";
+import { useTripCovers } from "@/lib/covers";
 
 export const Route = createFileRoute("/explore/trips/")({
   head: () => ({ meta: [{ title: "Viajes públicos · Atlas" }] }),
@@ -31,6 +33,7 @@ function PublicTripsPage() {
       return data ?? [];
     },
   });
+  const { data: covers } = useTripCovers();
 
   return (
     <div className="min-h-screen bg-background">
@@ -54,7 +57,9 @@ function PublicTripsPage() {
                   {group.items.map((t: any) => (
                     <Link key={t.id} to="/explore/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
                       <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                        {t.cover_url ? (
+                        {covers?.[t.id] ? (
+                          <HeicImage storagePath={covers[t.id]!} alt={t.name} className="h-full w-full object-cover" />
+                        ) : t.cover_url ? (
                           <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary"><Plane className="h-10 w-10" /></div>
