@@ -416,6 +416,28 @@ function TripDetail() {
         resourceId={id}
         ownerUserId={trip.user_id}
       />
+      <Dialog open={coverOpen} onOpenChange={setCoverOpen}>
+        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="font-display text-2xl">Elegir foto de portada</DialogTitle></DialogHeader>
+          {allPhotos && allPhotos.length > 0 ? (
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+              {allPhotos.map((p: any) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => chooseCover(p)}
+                  className={`group relative aspect-square overflow-hidden rounded-lg border-2 bg-secondary transition ${p.is_favorite ? "border-primary" : "border-transparent hover:border-primary/50"}`}
+                >
+                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                  {p.is_favorite && <span className="absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Este viaje aún no tiene fotografías en la galería.</p>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle className="font-display text-2xl">Editar viaje</DialogTitle></DialogHeader>
