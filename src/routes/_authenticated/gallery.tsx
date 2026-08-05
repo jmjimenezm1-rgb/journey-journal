@@ -745,6 +745,9 @@ function GalleryPage() {
               <SelectItem value="public">Pública</SelectItem>
             </SelectContent>
           </Select>
+          <Button disabled={uploading} onClick={() => fileRef.current?.click()} className="md:col-span-3 lg:col-span-5">
+            <Upload className="h-4 w-4" /> {uploading ? "Subiendo…" : "Subir foto con estos datos"}
+          </Button>
           <p className="text-xs text-muted-foreground md:col-span-3 lg:col-span-5">
             <strong>Excel:</strong> <code>url</code>, <code>fecha</code>, <code>ubicacion</code>, <code>comentario</code>. Opcionales: <code>ciudad</code>, <code>viaje</code>, <code>sitio</code>.
           </p>
