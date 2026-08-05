@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star, Globe2, Wand2, FileDown, FileText, Plus } from "lucide-react";
+import { ArrowLeft, Calendar, Wallet, MapPin, Trash2, Plane, Share2, Lock, Globe, Pencil, Star, Globe2, Wand2, FileDown, FileText, Plus, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
@@ -30,6 +30,7 @@ function TripDetail() {
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["current-user-id"],
@@ -49,6 +50,15 @@ function TripDetail() {
     queryKey: ["trip-photos", id],
     queryFn: async () => {
       const { data } = await supabase.from("photos").select("*").eq("trip_id", id).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
+      return data ?? [];
+    },
+  });
+
+  const { data: allPhotos } = useQuery({
+    queryKey: ["trip-photos-all", id],
+    enabled: coverOpen,
+    queryFn: async () => {
+      const { data } = await supabase.from("photos").select("id,storage_path,caption,is_favorite").eq("trip_id", id).order("created_at", { ascending: false });
       return data ?? [];
     },
   });
