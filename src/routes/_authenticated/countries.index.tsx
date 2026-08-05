@@ -84,7 +84,11 @@ function CountriesPage() {
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Atlas</p>
           <h1 className="truncate font-display text-3xl font-bold">Países visitados</h1>
-          <p className="text-sm text-muted-foreground">{rows.length} países · {rows.reduce((s, r) => s + r.cities, 0)} ciudades</p>
+          <p className="text-sm text-muted-foreground">
+            {rows.length} países · {rows.reduce((s, r) => s + r.cities, 0)} ciudades ·{" "}
+            {rows.reduce((s, r) => s + r.trips, 0)} viajes ·{" "}
+            {rows.reduce((s, r) => s + r.km, 0).toLocaleString()} km en avión
+          </p>
         </div>
         <div className="inline-flex shrink-0 rounded-md border border-input p-0.5">
           <IconAction icon={Table2} label="Vista tabla" labelFrom="lg" variant="ghost" active={view === "table"} onClick={() => setView("table")} className={view === "table" ? "bg-secondary text-foreground" : ""} />
