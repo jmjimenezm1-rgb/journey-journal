@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
+import { BackButton } from "@/components/BackButton";
 
 const NAV = [
   { to: "/dashboard", label: "Panel" },
@@ -38,10 +39,13 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-md">
       <div className="container mx-auto flex h-16 items-center justify-between px-6">
-        <Link to="/dashboard" className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-primary" />
-          <span className="font-display text-lg font-semibold">Atlas</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <BackButton />
+          <Link to="/dashboard" className="flex items-center gap-2">
+            <Compass className="h-5 w-5 text-primary" />
+            <span className="font-display text-lg font-semibold">Atlas</span>
+          </Link>
+        </div>
         <nav className="hidden md:flex items-center gap-1">
           {NAV.map((n) => (
             <Link
