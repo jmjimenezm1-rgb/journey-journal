@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MapPin, Sun, Coins, Languages, Clock } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
+import { HeicImage } from "@/components/HeicImage";
+import { useCityCovers } from "@/lib/covers";
 
 export const Route = createFileRoute("/explore/cities/")({
   head: () => ({ meta: [{ title: "Ciudades públicas · Atlas" }] }),
@@ -24,6 +26,7 @@ function PublicCitiesPage() {
       return data ?? [];
     },
   });
+  const { data: covers } = useCityCovers();
 
   return (
     <div className="min-h-screen bg-background">
@@ -45,7 +48,17 @@ function PublicCitiesPage() {
                 <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
                 <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((c: any) => (
-                    <Link key={c.id} to="/explore/cities/$id" params={{ id: c.id }} className="block rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+                    <Link key={c.id} to="/explore/cities/$id" params={{ id: c.id }} className="block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+                      {(covers?.[c.id] || c.cover_url) && (
+                        <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                          {covers?.[c.id] ? (
+                            <HeicImage storagePath={covers[c.id]!} alt={c.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <img src={c.cover_url} alt={c.name} className="h-full w-full object-cover" />
+                          )}
+                        </div>
+                      )}
+                      <div className="p-6">
                       <div className="flex items-start justify-between">
                         <div>
                           <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
@@ -58,6 +71,7 @@ function PublicCitiesPage() {
                         {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
                         {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
                         {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+                      </div>
                       </div>
                     </Link>
                   ))}

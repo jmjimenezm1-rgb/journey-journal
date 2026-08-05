@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Plane, MapPin, Camera, Globe2 } from "lucide-react";
+import { HeicImage } from "@/components/HeicImage";
+import { useTripCovers } from "@/lib/covers";
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
@@ -72,6 +74,7 @@ function Dashboard() {
       return data ?? [];
     },
   });
+  const { data: covers } = useTripCovers();
 
   return (
     <div className="space-y-10">
@@ -109,7 +112,9 @@ function Dashboard() {
             {recent.map((t: any) => (
               <Link key={t.id} to="/trips/$id" params={{ id: t.id }} className="group overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm">
                 <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                  {t.cover_url ? (
+                  {covers?.[t.id] ? (
+                    <HeicImage storagePath={covers[t.id]!} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                  ) : t.cover_url ? (
                     <img src={t.cover_url} alt={t.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground"><Plane className="h-8 w-8" /></div>
