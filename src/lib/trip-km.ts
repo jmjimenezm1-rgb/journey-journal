@@ -48,7 +48,7 @@ export async function applyFinishedTripKm(tripId: string): Promise<Record<string
     update[field] = Number((profile as any)?.[field] ?? 0) + km;
   }
   if (Object.keys(update).length) {
-    await supabase.from("profiles").update(update).eq("id", user.id);
+    await supabase.from("profiles").update(update as never).eq("id", user.id);
   }
 
   if (totals.avion) {
