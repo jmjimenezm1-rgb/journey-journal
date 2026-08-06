@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Globe, MapPin } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
+import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
@@ -91,6 +92,7 @@ function MapPage() {
 
   const cityPoints = (cities ?? []).filter((c: any) => c.lat != null && c.lng != null);
   const placePoints = (places ?? []).filter((p: any) => p.lat != null && p.lng != null);
+  const { data: visited } = useVisitedCities();
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +113,7 @@ function MapPage() {
           position: { lat: Number(c.lat), lng: Number(c.lng) },
           map: mapRef.current,
           title: `${c.name} · ${c.country}`,
+          icon: markerIcon(!!visited?.has(c.id)),
         });
         m.addListener("click", () => navigate({ to: "/cities/$id", params: { id: c.id } }));
         markers.push(m);
@@ -135,7 +138,7 @@ function MapPage() {
       cancelled = true;
       markers.forEach((m) => m.setMap(null));
     };
-  }, [cityPoints.length, placePoints.length]);
+  }, [cityPoints.length, placePoints.length, visited]);
 
   return (
     <div className="space-y-6">
@@ -157,7 +160,8 @@ function MapPage() {
       <div ref={containerRef} className="h-[calc(100vh-260px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft" />
       {!BROWSER_KEY && <p className="text-sm text-destructive">Falta la clave del navegador de Google Maps.</p>}
       <div className="flex items-center gap-4 text-sm text-muted-foreground">
-        <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-primary" /> Ciudad</span>
+        <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-destructive" /> Ciudad visitada</span>
+        <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-blue-600" /> Ciudad no visitada</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full bg-primary" /> Lugar visitado</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full bg-muted-foreground" /> Lugar pendiente</span>
       </div>
