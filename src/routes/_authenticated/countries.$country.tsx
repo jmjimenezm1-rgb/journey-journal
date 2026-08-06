@@ -6,6 +6,8 @@ import { IconAction } from "@/components/IconAction";
 import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
+import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
+import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 
 export const Route = createFileRoute("/_authenticated/countries/$country")({
   head: ({ params }) => ({
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/countries/$country")({
   component: CountryDetail,
 });
 
-type City = { id: string; name: string; country: string | null; lat: number | null; lng: number | null };
+type City = { id: string; name: string; country: string | null; lat: number | null; lng: number | null; dias?: number | null };
 
 function CountryDetail() {
   const { country } = Route.useParams();
@@ -36,7 +38,21 @@ function CountryDetail() {
   const { data: cities } = useQuery({
     queryKey: ["country-cities", country],
     queryFn: async () =>
-      ((await supabase.from("cities").select("id,name,country,lat,lng").eq("country", country)).data ?? []) as City[],
+      ((await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country)).data ?? []) as City[],
+  });
+
+  const { data: allCities } = useQuery({
+    queryKey: ["all-cities-days"],
+    queryFn: async () => ((await supabase.from("cities").select("id,name,country,dias")).data ?? []) as any[],
+  });
+
+  const { data: profile } = useQuery({
+    queryKey: ["profile-basics"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+      return (await supabase.from("profiles").select("birth_date,residence_city,residence_country").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
+    },
   });
 
   const { data: trips } = useQuery({
@@ -89,7 +105,9 @@ function CountryDetail() {
       </div>
 
       {tab === "cities" ? (
-        view === "table" ? <CitiesTable country={country} cities={cities ?? []} /> : <CitiesMap country={country} cities={cities ?? []} />
+        view === "table"
+          ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
+          : <CitiesMap country={country} cities={cities ?? []} />
       ) : view === "table" ? (
         <TripsTable trips={trips ?? []} />
       ) : (
@@ -126,18 +144,20 @@ function TripsTable({ trips }: { trips: any[] }) {
   );
 }
 
-function CitiesTable({ country, cities }: { country: string; cities: City[] }) {
+function CitiesTable({ country, cities, allCities, profile }: { country: string; cities: City[]; allCities: any[]; profile?: ProfileLite }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const lived = daysLived(profile);
+  const dayMap = cityDaysMap(allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })), profile);
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Ciudad</th><th className="p-3 text-right">Ir a</th></tr>
+          <tr><th className="p-3">Ciudad</th><th className="p-3 text-right">Días</th><th className="p-3 text-right">%</th><th className="p-3 text-right">Ir a</th></tr>
         </thead>
         <tbody>
           {cities.map((c) => (
-            <CityRow key={c.id} country={country} city={c} stop={stop} />
+            <CityRow key={c.id} country={country} city={c} stop={stop} days={dayMap.get(c.id) ?? 0} lived={lived} />
           ))}
         </tbody>
       </table>
@@ -145,7 +165,7 @@ function CitiesTable({ country, cities }: { country: string; cities: City[] }) {
   );
 }
 
-function CityRow({ country, city: c, stop }: { country: string; city: City; stop: (e: React.MouseEvent) => void }) {
+function CityRow({ country, city: c, stop, days, lived }: { country: string; city: City; stop: (e: React.MouseEvent) => void; days: number; lived: number | null }) {
   const navigate = useNavigate();
   return (
     <tr
@@ -153,6 +173,8 @@ function CityRow({ country, city: c, stop }: { country: string; city: City; stop
       onClick={() => navigate({ to: "/cities/$id", params: { id: c.id } })}
     >
       <td className="p-3 font-medium">{c.name}</td>
+      <td className="p-3 text-right tabular-nums">{days ? days.toLocaleString() : "—"}</td>
+      <td className="p-3 text-right tabular-nums text-muted-foreground">{days ? pct(days, lived) : "—"}</td>
       <td className="p-3 text-right">
         <div className="inline-flex gap-1">
           <Link onClick={stop} to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} title="Lugares, hoteles y restaurantes" aria-label="Sitios" className="rounded-md p-1.5 text-primary hover:bg-secondary">
@@ -192,16 +214,17 @@ function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
 
 function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
   const navigate = useNavigate();
+  const { data: visited } = useVisitedCities();
   const { ref, error } = useGoogleMap((g, map) => {
     const bounds = new g.maps.LatLngBounds();
     cities.filter((c) => c.lat != null && c.lng != null).forEach((c) => {
       const pos = { lat: Number(c.lat), lng: Number(c.lng) };
-      const m = new g.maps.Marker({ map, position: pos, title: c.name });
+      const m = new g.maps.Marker({ map, position: pos, title: c.name, icon: markerIcon(!!visited?.has(c.id)) });
       m.addListener("click", () => navigate({ to: "/countries/$country/cities/$cityId", params: { country, cityId: c.id }, search: { tab: "sites" } as any }));
       bounds.extend(pos);
     });
     if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [cities, country]);
+  }, [cities, country, visited]);
   if (error) return <Empty text={error} />;
   return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
 }

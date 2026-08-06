@@ -79,6 +79,7 @@ export type Database = {
           created_at: string
           currency: string | null
           description: string | null
+          dias: number | null
           google_maps_url: string | null
           google_place_id: string | null
           google_rating: number | null
@@ -104,6 +105,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          dias?: number | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
@@ -129,6 +131,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          dias?: number | null
           google_maps_url?: string | null
           google_place_id?: string | null
           google_rating?: number | null
@@ -700,30 +703,63 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio: string | null
+          birth_city: string | null
+          birth_date: string | null
           country: string | null
           created_at: string
           display_name: string | null
           id: string
+          km_andando: number
+          km_autobus: number
+          km_barco: number
+          km_bicicleta: number
+          km_coche: number
+          km_metro: number
+          km_tren: number
+          residence_city: string | null
+          residence_country: string | null
           social_links: Json | null
           updated_at: string
         }
         Insert: {
           avatar_url?: string | null
           bio?: string | null
+          birth_city?: string | null
+          birth_date?: string | null
           country?: string | null
           created_at?: string
           display_name?: string | null
           id: string
+          km_andando?: number
+          km_autobus?: number
+          km_barco?: number
+          km_bicicleta?: number
+          km_coche?: number
+          km_metro?: number
+          km_tren?: number
+          residence_city?: string | null
+          residence_country?: string | null
           social_links?: Json | null
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
           bio?: string | null
+          birth_city?: string | null
+          birth_date?: string | null
           country?: string | null
           created_at?: string
           display_name?: string | null
           id?: string
+          km_andando?: number
+          km_autobus?: number
+          km_barco?: number
+          km_bicicleta?: number
+          km_coche?: number
+          km_metro?: number
+          km_tren?: number
+          residence_city?: string | null
+          residence_country?: string | null
           social_links?: Json | null
           updated_at?: string
         }

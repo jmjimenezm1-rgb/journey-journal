@@ -1,57 +1,115 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Landmark, UtensilsCrossed, BedDouble, Star } from "lucide-react";
+import {
+  cityDaysMap, countryDaysMap, daysLived, hoursFor,
+  TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite,
+} from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  head: () => ({ meta: [{ title: "Perfil · Atlas" }] }),
+  head: () => ({
+    meta: [
+      { title: "Perfil y estadísticas de viaje · Atlas" },
+      { name: "description", content: "Gestiona tus datos personales y consulta tus indicadores: tiempo vivido, ciudades, países y kilómetros por medio de transporte." },
+      { property: "og:title", content: "Perfil y estadísticas de viaje · Atlas" },
+      { property: "og:description", content: "Tus indicadores de viaje: tiempo vivido, ciudades, países y kilómetros." },
+      { property: "og:type", content: "profile" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: ProfilePage,
 });
+
+const KM_FIELDS = [
+  { key: "tren", field: "km_tren", label: "Km en tren" },
+  { key: "autobus", field: "km_autobus", label: "Km en autobús" },
+  { key: "coche", field: "km_coche", label: "Km en coche" },
+  { key: "metro", field: "km_metro", label: "Km en metro" },
+  { key: "barco", field: "km_barco", label: "Km en barco" },
+  { key: "andando", field: "km_andando", label: "Km andando" },
+  { key: "bicicleta", field: "km_bicicleta", label: "Km en bicicleta" },
+] as const;
+
+type Form = Record<string, string>;
 
 function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ display_name: "", bio: "", country: "", avatar_url: "" });
   const [email, setEmail] = useState("");
+  const [form, setForm] = useState<Form>({
+    display_name: "", bio: "", country: "", avatar_url: "",
+    birth_date: "", birth_city: "", residence_city: "", residence_country: "",
+    km_tren: "0", km_autobus: "0", km_coche: "0", km_metro: "0", km_barco: "0", km_andando: "0", km_bicicleta: "0",
+  });
 
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      setEmail(user.email ?? "");
-      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-      if (data) setForm({
-        display_name: data.display_name ?? "",
-        bio: data.bio ?? "",
-        country: data.country ?? "",
-        avatar_url: data.avatar_url ?? "",
+  const load = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    setEmail(user.email ?? "");
+    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (data) {
+      const d = data as any;
+      setForm((f) => {
+        const next: Form = { ...f };
+        for (const k of Object.keys(f)) next[k] = d[k] == null ? (k.startsWith("km_") ? "0" : "") : String(d[k]);
+        return next;
       });
-      setLoading(false);
-    })();
-  }, []);
+    }
+    setLoading(false);
+  };
+  useEffect(() => { void load(); }, []);
+
+  const profile: ProfileLite = {
+    birth_date: form.birth_date || null,
+    residence_city: form.residence_city || null,
+    residence_country: form.residence_country || null,
+  };
+
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { error } = await supabase.from("profiles").upsert({ id: user.id, ...form, updated_at: new Date().toISOString() });
+    const payload: Record<string, unknown> = {
+      id: user.id,
+      display_name: form.display_name || null,
+      bio: form.bio || null,
+      country: form.country || null,
+      avatar_url: form.avatar_url || null,
+      birth_date: form.birth_date || null,
+      birth_city: form.birth_city || null,
+      residence_city: form.residence_city || null,
+      residence_country: form.residence_country || null,
+      updated_at: new Date().toISOString(),
+    };
+    for (const f of KM_FIELDS) payload[f.field] = Number(form[f.field] || 0) || 0;
+    const { error } = await supabase.from("profiles").upsert(payload as any);
     setSaving(false);
-    if (error) toast.error(error.message); else toast.success("Perfil guardado");
+    if (error) toast.error(error.message);
+    else toast.success("Perfil guardado");
   };
 
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-10">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
         <h1 className="mt-2 font-display text-4xl font-bold">Perfil</h1>
       </div>
+
+      <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
+
       <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-8 shadow-soft">
         <div className="flex items-center gap-5">
           <div className="h-20 w-20 overflow-hidden rounded-full bg-secondary">
@@ -59,27 +117,266 @@ function ProfilePage() {
           </div>
           <div className="flex-1">
             <Label htmlFor="avatar_url">URL del avatar</Label>
-            <Input id="avatar_url" value={form.avatar_url} onChange={(e) => setForm({ ...form, avatar_url: e.target.value })} maxLength={500} />
+            <Input id="avatar_url" value={form.avatar_url} onChange={set("avatar_url")} maxLength={500} />
           </div>
         </div>
-        <div>
-          <Label>Email</Label>
-          <Input value={email} disabled />
-        </div>
-        <div>
-          <Label htmlFor="display_name">Nombre</Label>
-          <Input id="display_name" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} maxLength={120} />
-        </div>
-        <div>
-          <Label htmlFor="country">País de residencia</Label>
-          <Input id="country" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} maxLength={80} />
+        <div className="grid gap-5 md:grid-cols-2">
+          <div><Label>Email</Label><Input value={email} disabled /></div>
+          <div><Label htmlFor="display_name">Nombre</Label><Input id="display_name" value={form.display_name} onChange={set("display_name")} maxLength={120} /></div>
+          <div><Label htmlFor="birth_date">Fecha de nacimiento</Label><Input id="birth_date" type="date" value={form.birth_date} onChange={set("birth_date")} /></div>
+          <div><Label htmlFor="country">País de residencia</Label><Input id="country" value={form.country} onChange={set("country")} maxLength={80} /></div>
+          <CityField id="birth_city" label="Ciudad de nacimiento" value={form.birth_city} onChange={set("birth_city")} />
+          <CityField id="residence_city" label="Ciudad de residencia" value={form.residence_city} onChange={set("residence_city")} />
         </div>
         <div>
           <Label htmlFor="bio">Biografía</Label>
-          <Textarea id="bio" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={4} maxLength={500} />
+          <Textarea id="bio" value={form.bio} onChange={set("bio")} rows={4} maxLength={500} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium">Kilómetros recorridos</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {KM_FIELDS.map((f) => (
+              <div key={f.field}>
+                <Label htmlFor={f.field}>{f.label}</Label>
+                <Input id={f.field} type="number" min="0" step="1" value={form[f.field]} onChange={set(f.field)} />
+              </div>
+            ))}
+          </div>
         </div>
         <Button type="submit" disabled={saving} className="w-full shadow-warm">{saving ? "Guardando…" : "Guardar cambios"}</Button>
       </form>
     </div>
+  );
+}
+
+function CityField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
+  const { data: cities } = useQuery({
+    queryKey: ["profile-city-options"],
+    queryFn: async () => (await supabase.from("cities").select("name,country").order("name")).data ?? [],
+  });
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} list={`${id}-options`} value={value} onChange={onChange} maxLength={120} placeholder="Elige o escribe una ciudad" />
+      <datalist id={`${id}-options`}>
+        {(cities ?? []).map((c: any) => <option key={`${c.name}-${c.country}`} value={c.name}>{c.country ?? ""}</option>)}
+      </datalist>
+    </div>
+  );
+}
+
+function Card({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold">
+        <Icon className="h-4 w-4 text-primary" /> {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function EmptyLine({ text = "Sin datos todavía." }) {
+  return <p className="text-sm text-muted-foreground">{text}</p>;
+}
+
+function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{ key: string; km: number }> }) {
+  const lived = daysLived(profile);
+
+  const { data } = useQuery({
+    queryKey: ["profile-dashboard"],
+    queryFn: async () => {
+      const [cities, trips, favs, places, rests, hotels] = await Promise.all([
+        supabase.from("cities").select("id,name,country,dias,relevance"),
+        supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance"),
+        supabase.from("user_favorites").select("target_type,target_id"),
+        supabase.from("places").select("id,name,city_id,relevance"),
+        supabase.from("restaurants").select("id,name,city_id,relevance"),
+        supabase.from("hotels").select("id,name,city_id,relevance"),
+      ]);
+      return {
+        cities: cities.data ?? [], trips: trips.data ?? [], favs: favs.data ?? [],
+        places: places.data ?? [], rests: rests.data ?? [], hotels: hotels.data ?? [],
+      };
+    },
+  });
+
+  const favSet = useMemo(() => new Set((data?.favs ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [data]);
+  const isTop = (type: string, r: any) => favSet.has(`${type}:${r.id}`) || r.relevance === "imprescindible";
+
+  const cityRanking = useMemo(() => {
+    const cities = (data?.cities ?? []) as any[];
+    const m = cityDaysMap(cities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })), profile);
+    return cities
+      .map((c) => ({ ...c, days: m.get(c.id) ?? 0 }))
+      .filter((c) => c.days > 0)
+      .sort((a, b) => b.days - a.days)
+      .slice(0, 5);
+  }, [data, profile]);
+
+  const countryRanking = useMemo(() => {
+    const m = countryDaysMap((data?.cities ?? []).map((c: any) => ({ name: c.name, country: c.country, dias: c.dias })), profile);
+    return [...m.entries()].map(([country, days]) => ({ country, days })).filter((r) => r.days > 0).sort((a, b) => b.days - a.days).slice(0, 5);
+  }, [data, profile]);
+
+  const mostTravelled = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of (data?.trips ?? []) as any[]) {
+      for (const c of t.countries ?? []) {
+        if (!c) continue;
+        m.set(c, (m.get(c) ?? 0) + (Number(t.veces_visitado ?? 0) || 1));
+      }
+    }
+    return [...m.entries()].map(([country, times]) => ({ country, times })).sort((a, b) => b.times - a.times).slice(0, 5);
+  }, [data]);
+
+  const transports = useMemo(() => {
+    const kmAvion = (data?.trips ?? []).reduce((s: number, t: any) => s + (Number(t.km_avion ?? 0) || 0), 0);
+    const rows = [{ key: "avion", km: kmAvion }, ...kms];
+    return rows.filter((r) => r.km > 0).sort((a, b) => b.km - a.km);
+  }, [data, kms]);
+
+  const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
+  const topTrips = ((data?.trips ?? []) as any[]).filter((t) => isTop("trip", t));
+  const topCities = ((data?.cities ?? []) as any[]).filter((c) => isTop("city", c));
+  const topPlaces = ((data?.places ?? []) as any[]).filter((p) => isTop("place", p)).slice(0, 5);
+  const topRests = ((data?.rests ?? []) as any[]).filter((p) => isTop("restaurant", p)).slice(0, 5);
+  const topHotels = ((data?.hotels ?? []) as any[]).filter((p) => isTop("hotel", p));
+
+  const fmt = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 0 });
+
+  return (
+    <div className="space-y-4">
+      <Card title="Tiempo vivido" icon={Hourglass}>
+        {lived == null ? (
+          <EmptyLine text="Registra tu fecha de nacimiento para ver este indicador." />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { icon: Clock, label: "Horas", value: fmt(lived * 24) },
+              { icon: CalendarDays, label: "Días", value: fmt(lived) },
+              { icon: Hourglass, label: "Años", value: (lived / 365.25).toFixed(1) },
+            ].map((s) => (
+              <div key={s.label} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
+                <s.icon className="h-5 w-5 text-primary" />
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums">{s.value}</p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Top 5 ciudades vividas" icon={MapPin}>
+          {cityRanking.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {cityRanking.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3">
+                  <Link to="/cities/$id" params={{ id: c.id }} className="truncate font-medium hover:text-primary">{c.name}</Link>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{(c.days / 365.25).toFixed(1)} años · {fmt(c.days)} días</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Top 5 países vividos" icon={Globe2}>
+          {countryRanking.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {countryRanking.map((c) => (
+                <li key={c.country} className="flex items-center justify-between gap-3">
+                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "cities" } as any} className="truncate font-medium hover:text-primary">{c.country}</Link>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{(c.days / 365.25).toFixed(1)} años · {fmt(c.days)} días</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Países más visitados" icon={Plane}>
+          {mostTravelled.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {mostTravelled.map((c) => (
+                <li key={c.country} className="flex items-center justify-between gap-3">
+                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "trips" } as any} className="truncate font-medium hover:text-primary">{c.country}</Link>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{c.times} veces</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Medios de transporte" icon={Plane}>
+          {transports.length ? (
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr><th className="py-1">Medio</th><th className="py-1 text-right">Km</th><th className="py-1 text-right">Horas</th></tr>
+              </thead>
+              <tbody>
+                {transports.map((t) => (
+                  <tr key={t.key} className="border-t border-border/50">
+                    <td className="py-1.5">{TRANSPORT_ICON[t.key]} {TRANSPORT_LABEL[t.key]}</td>
+                    <td className="py-1.5 text-right tabular-nums">{fmt(t.km)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{hoursFor(t.key, t.km).toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <EmptyLine text="Aún no hay kilómetros registrados." />}
+        </Card>
+
+        <Card title="Viajes favoritos e imprescindibles" icon={Star}>
+          {topTrips.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {topTrips.map((t) => (
+                <li key={t.id}><Link to="/trips/$id" params={{ id: t.id }} className="hover:text-primary">{t.name}</Link></li>
+              ))}
+            </ul>
+          ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Ciudades favoritas e imprescindibles" icon={Star}>
+          {topCities.length ? (
+            <ul className="space-y-1.5 text-sm">
+              {topCities.map((c) => (
+                <li key={c.id}><Link to="/cities/$id" params={{ id: c.id }} className="hover:text-primary">{c.name}</Link></li>
+              ))}
+            </ul>
+          ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Lugares favoritos" icon={Landmark}>
+          <SiteList rows={topPlaces} cityById={cityById} />
+        </Card>
+
+        <Card title="Restaurantes favoritos" icon={UtensilsCrossed}>
+          <SiteList rows={topRests} cityById={cityById} />
+        </Card>
+
+        <Card title="Hoteles favoritos" icon={BedDouble}>
+          <SiteList rows={topHotels} cityById={cityById} />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function SiteList({ rows, cityById }: { rows: any[]; cityById: Map<string, any> }) {
+  if (!rows.length) return <EmptyLine />;
+  return (
+    <ul className="space-y-1.5 text-sm">
+      {rows.map((r) => {
+        const city = r.city_id ? cityById.get(r.city_id) : null;
+        return (
+          <li key={r.id} className="flex items-center justify-between gap-3">
+            {r.city_id ? (
+              <Link to="/cities/$id" params={{ id: r.city_id }} className="truncate font-medium hover:text-primary">{r.name}</Link>
+            ) : <span className="truncate font-medium">{r.name}</span>}
+            <span className="shrink-0 text-xs text-muted-foreground">{city?.name ?? ""}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -10,6 +10,7 @@ type CityRow = {
   mejor_epoca: string;
   clima: string;
   moneda: string;
+  dias: number | string;
   nombre_item: string;
   categoria: string;
   direccion: string;
@@ -38,9 +39,10 @@ export async function exportCitiesToExcel() {
       tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
       descripcion: c.description ?? "", url_google: c.google_maps_url ?? "",
       mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
+      dias: c.dias ?? "",
       ...empty,
     });
-    const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "" };
+    const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "", dias: "" };
     for (const p of (places ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
       rows.push({ 
         tipo: "lugar", 
@@ -147,6 +149,7 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           best_season: String(r.mejor_epoca ?? r["mejor época"] ?? "").trim() || null,
           climate: String(r.clima ?? "").trim() || null,
           currency: String(r.moneda ?? "").trim() || null,
+          dias: String(r.dias ?? "").trim() !== "" && !isNaN(Number(r.dias)) ? Number(r.dias) : null,
           visibility: "private",
         }).select("id").single();
         if (cityError) {
@@ -158,6 +161,8 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           created++;
           console.log("City created with id:", cityId);
         }
+      } else if (String(r.dias ?? "").trim() !== "" && !isNaN(Number(r.dias))) {
+        await supabase.from("cities").update({ dias: Number(r.dias) }).eq("id", cityId);
       }
       if (cityId) cityIds.set(key, cityId);
       continue;
