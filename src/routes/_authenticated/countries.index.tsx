@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { Table2, Map as MapIcon, Globe2, MapPin, Plane } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
+import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -27,6 +28,7 @@ type CountryRow = {
   cities: number;
   years: string;
   km: number;
+  days: number;
   lat: number | null;
   lng: number | null;
 };
@@ -40,8 +42,17 @@ function CountriesPage() {
   });
   const { data: cities } = useQuery({
     queryKey: ["countries-cities"],
-    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng")).data ?? [],
+    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
   });
+  const { data: profile } = useQuery({
+    queryKey: ["profile-basics"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+      return (await supabase.from("profiles").select("birth_date,residence_city,residence_country").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
+    },
+  });
+  const lived = daysLived(profile ?? undefined);
 
   const rows = useMemo<CountryRow[]>(() => {
     const map = new Map<string, { trips: number; cities: number; years: Set<string>; km: number; pts: Array<{ lat: number; lng: number }> }>();
@@ -65,18 +76,20 @@ function CountriesPage() {
       e.cities += 1;
       if (c.lat != null && c.lng != null) e.pts.push({ lat: Number(c.lat), lng: Number(c.lng) });
     }
+    const dayMap = countryDaysMap(((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })), profile ?? undefined);
     return [...map.entries()]
       .map(([country, e]) => ({
         country,
         trips: e.trips,
         cities: e.cities,
-        years: [...e.years].sort().join(", "),
+        years: yearsRange(e.years),
         km: e.km,
+        days: dayMap.get(country) ?? 0,
         lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
         lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
       }))
       .sort((a, b) => a.country.localeCompare(b.country));
-  }, [trips, cities]);
+  }, [trips, cities, profile]);
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -111,6 +124,8 @@ function CountriesPage() {
                 <th className="p-3">Viajes</th>
                 <th className="p-3">Ciudades</th>
                 <th className="p-3">Años</th>
+                <th className="p-3 text-right">Días</th>
+                <th className="p-3 text-right">%</th>
                 <th className="p-3 text-right"><span className="inline-flex items-center gap-1"><Plane className="h-3.5 w-3.5" /> Km</span></th>
               </tr>
             </thead>
@@ -133,6 +148,8 @@ function CountriesPage() {
                   <td className="p-3">{r.trips}</td>
                   <td className="p-3">{r.cities}</td>
                   <td className="p-3 text-muted-foreground">{r.years || "—"}</td>
+                  <td className="p-3 text-right tabular-nums">{r.days ? r.days.toLocaleString() : "—"}</td>
+                  <td className="p-3 text-right tabular-nums text-muted-foreground">{r.days ? pct(r.days, lived) : "—"}</td>
                   <td className="p-3 text-right tabular-nums">{r.km ? r.km.toLocaleString() : "—"}</td>
                 </tr>
               ))}
