@@ -148,7 +148,7 @@ function TripDetail() {
     if (error) toast.error(error.message);
     else {
       toast.success("Viaje actualizado");
-      if (payload.status === "finished" && trip.status !== "finished") {
+      if (payload.status === "finished" && trip?.status !== "finished") {
         const { applyFinishedTripKm } = await import("@/lib/trip-km");
         const totals = await applyFinishedTripKm(id);
         const sum = Object.values(totals).reduce((s, n) => s + n, 0);
