@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, LogOut, Shield } from "lucide-react";
+import { Compass, LogOut, Shield, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -63,9 +63,19 @@ export function AppHeader() {
             </Link>
           )}
         </nav>
-        <Button variant="ghost" size="sm" onClick={logout}>
-          <LogOut className="h-4 w-4" /> Salir
-        </Button>
+        <div className="flex items-center gap-1">
+          <Link
+            to="/profile"
+            aria-label="Ir a mi perfil"
+            title="Mi perfil"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
+          >
+            <UserRound className="h-4 w-4" />
+          </Link>
+          <Button variant="ghost" size="sm" onClick={logout}>
+            <LogOut className="h-4 w-4" /> Salir
+          </Button>
+        </div>
       </div>
     </header>
   );
