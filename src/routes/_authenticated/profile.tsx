@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Landmark, UtensilsCrossed, BedDouble, Star } from "lucide-react";
 import {
-  cityDaysMap, countryDaysMap, daysLived, hoursFor, norm,
+  cityDaysMap, countryDaysMap, daysLived, hoursFor,
   TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite,
 } from "@/lib/profile-stats";
 
