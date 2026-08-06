@@ -148,6 +148,12 @@ function TripDetail() {
     if (error) toast.error(error.message);
     else {
       toast.success("Viaje actualizado");
+      if (payload.status === "finished" && trip.status !== "finished") {
+        const { applyFinishedTripKm } = await import("@/lib/trip-km");
+        const totals = await applyFinishedTripKm(id);
+        const sum = Object.values(totals).reduce((s, n) => s + n, 0);
+        if (sum) toast.success(`Se han sumado ${Math.round(sum).toLocaleString()} km a tu perfil`);
+      }
       qc.invalidateQueries({ queryKey: ["trip", id] });
       qc.invalidateQueries({ queryKey: ["trips"] });
       setEditOpen(false);
