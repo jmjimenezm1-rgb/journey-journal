@@ -98,6 +98,7 @@ function CityDetail() {
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
       recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      dias: String(fd.get("dias") ?? "") !== "" ? Number(fd.get("dias")) : null,
       relevance: ((fd.get("relevance") as string) || "otros") as any,
       cover_url: String(fd.get("cover_url") || "").slice(0, 500) || null,
     };
@@ -185,6 +186,7 @@ function CityDetail() {
               <div><Label>Moneda</Label><Input name="currency" maxLength={40} defaultValue={city.currency ?? ""} /></div>
               <div><Label>Coste</Label><Input name="cost_level" maxLength={40} defaultValue={city.cost_level ?? ""} /></div>
               <div><Label>Días recomendados</Label><Input name="recommended_days" type="number" min="1" max="365" defaultValue={city.recommended_days ?? ""} /></div>
+              <div><Label>Días (vividos/estancia)</Label><Input name="dias" type="number" min="0" step="1" defaultValue={(city as any).dias ?? ""} /></div>
             </div>
             <div><Label>URL de portada (opcional)</Label><Input name="cover_url" type="url" maxLength={500} defaultValue={city.cover_url ?? ""} placeholder="https://…" /></div>
             <div>
