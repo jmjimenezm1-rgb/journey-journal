@@ -44,7 +44,7 @@ function Index() {
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/85">
             He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está aquí,
-            y aunque no fuera el más bonito, el lugar de donde uno es, es donde se está bien.
+            porque si se sabe mirar, en todos los sitios hay cosas hermosas.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="text-base shadow-warm">
