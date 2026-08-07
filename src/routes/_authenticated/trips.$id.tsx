@@ -445,8 +445,9 @@ function TripDetail() {
         </DialogContent>
       </Dialog>
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle className="font-display text-2xl">Editar viaje</DialogTitle></DialogHeader>
+       // <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+         <DialogHeader><DialogTitle className="font-display text-2xl">Editar viaje</DialogTitle></DialogHeader>
           <form onSubmit={handleEdit} className="space-y-4">
             <div><Label htmlFor="e-name">Nombre</Label><Input id="e-name" name="name" required maxLength={120} defaultValue={trip.name} /></div>
             <div><Label htmlFor="e-countries">Países (separados por coma)</Label><Input id="e-countries" name="countries" maxLength={200} defaultValue={trip.countries?.join(", ") ?? ""} /></div>
