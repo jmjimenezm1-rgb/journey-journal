@@ -103,7 +103,7 @@ export async function exportTripsToExcel() {
 
 export async function importTripsFromExcel(
   file: File
-): Promise<{ trips: number; cities: number }> {
+): Promise<{ trips: number; cities: number; errors: string[] }> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -118,6 +118,9 @@ export async function importTripsFromExcel(
   const sheet = wb.Sheets[wb.SheetNames[0]];
 
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+
+  console.log("📊 Filas leídas del Excel:", rows.length);
+  console.log("Primera fila (para debug):", rows[0]);
 
   const normalizeRelevance = (
     value: unknown
@@ -184,6 +187,7 @@ export async function importTripsFromExcel(
   };
 
   const groups = new Map<string, TripGroup>();
+  const errors: string[] = [];
 
   for (const r of rows) {
     const tripName = String(
@@ -193,7 +197,10 @@ export async function importTripsFromExcel(
         ""
     ).trim();
 
-    if (!tripName) continue;
+    if (!tripName) {
+      errors.push("Fila ignorada: sin nombre_viaje");
+      continue;
+    }
 
     const group = groups.get(tripName) ?? {
       name: tripName,
@@ -321,6 +328,11 @@ export async function importTripsFromExcel(
     groups.set(tripName, group);
   }
 
+  console.log(`✅ Viajes agrupados: ${groups.size}`);
+  for (const [name, group] of groups) {
+    console.log(`  - "${name}": ${group.cities.length} ciudades, inicio: ${group.start_date}, fin: ${group.end_date}`);
+  }
+
   let tripCount = 0;
   let cityCount = 0;
 
@@ -334,13 +346,16 @@ export async function importTripsFromExcel(
       .maybeSingle();
 
     if (existingTripError) {
-      console.error(existingTripError);
+      const err = `Error al buscar viaje "${g.name}": ${existingTripError.message}`;
+      console.error(err);
+      errors.push(err);
       continue;
     }
 
     let tripId: string | undefined;
 
     if (existingTrip) {
+      console.log(`🔄 Actualizando viaje existente: "${g.name}"`);
       // update only selected fields; do not overwrite status
       const { data: updatedTrip, error: updateError } = await supabase
         .from("trips")
@@ -359,13 +374,16 @@ export async function importTripsFromExcel(
         .single();
 
       if (updateError || !updatedTrip) {
-        console.error(updateError);
+        const err = `Error al actualizar viaje "${g.name}": ${updateError?.message}`;
+        console.error(err);
+        errors.push(err);
         continue;
       }
 
       tripId = updatedTrip.id;
     } else {
-      // insert new trip with default status = "visited"
+      console.log(`➕ Creando nuevo viaje: "${g.name}"`);
+      // insert new trip with default status = "finished"
       const { data: createdTrip, error: createError } = await supabase
         .from("trips")
         .insert({
@@ -385,7 +403,9 @@ export async function importTripsFromExcel(
         .single();
 
       if (createError || !createdTrip) {
-        console.error(createError);
+        const err = `Error al crear viaje "${g.name}": ${createError?.message}`;
+        console.error(err);
+        errors.push(err);
         continue;
       }
 
@@ -429,6 +449,7 @@ export async function importTripsFromExcel(
       }
 
       if (!cityId) {
+        errors.push(`No se pudo crear/obtener ciudad: "${c.name}"`);
         continue;
       }
 
@@ -455,8 +476,14 @@ export async function importTripsFromExcel(
     }
   }
 
+  console.log(`✅ Importación completada: ${tripCount} viajes, ${cityCount} ciudades`);
+  if (errors.length > 0) {
+    console.warn(`⚠️ ${errors.length} errores durante la importación`, errors);
+  }
+
   return {
     trips: tripCount,
     cities: cityCount,
+    errors,
   };
 }
