@@ -304,7 +304,8 @@ export async function importTripsFromExcel(
     ).trim();
 
     if (countries) {
-      group.countries = countries;
+      // Asegurar que es texto plano, no un array
+      group.countries = String(countries).trim();
     }
 
     const cityName = String(
@@ -330,7 +331,7 @@ export async function importTripsFromExcel(
 
   console.log(`✅ Viajes agrupados: ${groups.size}`);
   for (const [name, group] of groups) {
-    console.log(`  - "${name}": ${group.cities.length} ciudades, inicio: ${group.start_date}, fin: ${group.end_date}`);
+    console.log(`  - "${name}": ${group.cities.length} ciudades, inicio: ${group.start_date}, fin: ${group.end_date}, países: ${group.countries}`);
   }
 
   let tripCount = 0;
@@ -383,6 +384,18 @@ export async function importTripsFromExcel(
       tripId = updatedTrip.id;
     } else {
       console.log(`➕ Creando nuevo viaje: "${g.name}"`);
+      console.log(`   Datos: ${JSON.stringify({
+        name: g.name,
+        description: g.description,
+        start_date: g.start_date,
+        end_date: g.end_date,
+        visibility: g.visibility,
+        relevance: g.relevance,
+        veces_visitado: g.veces_visitado,
+        km_avion: g.km_avion,
+        countries: g.countries,
+      })}`);
+      
       // insert new trip with default status = "finished"
       const { data: createdTrip, error: createError } = await supabase
         .from("trips")
