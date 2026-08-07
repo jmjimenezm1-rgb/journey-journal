@@ -374,7 +374,7 @@ export async function importTripsFromExcel(
           description: g.description || null,
           start_date: g.start_date,
           end_date: g.end_date,
-          status: "visited",
+          status: "finished",
           visibility: g.visibility,
           relevance: g.relevance,
           veces_visitado: g.veces_visitado,
