@@ -101,9 +101,15 @@ export async function exportCitiesToExcel() {
   XLSX.writeFile(wb, `ciudades-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export async function importCitiesFromExcel(file: File): Promise<{ cities: number; items: number }> {
-  const { data: { user } } = await supabase.auth.getUser();
+export async function importCitiesFromExcel(
+  file: File
+): Promise<{ cities: number; items: number }> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   if (!user) throw new Error("Debes iniciar sesión");
+
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf);
   const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -112,118 +118,245 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
   console.log("=== IMPORT STARTED ===");
   console.log("Total rows to process:", rows.length);
 
-  const cityIds = new Map<string, string>(); // name(lower) → id
-  let created = 0, items = 0;
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-    const r = rows[rowIndex];
-    const tipo = String(r.tipo ?? "").trim().toLowerCase();
-    const cityName = String(r.ciudad ?? r.city ?? "").trim();
-    
-    console.log(`\n--- Row ${rowIndex} ---`);
-    console.log("tipo:", tipo, "cityName:", cityName);
-    
-    if (!cityName) {
-      console.log("Skipping: no city name");
-      continue;
+  const cityIds = new Map<string, string>(); // name(lower) -> id
+
+  let created = 0;
+  let items = 0;
+
+  const normalizeText = (value: unknown): string => {
+    return String(value ?? "").trim();
+  };
+
+  const normalizeNullableText = (value: unknown): string | null => {
+    const text = String(value ?? "").trim();
+    return text || null;
+  };
+
+  const normalizeNumber = (value: unknown): number | null => {
+    const text = String(value ?? "").trim();
+    if (text === "") return null;
+
+    const number = Number(text);
+    return isNaN(number) ? null : number;
+  };
+
+  const normalizeBoolean = (value: unknown): boolean => {
+    const text = String(value ?? "").trim().toLowerCase();
+
+    return (
+      value === true ||
+      value === 1 ||
+      text === "true" ||
+      text === "1" ||
+      text === "sí" ||
+      text === "si" ||
+      text === "yes" ||
+      text === "y"
+    );
+  };
+
+  const normalizeVisibility = (value: unknown): "private" | "public" => {
+    const text = String(value ?? "private").trim().toLowerCase();
+
+    if (
+      text === "public" ||
+      text === "público" ||
+      text === "publico" ||
+      text === "visible"
+    ) {
+      return "public";
     }
-    
-    const key = cityName.toLowerCase();
-    let cityId = cityIds.get(key);
-    
-    if (!cityId) {
-      const { data: existing } = await supabase.from("cities").select("id").eq("user_id", user.id).ilike("name", cityName).maybeSingle();
-      cityId = existing?.id;
-      console.log("Looked up cityId for", cityName, ":", cityId);
-    } else {
-      console.log("Found cityId in cache for", cityName, ":", cityId);
-    }
-    
-    if (tipo === "ciudad" || (!tipo && !cityId)) {
-      console.log("Processing city row");
-      if (!cityId) {
-        const { data: c, error: cityError } = await supabase.from("cities").insert({
-          user_id: user.id, name: cityName,
-          country: String(r.pais ?? r["país"] ?? "").trim(),
-          description: String(r.descripcion ?? r["descripción"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google ?? "").trim() || null,
-          best_season: String(r.mejor_epoca ?? r["mejor época"] ?? "").trim() || null,
-          climate: String(r.clima ?? "").trim() || null,
-          currency: String(r.moneda ?? "").trim() || null,
-          dias: String(r.dias ?? "").trim() !== "" && !isNaN(Number(r.dias)) ? Number(r.dias) : null,
-          visibility: "private",
-        }).select("id").single();
-        if (cityError) {
-          console.error(`Error creating city ${cityName}:`, cityError);
-          continue;
-        }
-        cityId = c?.id;
-        if (cityId) {
-          created++;
-          console.log("City created with id:", cityId);
-        }
-      } else if (String(r.dias ?? "").trim() !== "" && !isNaN(Number(r.dias))) {
-        await supabase.from("cities").update({ dias: Number(r.dias) }).eq("id", cityId);
-      }
-      if (cityId) cityIds.set(key, cityId);
-      continue;
-    }
-    
-    if (!cityId) {
-      console.log("Skipping: no cityId found or resolved");
-      continue;
-    }
-    
-    cityIds.set(key, cityId);
-    const name = String(r.nombre_item ?? r.nombre ?? "").trim();
-    
-    console.log("Item name:", name);
-    
-    if (!name) {
-      console.log("Skipping: no item name");
-      continue;
-    }
-    
-    const description = String(r.descripcion ?? r["descripción"] ?? "").trim() || null;
-    const visited = r.visitado === true || r.visitado === "true" || r.visitado === 1 || r.visitado === "1";
-    const visibility = (String(r.visibilidad ?? "private").trim() || "private") as "private" | "public";
-    // Use 0 as default instead of null for NOT NULL columns
-    //const relevance = r.relevancia ? (isNaN(Number(r.relevancia)) ? 0 : Number(r.relevancia)) : 0;
-    const relevance = (String(r.relevancia ?? "otros").trim() || "otros") as
+
+    return "private";
+  };
+
+  const normalizeRelevance = (
+    value: unknown
+  ):
+    | "imprescindible"
+    | "muy_interesante"
+    | "interesante"
+    | "recomendable"
+    | "otros" => {
+    const text = String(value ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "_");
+
+    const relevanceMap: Record<
+      string,
       | "imprescindible"
       | "muy_interesante"
       | "interesante"
       | "recomendable"
-      | "otros";
-    const googleRating = r.calificacion_google ? (isNaN(Number(r.calificacion_google)) ? 0 : Number(r.calificacion_google)) : 0;
-    const phone = String(r.telefono ?? "").trim() || null;
-    const website = String(r.sitio_web ?? r.website ?? "").trim() || null;
-    
+      | "otros"
+    > = {
+      imprescindible: "imprescindible",
+      muy_interesante: "muy_interesante",
+      muyinteresante: "muy_interesante",
+      "muy_interesante": "muy_interesante",
+      interesante: "interesante",
+      recomendable: "recomendable",
+      otros: "otros",
+      otro: "otros",
+      other: "otros",
+    };
+
+    return relevanceMap[text] || "otros";
+  };
+
+  const normalizeGoogleRating = (value: unknown): number => {
+    const text = String(value ?? "").trim();
+    if (text === "") return 0;
+
+    const number = Number(text);
+    return isNaN(number) ? 0 : number;
+  };
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const r = rows[rowIndex];
+
+    const tipo = normalizeText(r.tipo).toLowerCase();
+    const cityName = normalizeText(r.ciudad ?? r.city);
+
+    console.log(\n--- Row ${rowIndex} ---);
+    console.log("tipo:", tipo, "cityName:", cityName);
+
+    if (!cityName) {
+      console.log("Skipping: no city name");
+      continue;
+    }
+
+    const key = cityName.toLowerCase();
+    let cityId = cityIds.get(key);
+
+    if (!cityId) {
+      const { data: existingCity, error: existingCityError } = await supabase
+        .from("cities")
+        .select("id")
+        .eq("user_id", user.id)
+        .ilike("name", cityName)
+        .maybeSingle();
+
+      if (existingCityError) {
+        console.error(
+          Error looking up city ${cityName}:,
+          existingCityError
+        );
+      }
+
+      cityId = existingCity?.id;
+      console.log("Looked up cityId for", cityName, ":", cityId);
+    } else {
+      console.log("Found cityId in cache for", cityName, ":", cityId);
+    }
+
+    const rowVisibility = normalizeVisibility(r.visibilidad ?? r.visibility);
+    const rowRelevance = normalizeRelevance(r.relevancia ?? r.relevance);
+
+    if (tipo === "ciudad" || (!tipo && !cityId)) {
+      console.log("Processing city row");
+
+      const cityData = {
+        country: normalizeNullableText(r.pais ?? r["país"]),
+        description: normalizeNullableText(r.descripcion ?? r["descripción"]),
+        google_maps_url: normalizeNullableText(
+          r.url_google ?? r.url_google_maps ?? r.url
+        ),
+        best_season: normalizeNullableText(
+          r.mejor_epoca ?? r["mejor época"]
+        ),
+        climate: normalizeNullableText(r.clima),
+        currency: normalizeNullableText(r.moneda),
+        dias: normalizeNumber(r.dias),
+        visibility: rowVisibility,
+        relevance: rowRelevance,
+      };
+
+      if (!cityId) {
+        const { data: createdCity, error: cityError } = await supabase
+          .from("cities")
+          .insert({
+            user_id: user.id,
+            name: cityName,
+            ...cityData,
+          })
+          .select("id")
+          .single();
+
+        if (cityError) {
+          console.error(Error creating city ${cityName}:, cityError);
+          continue;
+        }
+
+        cityId = createdCity?.id;
+
+        if (cityId) {
+          created++;
+          cityIds.set(key, cityId);
+          console.log("City created with id:", cityId);
+        }
+      } else {
+        const { error: updateCityError } = await supabase
+          .from("cities")
+          .update(cityData)
+          .eq("id", cityId)
+          .eq("user_id", user.id);
+
+        if (updateCityError) {
+          console.error(Error updating city ${cityName}:, updateCityError);
+          continue;
+        }
+
+        cityIds.set(key, cityId);
+        console.log("City updated successfully:", cityName);
+      }
+
+      continue;
+    }
+
+    if (!cityId) {
+      console.log("Skipping: no cityId found or resolved");
+      continue;
+    }
+
+    cityIds.set(key, cityId);
+
+    const name = normalizeText(r.nombre_item ?? r.nombre);
+
+    console.log("Item name:", name);
+
+    if (!name) {
+      console.log("Skipping: no item name");
+      continue;
+    }
+
+    const description = normalizeNullableText(
+      r.descripcion ?? r["descripción"]
+    );
+
+    const visited = normalizeBoolean(r.visitado ?? r.visited);
+    const visibility = rowVisibility;
+    const relevance = rowRelevance;
+    const googleRating = normalizeGoogleRating(r.calificacion_google);
+    const phone = normalizeNullableText(r.telefono);
+    const website = normalizeNullableText(r.sitio_web ?? r.website);
+    const address = normalizeNullableText(r.direccion ?? r["dirección"]);
+    const googleMapsUrl = normalizeNullableText(
+      r.url_google_maps ?? r.url_google ?? r.url
+    );
+
     try {
       if (tipo === "lugar" || tipo === "place") {
-        const category = (String(r.categoria ?? "other").trim() || "other");
-        console.log("Inserting place with data:", { 
-          user_id: user.id, 
-          city_id: cityId, 
-          name, 
-          category,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          description,
-          visited,
-          visibility,
-          relevance,
-          google_rating: googleRating,
-          phone,
-          website
-        });
-        
-        const { data: placeData, error } = await supabase.from("places").insert({ 
+        const category = normalizeText(r.categoria) || "other";
+
+        const placeData = {
           user_id: user.id,
           city_id: cityId,
           name,
           category: category as any,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
+          address,
+          google_maps_url: googleMapsUrl,
           description,
           visited,
           visibility,
@@ -231,38 +364,81 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           google_rating: googleRating,
           phone,
           website,
-        }).select("id").single();
-        
-        if (error) {
-          console.error(`Error importing place ${name}:`, error);
+        };
+
+        console.log("Processing place with data:", placeData);
+
+        const { data: existingPlace, error: existingPlaceError } =
+          await supabase
+            .from("places")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("city_id", cityId)
+            .ilike("name", name)
+            .maybeSingle();
+
+        if (existingPlaceError) {
+          console.error(
+            Error looking up place ${name}:,
+            existingPlaceError
+          );
           continue;
         }
-        console.log("Place inserted successfully:", placeData);
+
+        if (existingPlace?.id) {
+          const { data: updatedPlace, error: updatePlaceError } =
+            await supabase
+              .from("places")
+              .update({
+                category: category as any,
+                address,
+                google_maps_url: googleMapsUrl,
+                description,
+                visited,
+                visibility,
+                relevance,
+                google_rating: googleRating,
+                phone,
+                website,
+              })
+              .eq("id", existingPlace.id)
+              .eq("user_id", user.id)
+              .select("id")
+              .single();
+
+          if (updatePlaceError) {
+            console.error(Error updating place ${name}:, updatePlaceError);
+            continue;
+          }
+
+          console.log("Place updated successfully:", updatedPlace);
+        } else {
+          const { data: insertedPlace, error: insertPlaceError } =
+            await supabase
+              .from("places")
+              .insert(placeData)
+              .select("id")
+              .single();
+
+          if (insertPlaceError) {
+            console.error(Error importing place ${name}:, insertPlaceError);
+            continue;
+          }
+
+          console.log("Place inserted successfully:", insertedPlace);
+        }
+
         items++;
       } else if (tipo === "restaurante" || tipo === "restaurant") {
-        console.log("Inserting restaurant with data:", {
+        const cuisine = normalizeNullableText(r.categoria);
+
+        const restaurantData = {
           user_id: user.id,
           city_id: cityId,
           name,
-          cuisine: String(r.categoria ?? "").trim() || null,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          description,
-          visited,
-          visibility,
-          relevance,
-          google_rating: googleRating,
-          phone,
-          website
-        });
-        
-        const { data: restData, error } = await supabase.from("restaurants").insert({ 
-          user_id: user.id,
-          city_id: cityId,
-          name,
-          cuisine: String(r.categoria ?? "").trim() || null,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
+          cuisine,
+          address,
+          google_maps_url: googleMapsUrl,
           description,
           visited,
           visibility,
@@ -270,58 +446,168 @@ export async function importCitiesFromExcel(file: File): Promise<{ cities: numbe
           google_rating: googleRating,
           phone,
           website,
-        }).select("id").single();
-        
-        if (error) {
-          console.error(`Error importing restaurant ${name}:`, error);
+        };
+
+        console.log("Processing restaurant with data:", restaurantData);
+
+        const { data: existingRestaurant, error: existingRestaurantError } =
+          await supabase
+            .from("restaurants")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("city_id", cityId)
+            .ilike("name", name)
+            .maybeSingle();
+
+        if (existingRestaurantError) {
+          console.error(
+            Error looking up restaurant ${name}:,
+            existingRestaurantError
+          );
           continue;
         }
-        console.log("Restaurant inserted successfully:", restData);
+
+        if (existingRestaurant?.id) {
+          const { data: updatedRestaurant, error: updateRestaurantError } =
+            await supabase
+              .from("restaurants")
+              .update({
+                cuisine,
+                address,
+                google_maps_url: googleMapsUrl,
+                description,
+                visited,
+                visibility,
+                relevance,
+                google_rating: googleRating,
+                phone,
+                website,
+              })
+              .eq("id", existingRestaurant.id)
+              .eq("user_id", user.id)
+              .select("id")
+              .single();
+
+          if (updateRestaurantError) {
+            console.error(
+              Error updating restaurant ${name}:,
+              updateRestaurantError
+            );
+            continue;
+          }
+
+          console.log("Restaurant updated successfully:", updatedRestaurant);
+        } else {
+          const { data: insertedRestaurant, error: insertRestaurantError } =
+            await supabase
+              .from("restaurants")
+              .insert(restaurantData)
+              .select("id")
+              .single();
+
+          if (insertRestaurantError) {
+            console.error(
+              Error importing restaurant ${name}:,
+              insertRestaurantError
+            );
+            continue;
+          }
+
+          console.log(
+            "Restaurant inserted successfully:",
+            insertedRestaurant
+          );
+        }
+
         items++;
       } else if (tipo === "hotel") {
-        console.log("Inserting hotel with data:", {
+        const hotelData = {
           user_id: user.id,
           city_id: cityId,
           name,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          description,
+          address,
+          google_maps_url: googleMapsUrl,
+          notes: description,
           visited,
           visibility,
           relevance,
           google_rating: googleRating,
           phone,
-          website
-        });
-        
-        const { data: hotelData, error } = await supabase.from("hotels").insert({
-          user_id: user.id,
-          city_id: cityId,
-          name,
-          address: String(r.direccion ?? r["dirección"] ?? "").trim() || null,
-          google_maps_url: String(r.url_google_maps ?? r.url ?? "").trim() || null,
-          notes: description,
-          visibility,
-          relevance,
-          google_rating: googleRating,
-          phone,
           website,
-        }).select("id").single();
-        
-        if (error) {
-          console.error(`Error importing hotel ${name}:`, error);
+        };
+
+        console.log("Processing hotel with data:", hotelData);
+
+        const { data: existingHotel, error: existingHotelError } =
+          await supabase
+            .from("hotels")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("city_id", cityId)
+            .ilike("name", name)
+            .maybeSingle();
+
+        if (existingHotelError) {
+          console.error(
+            Error looking up hotel ${name}:,
+            existingHotelError
+          );
           continue;
         }
-        console.log("Hotel inserted successfully:", hotelData);
+
+        if (existingHotel?.id) {
+          const { data: updatedHotel, error: updateHotelError } =
+            await supabase
+              .from("hotels")
+              .update({
+                address,
+                google_maps_url: googleMapsUrl,
+                notes: description,
+                visited,
+                visibility,
+                relevance,
+                google_rating: googleRating,
+                phone,
+                website,
+              })
+              .eq("id", existingHotel.id)
+              .eq("user_id", user.id)
+              .select("id")
+              .single();
+
+          if (updateHotelError) {
+            console.error(Error updating hotel ${name}:, updateHotelError);
+            continue;
+          }
+
+          console.log("Hotel updated successfully:", updatedHotel);
+        } else {
+          const { data: insertedHotel, error: insertHotelError } =
+            await supabase
+              .from("hotels")
+              .insert(hotelData)
+              .select("id")
+              .single();
+
+          if (insertHotelError) {
+            console.error(Error importing hotel ${name}:, insertHotelError);
+            continue;
+          }
+
+          console.log("Hotel inserted successfully:", insertedHotel);
+        }
+
         items++;
+      } else {
+        console.log("Skipping: unknown tipo", tipo);
       }
     } catch (err) {
-      console.error(`Unexpected error importing ${tipo} ${name}:`, err);
+      console.error(Unexpected error importing ${tipo} ${name}:, err);
     }
   }
-  
+
   console.log("=== IMPORT COMPLETED ===");
-  console.log("Cities created:", created, "Items imported:", items);
-  
+  console.log("Cities created:", created, "Items imported or updated:", items);
+
   return { cities: created, items };
 }
