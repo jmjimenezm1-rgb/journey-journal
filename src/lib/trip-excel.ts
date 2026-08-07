@@ -24,11 +24,11 @@ export type TripExportRow = {
   fecha_fin: string;
   visibilidad: string;
   relevance?: string;
-  relevancia?: string;
+  //relevancia?: string;
   veces_visitado?: number;
   km_avion?: number;
   countries?: string;
-  paises?: string;
+  //paises?: string;
   ciudad: string;
   url_ciudad: string;
 };
@@ -79,11 +79,11 @@ export async function exportTripsToExcel() {
       fecha_fin: (t as any).end_date ?? "",
       visibilidad: (t as any).visibility === "public" ? "publico" : "privado",
       relevance: (t as any).relevance ?? "",
-      relevancia: (t as any).relevance ?? "",
+      //relevancia: (t as any).relevance ?? "",
       veces_visitado: (t as any).veces_visitado ?? 0,
       km_avion: (t as any).km_avion ?? 0,
       countries: (t as any).countries ?? "",
-      paises: (t as any).countries ?? "",
+      //paises: (t as any).countries ?? "",
     };
 
     if (!cities.length) {
