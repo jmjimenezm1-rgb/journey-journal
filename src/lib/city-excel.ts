@@ -111,7 +111,7 @@ export async function importCitiesFromExcel(
   if (!user) throw new Error("Debes iniciar sesión");
 
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf);
+  const wb = XLSX.read(buf, { type: "array" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
@@ -219,7 +219,7 @@ export async function importCitiesFromExcel(
     const tipo = normalizeText(r.tipo).toLowerCase();
     const cityName = normalizeText(r.ciudad ?? r.city);
 
-    console.log(\n--- Row ${rowIndex} ---);
+    console.log(`\n--- Row ${rowIndex} ---`);
     console.log("tipo:", tipo, "cityName:", cityName);
 
     if (!cityName) {
@@ -239,10 +239,7 @@ export async function importCitiesFromExcel(
         .maybeSingle();
 
       if (existingCityError) {
-        console.error(
-          Error looking up city ${cityName}:,
-          existingCityError
-        );
+        console.error(`Error looking up city ${cityName}:`, existingCityError);
       }
 
       cityId = existingCity?.id;
@@ -285,7 +282,7 @@ export async function importCitiesFromExcel(
           .single();
 
         if (cityError) {
-          console.error(Error creating city ${cityName}:, cityError);
+          console.error(`Error creating city ${cityName}:`, cityError);
           continue;
         }
 
@@ -304,7 +301,7 @@ export async function importCitiesFromExcel(
           .eq("user_id", user.id);
 
         if (updateCityError) {
-          console.error(Error updating city ${cityName}:, updateCityError);
+          console.error(`Error updating city ${cityName}:`, updateCityError);
           continue;
         }
 
@@ -378,10 +375,7 @@ export async function importCitiesFromExcel(
             .maybeSingle();
 
         if (existingPlaceError) {
-          console.error(
-            Error looking up place ${name}:,
-            existingPlaceError
-          );
+          console.error(`Error looking up place ${name}:`, existingPlaceError);
           continue;
         }
 
@@ -407,7 +401,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (updatePlaceError) {
-            console.error(Error updating place ${name}:, updatePlaceError);
+            console.error(`Error updating place ${name}:`, updatePlaceError);
             continue;
           }
 
@@ -421,7 +415,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (insertPlaceError) {
-            console.error(Error importing place ${name}:, insertPlaceError);
+            console.error(`Error importing place ${name}:`, insertPlaceError);
             continue;
           }
 
@@ -460,10 +454,7 @@ export async function importCitiesFromExcel(
             .maybeSingle();
 
         if (existingRestaurantError) {
-          console.error(
-            Error looking up restaurant ${name}:,
-            existingRestaurantError
-          );
+          console.error(`Error looking up restaurant ${name}:`, existingRestaurantError);
           continue;
         }
 
@@ -489,10 +480,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (updateRestaurantError) {
-            console.error(
-              Error updating restaurant ${name}:,
-              updateRestaurantError
-            );
+            console.error(`Error updating restaurant ${name}:`, updateRestaurantError);
             continue;
           }
 
@@ -506,10 +494,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (insertRestaurantError) {
-            console.error(
-              Error importing restaurant ${name}:,
-              insertRestaurantError
-            );
+            console.error(`Error importing restaurant ${name}:`, insertRestaurantError);
             continue;
           }
 
@@ -548,10 +533,7 @@ export async function importCitiesFromExcel(
             .maybeSingle();
 
         if (existingHotelError) {
-          console.error(
-            Error looking up hotel ${name}:,
-            existingHotelError
-          );
+          console.error(`Error looking up hotel ${name}:`, existingHotelError);
           continue;
         }
 
@@ -576,7 +558,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (updateHotelError) {
-            console.error(Error updating hotel ${name}:, updateHotelError);
+            console.error(`Error updating hotel ${name}:`, updateHotelError);
             continue;
           }
 
@@ -590,7 +572,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (insertHotelError) {
-            console.error(Error importing hotel ${name}:, insertHotelError);
+            console.error(`Error importing hotel ${name}:`, insertHotelError);
             continue;
           }
 
@@ -602,7 +584,7 @@ export async function importCitiesFromExcel(
         console.log("Skipping: unknown tipo", tipo);
       }
     } catch (err) {
-      console.error(Unexpected error importing ${tipo} ${name}:, err);
+      console.error(`Unexpected error importing ${tipo} ${name}:`, err);
     }
   }
 
