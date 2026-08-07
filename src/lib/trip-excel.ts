@@ -82,8 +82,8 @@ export async function exportTripsToExcel() {
       //relevancia: (t as any).relevance ?? "",
       veces_visitado: (t as any).veces_visitado ?? 0,
       km_avion: (t as any).km_avion ?? 0,
-      countries: (t as any).countries ?? "",
-      //paises: (t as any).countries ?? "",
+      countries: Array.isArray((t as any).countries) ? ((t as any).countries as string[]).join(", ") : ((t as any).countries ?? ""),
+      //paises?: string;
     };
 
     if (!cities.length) {
@@ -178,7 +178,7 @@ export async function importTripsFromExcel(
     veces_visitado: number;
     km_avion: number;
 
-    countries: string;
+    countries: string[];
 
     cities: Array<{
       name: string;
@@ -222,7 +222,7 @@ export async function importTripsFromExcel(
 
       km_avion: 0,
 
-      countries: "",
+      countries: [],
 
       cities: [],
     };
@@ -293,7 +293,7 @@ export async function importTripsFromExcel(
         group.km_avion
     );
 
-    const countries = String(
+    const countriesRaw = String(
       r.countries ??
         r.country ??
         r.paises ??
@@ -303,9 +303,12 @@ export async function importTripsFromExcel(
         ""
     ).trim();
 
-    if (countries) {
-      // Asegurar que es texto plano, no un array
-      group.countries = String(countries).trim();
+    if (countriesRaw) {
+      // Convertir a array: soporta "España, Francia" o solo "España"
+      group.countries = countriesRaw
+        .split(/[,;]/)
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0);
     }
 
     const cityName = String(
@@ -331,7 +334,7 @@ export async function importTripsFromExcel(
 
   console.log(`✅ Viajes agrupados: ${groups.size}`);
   for (const [name, group] of groups) {
-    console.log(`  - "${name}": ${group.cities.length} ciudades, inicio: ${group.start_date}, fin: ${group.end_date}, países: ${group.countries}`);
+    console.log(`  - "${name}": ${group.cities.length} ciudades, países: [${group.countries.join(", ")}]`);
   }
 
   let tripCount = 0;
@@ -368,7 +371,7 @@ export async function importTripsFromExcel(
           relevance: g.relevance,
           veces_visitado: g.veces_visitado,
           km_avion: g.km_avion,
-          countries: g.countries || null,
+          countries: g.countries,
         })
         .eq("id", existingTrip.id)
         .select("id")
@@ -384,17 +387,6 @@ export async function importTripsFromExcel(
       tripId = updatedTrip.id;
     } else {
       console.log(`➕ Creando nuevo viaje: "${g.name}"`);
-      console.log(`   Datos: ${JSON.stringify({
-        name: g.name,
-        description: g.description,
-        start_date: g.start_date,
-        end_date: g.end_date,
-        visibility: g.visibility,
-        relevance: g.relevance,
-        veces_visitado: g.veces_visitado,
-        km_avion: g.km_avion,
-        countries: g.countries,
-      })}`);
       
       // insert new trip with default status = "finished"
       const { data: createdTrip, error: createError } = await supabase
@@ -410,7 +402,7 @@ export async function importTripsFromExcel(
           relevance: g.relevance,
           veces_visitado: g.veces_visitado,
           km_avion: g.km_avion,
-          countries: g.countries || null,
+          countries: g.countries,
         })
         .select("id")
         .single();
