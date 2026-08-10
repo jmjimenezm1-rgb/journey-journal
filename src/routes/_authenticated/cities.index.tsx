@@ -8,13 +8,39 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, MapPin, Sun, Coins, Languages, Clock, FileSpreadsheet, Download, Search } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Plus,
+  MapPin,
+  Sun,
+  Coins,
+  Languages,
+  Clock,
+  FileSpreadsheet,
+  Download,
+  Search,
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { HeicImage } from "@/components/HeicImage";
 import { useCityCovers } from "@/lib/covers";
 import { toast } from "sonner";
-import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
+import {
+  RELEVANCE_VALUES,
+  RELEVANCE_LABEL_SINGULAR,
+  groupByRelevance,
+} from "@/lib/relevance";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
@@ -35,53 +61,80 @@ function CitiesPage() {
   const [sortBy, setSortBy] = useState<"date" | "country" | "city">("city");
 
   const handleExport = async () => {
-    try { await exportCitiesToExcel(); toast.success("Exportado"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Error al exportar"); }
+    try {
+      await exportCitiesToExcel();
+      toast.success("Exportado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al exportar");
+    }
   };
+
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
+
     try {
       const res = await importCitiesFromExcel(f);
-      toast.success(`${res.cities} ciudades y ${res.items} elementos importados`);
+      toast.success(${res.cities} ciudades y ${res.items} elementos importados);
       qc.invalidateQueries({ queryKey: ["cities"] });
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Error al importar"); }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error al importar");
+    }
+
     if (excelRef.current) excelRef.current.value = "";
   };
 
   const { data: cities } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("cities").select("*").order("name");
+      const { data, error } = await supabase
+        .from("cities")
+        .select("*")
+        .order("name");
+
       if (error) throw error;
+
       return data ?? [];
     },
   });
 
   const { data: covers } = useCityCovers();
 
-  // Años en los que se visitó cada ciudad (a partir de los viajes que la incluyen)
+  // Años en los que se visitó cada ciudad, a partir de los viajes que la incluyen
   const { data: cityYears } = useQuery({
     queryKey: ["city-years"],
     queryFn: async () => {
-      const { data } = await supabase.from("trip_cities").select("city_id,trips:trip_id(start_date)");
+      const { data } = await supabase
+        .from("trip_cities")
+        .select("city_id,trips:trip_id(start_date)");
+
       const map: Record<string, string[]> = {};
+
       for (const r of (data ?? []) as any[]) {
         const d = r.trips?.start_date;
+
         if (!r.city_id || !d) continue;
+
         const y = String(new Date(d).getFullYear());
-        (map[r.city_id] ??= []).includes(y) || map[r.city_id].push(y);
+
+        if (!(map[r.city_id] ??= []).includes(y)) {
+          map[r.city_id].push(y);
+        }
       }
+
       return map;
     },
   });
 
   const visible = useMemo(() => {
     let out = (cities ?? []) as any[];
+
     const q = query.trim().toLowerCase();
+
     if (q) {
       out = out.filter((c) => {
         const years = (cityYears?.[c.id] ?? []).join(" ");
+
         return (
           (c.name ?? "").toLowerCase().includes(q) ||
           (c.country ?? "").toLowerCase().includes(q) ||
@@ -89,19 +142,110 @@ function CitiesPage() {
         );
       });
     }
-    const yearOf = (c: any) => Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+
+    const yearOf = (c: any) =>
+      Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+
     return out.slice().sort((a, b) => {
-      if (sortBy === "country") return (a.country ?? "").localeCompare(b.country ?? "") || a.name.localeCompare(b.name);
-      if (sortBy === "date") return yearOf(b) - yearOf(a) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      return a.name.localeCompare(b.name);
+      if (sortBy === "country") {
+        return (
+          (a.country ?? "").localeCompare(b.country ?? "", "es", {
+            sensitivity: "base",
+          }) ||
+          (a.name ?? "").localeCompare(b.name ?? "", "es", {
+            sensitivity: "base",
+          })
+        );
+      }
+
+      if (sortBy === "date") {
+        return (
+          yearOf(b) - yearOf(a) ||
+          new Date(b.created_at ?? 0).getTime() -
+            new Date(a.created_at ?? 0).getTime() ||
+          (a.name ?? "").localeCompare(b.name ?? "", "es", {
+            sensitivity: "base",
+          })
+        );
+      }
+
+      return (a.name ?? "").localeCompare(b.name ?? "", "es", {
+        sensitivity: "base",
+      });
     });
   }, [cities, cityYears, query, sortBy]);
 
+  const groups = useMemo(() => {
+    const yearOf = (c: any) =>
+      Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+
+    if (sortBy === "date") {
+      const yearMap = new Map<string, any[]>();
+
+      visible.forEach((city) => {
+        const year = yearOf(city);
+        const label = year > 0 ? String(year) : "Sin año";
+
+        if (!yearMap.has(label)) {
+          yearMap.set(label, []);
+        }
+
+        yearMap.get(label)?.push(city);
+      });
+
+      return Array.from(yearMap.entries())
+        .sort(([a], [b]) => {
+          if (a === "Sin año") return 1;
+          if (b === "Sin año") return -1;
+          return Number(b) - Number(a);
+        })
+        .map(([year, items]) => ({
+          key: year,
+          label: year,
+          items,
+        }));
+    }
+
+    if (sortBy === "country") {
+      const countryMap = new Map<string, any[]>();
+
+      visible.forEach((city) => {
+        const country = String(city.country || "").trim() || "Sin país";
+
+        if (!countryMap.has(country)) {
+          countryMap.set(country, []);
+        }
+
+        countryMap.get(country)?.push(city);
+      });
+
+      return Array.from(countryMap.entries())
+        .sort(([a], [b]) =>
+          a.localeCompare(b, "es", {
+            sensitivity: "base",
+          })
+        )
+        .map(([country, items]) => ({
+          key: country,
+          label: country,
+          items,
+        }));
+    }
+
+    return groupByRelevance(visible);
+  }, [visible, sortBy, cityYears]);
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     const fd = new FormData(e.currentTarget);
-    const { data: { user } } = await supabase.auth.getUser();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
     if (!user) return;
+
     const payload = {
       user_id: user.id,
       name: String(fd.get("name") || "").slice(0, 120),
@@ -112,26 +256,40 @@ function CitiesPage() {
       language: String(fd.get("language") || "").slice(0, 80) || null,
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
-      recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
-      visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
+      recommended_days: fd.get("recommended_days")
+        ? Number(fd.get("recommended_days"))
+        : null,
+      visibility: ((fd.get("visibility") as string) || "private") as
+        | "private"
+        | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
-      ...(gPlace ? {
-        lat: gPlace.lat,
-        lng: gPlace.lng,
-        address: gPlace.address,
-        google_place_id: gPlace.id,
-        google_maps_url: gPlace.googleMapsUri,
-        google_rating: gPlace.rating,
-      } : {}),
+      ...(gPlace
+        ? {
+            lat: gPlace.lat,
+            lng: gPlace.lng,
+            address: gPlace.address,
+            google_place_id: gPlace.id,
+            google_maps_url: gPlace.googleMapsUri,
+            google_rating: gPlace.rating,
+          }
+        : {}),
     };
-    const { data: inserted, error } = await supabase.from("cities").insert(payload).select("id").single();
-    if (error) toast.error(error.message);
-    else {
+
+    const { data: inserted, error } = await supabase
+      .from("cities")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) {
+      toast.error(error.message);
+    } else {
       if (inserted?.id) {
         runGeocode({ data: { id: inserted.id } })
           .then(() => qc.invalidateQueries({ queryKey: ["cities-map"] }))
           .catch(() => {});
       }
+
       toast.success("Ciudad añadida");
       qc.invalidateQueries({ queryKey: ["cities"] });
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
@@ -146,69 +304,219 @@ function CitiesPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
-          <h1 className="mt-2 font-display text-4xl font-bold">Ciudades</h1>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
+            Destinos
+          </p>
+          <h1 className="mt-2 font-display text-4xl font-bold">
+            Ciudades
+          </h1>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImport} />
-          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}><FileSpreadsheet className="h-4 w-4" /> Importar Excel</Button>
-          <Button size="sm" variant="outline" onClick={handleExport}><Download className="h-4 w-4" /> Exportar Excel</Button>
+          <input
+            ref={excelRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            onChange={handleImport}
+          />
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => excelRef.current?.click()}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Importar Excel
+          </Button>
+
+          <Button size="sm" variant="outline" onClick={handleExport}>
+            <Download className="h-4 w-4" />
+            Exportar Excel
+          </Button>
+
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="shadow-warm"><Plus className="h-4 w-4" /> Nueva ciudad</Button>
+              <Button className="shadow-warm">
+                <Plus className="h-4 w-4" />
+                Nueva ciudad
+              </Button>
             </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader><DialogTitle className="font-display text-2xl">Nueva ciudad</DialogTitle></DialogHeader>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <GooglePlacePicker
-                label="Importar desde Google Maps (opcional)"
-                placeholder="Buscar ciudad en Google…"
-                onSelect={(p) => {
-                  setGPlace(p);
-                  const nameInput = document.getElementById("name") as HTMLInputElement | null;
-                  const countryInput = document.getElementById("country") as HTMLInputElement | null;
-                  if (nameInput && !nameInput.value) nameInput.value = p.name;
-                  if (countryInput && !countryInput.value && p.country) countryInput.value = p.country;
-                }}
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <div><Label htmlFor="name">Nombre</Label><Input id="name" name="name" required maxLength={120} /></div>
-                <div><Label htmlFor="country">País</Label><Input id="country" name="country" required maxLength={80} /></div>
-              </div>
-              <div><Label htmlFor="description">Descripción</Label><Textarea id="description" name="description" rows={3} maxLength={2000} /></div>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                <div><Label htmlFor="best_season">Mejor época</Label><Input id="best_season" name="best_season" maxLength={80} placeholder="Primavera" /></div>
-                <div><Label htmlFor="climate">Clima</Label><Input id="climate" name="climate" maxLength={80} placeholder="Mediterráneo" /></div>
-                <div><Label htmlFor="language">Idioma</Label><Input id="language" name="language" maxLength={80} /></div>
-                <div><Label htmlFor="currency">Moneda</Label><Input id="currency" name="currency" maxLength={40} placeholder="EUR" /></div>
-                <div><Label htmlFor="cost_level">Coste</Label><Input id="cost_level" name="cost_level" maxLength={40} placeholder="Medio" /></div>
-                <div><Label htmlFor="recommended_days">Días recomendados</Label><Input id="recommended_days" name="recommended_days" type="number" min="1" max="365" /></div>
-              </div>
-              <div>
-                <Label htmlFor="visibility">Visibilidad</Label>
-                <select id="visibility" name="visibility" defaultValue="private" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                  <option value="private">Privada (solo tú y usuarios invitados)</option>
-                  <option value="public">Pública (visible para cualquiera)</option>
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="relevance">Categoría</Label>
-                <select id="relevance" name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                  {RELEVANCE_VALUES.map((v) => (
-                    <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
-                  ))}
-                </select>
-              </div>
-              <Button type="submit" className="w-full">Añadir ciudad</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl">
+                  Nueva ciudad
+                </DialogTitle>
+              </DialogHeader>
+
+              <form onSubmit={handleCreate} className="space-y-4">
+                <GooglePlacePicker
+                  label="Importar desde Google Maps (opcional)"
+                  placeholder="Buscar ciudad en Google…"
+                  onSelect={(p) => {
+                    setGPlace(p);
+
+                    const nameInput = document.getElementById(
+                      "name"
+                    ) as HTMLInputElement | null;
+
+                    const countryInput = document.getElementById(
+                      "country"
+                    ) as HTMLInputElement | null;
+
+                    if (nameInput && !nameInput.value) {
+                      nameInput.value = p.name;
+                    }
+
+                    if (countryInput && !countryInput.value && p.country) {
+                      countryInput.value = p.country;
+                    }
+                  }}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="name">Nombre</Label>
+                    <Input
+                      id="name"
+                      name="name"
+                      required
+                      maxLength={120}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="country">País</Label>
+                    <Input
+                      id="country"
+                      name="country"
+                      required
+                      maxLength={80}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="description">Descripción</Label>
+                  <Textarea
+                    id="description"
+                    name="description"
+                    rows={3}
+                    maxLength={2000}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  <div>
+                    <Label htmlFor="best_season">Mejor época</Label>
+                    <Input
+                      id="best_season"
+                      name="best_season"
+                      maxLength={80}
+                      placeholder="Primavera"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="climate">Clima</Label>
+                    <Input
+                      id="climate"
+                      name="climate"
+                      maxLength={80}
+                      placeholder="Mediterráneo"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="language">Idioma</Label>
+                    <Input
+                      id="language"
+                      name="language"
+                      maxLength={80}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="currency">Moneda</Label>
+                    <Input
+                      id="currency"
+                      name="currency"
+                      maxLength={40}
+                      placeholder="EUR"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="cost_level">Coste</Label>
+                    <Input
+                      id="cost_level"
+                      name="cost_level"
+                      maxLength={40}
+                      placeholder="Medio"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="recommended_days">
+                      Días recomendados
+                    </Label>
+                    <Input
+                      id="recommended_days"
+                      name="recommended_days"
+                      type="number"
+                      min="1"
+                      max="365"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="visibility">Visibilidad</Label>
+                  <select
+                    id="visibility"
+                    name="visibility"
+                    defaultValue="private"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="private">
+                      Privada (solo tú y usuarios invitados)
+                    </option>
+                    <option value="public">
+                      Pública (visible para cualquiera)
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label htmlFor="relevance">Categoría</Label>
+                  <select
+                    id="relevance"
+                    name="relevance"
+                    defaultValue="otros"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {RELEVANCE_VALUES.map((v) => (
+                      <option key={v} value={v}>
+                        {RELEVANCE_LABEL_SINGULAR[v]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Button type="submit" className="w-full">
+                  Añadir ciudad
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -216,42 +524,131 @@ function CitiesPage() {
             className="pl-9"
           />
         </div>
-        <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "country" | "city")}>
-          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
+
+        <Select
+          value={sortBy}
+          onValueChange={(v) =>
+            setSortBy(v as "date" | "country" | "city")
+          }
+        >
+          <SelectTrigger className="sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
+
           <SelectContent>
+            <SelectItem value="city">Ordenar por ciudad</SelectItem>
             <SelectItem value="date">Ordenar por fecha</SelectItem>
             <SelectItem value="country">Ordenar por país</SelectItem>
-            <SelectItem value="city">Ordenar por ciudad</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {visible.length > 0 ? (
         <div className="space-y-10">
-          {groupByRelevance(visible).map((group) => (
+          {groups.map((group) => (
             <section key={group.key}>
-              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
+              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">
+                {group.label}
+              </h2>
+
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((c: any) => {
                   const coverPath = covers?.[c.id];
                   const hasCover = Boolean(coverPath || c.cover_url);
+
                   return (
-                    <Link key={c.id} to="/cities/$id" params={{ id: c.id }} className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm">
+                    <Link
+                      key={c.id}
+                      to="/cities/$id"
+                      params={{ id: c.id }}
+                      className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
+                    >
                       {coverPath ? (
-                        <HeicImage storagePath={coverPath} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        <HeicImage
+                          storagePath={coverPath}
+                          alt={c.name}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
+                        />
                       ) : c.cover_url ? (
-                        <img src={c.cover_url} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        <img
+                          src={c.cover_url}
+                          alt={c.name}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
+                        />
                       ) : null}
-                      {hasCover && <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/60 to-ink/30" />}
-                      <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
-                        <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
-                        <p className={`mt-0.5 flex items-center gap-1 text-sm ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}><MapPin className="h-3.5 w-3.5" />{c.country}</p>
-                        {c.description && <p className={`mt-3 text-sm line-clamp-3 ${hasCover ? "text-cream/90" : "text-foreground/80"}`}>{c.description}</p>}
-                        <div className={`mt-4 grid grid-cols-2 gap-2 text-xs ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
-                          {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
-                          {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
-                          {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
-                          {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+
+                      {hasCover && (
+                        <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/60 to-ink/30" />
+                      )}
+
+                      <div
+                        className={relative z-10 ${
+                          hasCover
+                            ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+                            : ""
+                        }}
+                      >
+                        <h3 className="font-display text-2xl font-semibold">
+                          {c.name}
+                        </h3>
+
+                        <p
+                          className={mt-0.5 flex items-center gap-1 text-sm ${
+                            hasCover
+                              ? "text-cream/85"
+                              : "text-muted-foreground"
+                          }}
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          {c.country}
+                        </p>
+
+                        {c.description && (
+                          <p
+                            className={mt-3 text-sm line-clamp-3 ${
+                              hasCover
+                                ? "text-cream/90"
+                                : "text-foreground/80"
+                            }}
+                          >
+                            {c.description}
+                          </p>
+                        )}
+
+                        <div
+                          className={mt-4 grid grid-cols-2 gap-2 text-xs ${
+                            hasCover
+                              ? "text-cream/85"
+                              : "text-muted-foreground"
+                          }}
+                        >
+                          {c.best_season && (
+                            <span className="flex items-center gap-1">
+                              <Sun className="h-3 w-3" />
+                              {c.best_season}
+                            </span>
+                          )}
+
+                          {c.currency && (
+                            <span className="flex items-center gap-1">
+                              <Coins className="h-3 w-3" />
+                              {c.currency}
+                            </span>
+                          )}
+
+                          {c.language && (
+                            <span className="flex items-center gap-1">
+                              <Languages className="h-3 w-3" />
+                              {c.language}
+                            </span>
+                          )}
+
+                          {c.recommended_days && (
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {c.recommended_days} días
+                            </span>
+                          )}
                         </div>
                       </div>
                     </Link>
@@ -264,9 +661,13 @@ function CitiesPage() {
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <MapPin className="mx-auto h-10 w-10 text-muted-foreground" />
-          <p className="mt-4 text-muted-foreground">Aún no has añadido ciudades.</p>
+
+          <p className="mt-4 text-muted-foreground">
+            Aún no has añadido ciudades.
+          </p>
         </div>
       )}
     </div>
   );
 }
+
