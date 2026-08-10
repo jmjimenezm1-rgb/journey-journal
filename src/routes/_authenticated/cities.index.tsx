@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeCity } from "@/lib/geocode.functions";
@@ -44,7 +44,6 @@ import {
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
-import { useRef } from "react";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
@@ -75,7 +74,7 @@ function CitiesPage() {
 
     try {
       const res = await importCitiesFromExcel(f);
-      toast.success(${res.cities} ciudades y ${res.items} elementos importados);
+      toast.success(`${res.cities} ciudades y ${res.items} elementos importados`);
       qc.invalidateQueries({ queryKey: ["cities"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error al importar");
@@ -307,9 +306,7 @@ function CitiesPage() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
             Destinos
           </p>
-          <h1 className="mt-2 font-display text-4xl font-bold">
-            Ciudades
-          </h1>
+          <h1 className="mt-2 font-display text-4xl font-bold">Ciudades</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -378,135 +375,70 @@ function CitiesPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="name">Nombre</Label>
-                    <Input
-                      id="name"
-                      name="name"
-                      required
-                      maxLength={120}
-                    />
+                    <Input id="name" name="name" required maxLength={120} />
                   </div>
 
                   <div>
                     <Label htmlFor="country">País</Label>
-                    <Input
-                      id="country"
-                      name="country"
-                      required
-                      maxLength={80}
-                    />
+                    <Input id="country" name="country" required maxLength={80} />
                   </div>
                 </div>
 
                 <div>
                   <Label htmlFor="description">Descripción</Label>
-                  <Textarea
-                    id="description"
-                    name="description"
-                    rows={3}
-                    maxLength={2000}
-                  />
+                  <Textarea id="description" name="description" rows={3} maxLength={2000} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   <div>
                     <Label htmlFor="best_season">Mejor época</Label>
-                    <Input
-                      id="best_season"
-                      name="best_season"
-                      maxLength={80}
-                      placeholder="Primavera"
-                    />
+                    <Input id="best_season" name="best_season" maxLength={80} placeholder="Primavera" />
                   </div>
 
                   <div>
                     <Label htmlFor="climate">Clima</Label>
-                    <Input
-                      id="climate"
-                      name="climate"
-                      maxLength={80}
-                      placeholder="Mediterráneo"
-                    />
+                    <Input id="climate" name="climate" maxLength={80} placeholder="Mediterráneo" />
                   </div>
 
                   <div>
                     <Label htmlFor="language">Idioma</Label>
-                    <Input
-                      id="language"
-                      name="language"
-                      maxLength={80}
-                    />
+                    <Input id="language" name="language" maxLength={80} />
                   </div>
 
                   <div>
                     <Label htmlFor="currency">Moneda</Label>
-                    <Input
-                      id="currency"
-                      name="currency"
-                      maxLength={40}
-                      placeholder="EUR"
-                    />
+                    <Input id="currency" name="currency" maxLength={40} placeholder="EUR" />
                   </div>
 
                   <div>
                     <Label htmlFor="cost_level">Coste</Label>
-                    <Input
-                      id="cost_level"
-                      name="cost_level"
-                      maxLength={40}
-                      placeholder="Medio"
-                    />
+                    <Input id="cost_level" name="cost_level" maxLength={40} placeholder="Medio" />
                   </div>
 
                   <div>
-                    <Label htmlFor="recommended_days">
-                      Días recomendados
-                    </Label>
-                    <Input
-                      id="recommended_days"
-                      name="recommended_days"
-                      type="number"
-                      min="1"
-                      max="365"
-                    />
+                    <Label htmlFor="recommended_days">Días recomendados</Label>
+                    <Input id="recommended_days" name="recommended_days" type="number" min="1" max="365" />
                   </div>
                 </div>
 
                 <div>
                   <Label htmlFor="visibility">Visibilidad</Label>
-                  <select
-                    id="visibility"
-                    name="visibility"
-                    defaultValue="private"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="private">
-                      Privada (solo tú y usuarios invitados)
-                    </option>
-                    <option value="public">
-                      Pública (visible para cualquiera)
-                    </option>
+                  <select id="visibility" name="visibility" defaultValue="private" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                    <option value="private">Privada (solo tú y usuarios invitados)</option>
+                    <option value="public">Pública (visible para cualquiera)</option>
                   </select>
                 </div>
 
                 <div>
                   <Label htmlFor="relevance">Categoría</Label>
-                  <select
-                    id="relevance"
-                    name="relevance"
-                    defaultValue="otros"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
+                  <select id="relevance" name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                     {RELEVANCE_VALUES.map((v) => (
-                      <option key={v} value={v}>
-                        {RELEVANCE_LABEL_SINGULAR[v]}
-                      </option>
+                      <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
                     ))}
                   </select>
                 </div>
 
-                <Button type="submit" className="w-full">
-                  Añadir ciudad
-                </Button>
+                <Button type="submit" className="w-full">Añadir ciudad</Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -517,23 +449,11 @@ function CitiesPage() {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por ciudad, país o año…"
-            className="pl-9"
-          />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por ciudad, país o año…" className="pl-9" />
         </div>
 
-        <Select
-          value={sortBy}
-          onValueChange={(v) =>
-            setSortBy(v as "date" | "country" | "city")
-          }
-        >
-          <SelectTrigger className="sm:w-56">
-            <SelectValue />
-          </SelectTrigger>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "country" | "city")}>
+          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
 
           <SelectContent>
             <SelectItem value="city">Ordenar por ciudad</SelectItem>
@@ -547,9 +467,7 @@ function CitiesPage() {
         <div className="space-y-10">
           {groups.map((group) => (
             <section key={group.key}>
-              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">
-                {group.label}
-              </h2>
+              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
 
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((c: any) => {
@@ -564,90 +482,43 @@ function CitiesPage() {
                       className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
                       {coverPath ? (
-                        <HeicImage
-                          storagePath={coverPath}
-                          alt={c.name}
-                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
-                        />
+                        <HeicImage storagePath={coverPath} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
                       ) : c.cover_url ? (
-                        <img
-                          src={c.cover_url}
-                          alt={c.name}
-                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
-                        />
+                        <img src={c.cover_url} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
                       ) : null}
 
                       {hasCover && (
                         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/60 to-ink/30" />
                       )}
 
-                      <div
-                        className={relative z-10 ${
-                          hasCover
-                            ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
-                            : ""
-                        }}
-                      >
-                        <h3 className="font-display text-2xl font-semibold">
-                          {c.name}
-                        </h3>
+                      <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
+                        <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
 
-                        <p
-                          className={mt-0.5 flex items-center gap-1 text-sm ${
-                            hasCover
-                              ? "text-cream/85"
-                              : "text-muted-foreground"
-                          }}
-                        >
-                          <MapPin className="h-3.5 w-3.5" />
-                          {c.country}
+                        <p className={`mt-0.5 flex items-center gap-1 text-sm ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
+                          <MapPin className="h-3.5 w-3.5" />{c.country}
                         </p>
 
                         {c.description && (
-                          <p
-                            className={mt-3 text-sm line-clamp-3 ${
-                              hasCover
-                                ? "text-cream/90"
-                                : "text-foreground/80"
-                            }}
-                          >
+                          <p className={`mt-3 text-sm line-clamp-3 ${hasCover ? "text-cream/90" : "text-foreground/80"}`}>
                             {c.description}
                           </p>
                         )}
 
-                        <div
-                          className={mt-4 grid grid-cols-2 gap-2 text-xs ${
-                            hasCover
-                              ? "text-cream/85"
-                              : "text-muted-foreground"
-                          }}
-                        >
+                        <div className={`mt-4 grid grid-cols-2 gap-2 text-xs ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
                           {c.best_season && (
-                            <span className="flex items-center gap-1">
-                              <Sun className="h-3 w-3" />
-                              {c.best_season}
-                            </span>
+                            <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>
                           )}
 
                           {c.currency && (
-                            <span className="flex items-center gap-1">
-                              <Coins className="h-3 w-3" />
-                              {c.currency}
-                            </span>
+                            <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>
                           )}
 
                           {c.language && (
-                            <span className="flex items-center gap-1">
-                              <Languages className="h-3 w-3" />
-                              {c.language}
-                            </span>
+                            <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>
                           )}
 
                           {c.recommended_days && (
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {c.recommended_days} días
-                            </span>
+                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>
                           )}
                         </div>
                       </div>
@@ -662,12 +533,9 @@ function CitiesPage() {
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <MapPin className="mx-auto h-10 w-10 text-muted-foreground" />
 
-          <p className="mt-4 text-muted-foreground">
-            Aún no has añadido ciudades.
-          </p>
+          <p className="mt-4 text-muted-foreground">Aún no has añadido ciudades.</p>
         </div>
       )}
     </div>
   );
 }
-
