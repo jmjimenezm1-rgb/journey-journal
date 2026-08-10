@@ -87,7 +87,7 @@ function TripsPage() {
 
     try {
       const res = await importTripsFromExcel(f);
-      toast.success(${res.trips} viajes y ${res.cities} ciudades importados);
+      toast.success(`${res.trips} viajes y ${res.cities} ciudades importados`);
       qc.invalidateQueries({ queryKey: ["trips"] });
       qc.invalidateQueries({ queryKey: ["cities"] });
     } catch (err) {
@@ -100,9 +100,16 @@ function TripsPage() {
   const { data: trips, isLoading } = useQuery({
     queryKey: ["trips"],
     queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return [];
+
       const { data, error } = await supabase
         .from("trips")
         .select("*")
+        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -588,7 +595,7 @@ function TripsPage() {
                       <div className="relative z-10 flex h-full flex-col justify-between p-5 text-cream">
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className={inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}}
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}
                           >
                             {STATUS_LABEL[t.status]}
                           </span>
@@ -634,5 +641,3 @@ function TripsPage() {
     </div>
   );
 }
-
-
