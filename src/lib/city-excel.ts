@@ -30,7 +30,7 @@ export async function exportCitiesToExcel() {
   const [{ data: places }, { data: rests }, { data: hotels }] = await Promise.all([
     supabase.from("places").select("city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
     supabase.from("restaurants").select("city_id,name,cuisine,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
-    supabase.from("hotels").select("city_id,name,address,google_maps_url,notes,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
+    supabase.from("hotels").select("city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
   ]);
   const rows: CityRow[] = [];
   const empty = { nombre_item: "", categoria: "", direccion: "", url_google_maps: "", visitado: "", visibilidad: "", relevancia: "", calificacion_google: "", telefono: "", sitio_web: "" };
@@ -86,7 +86,7 @@ export async function exportCitiesToExcel() {
         categoria: "", 
         direccion: h.address ?? "", 
         url_google_maps: h.google_maps_url ?? "",
-        visitado: h.visited ?? false,
+        visitado: "VERDADERO",
         visibilidad: h.visibility ?? "",
         relevancia: h.relevance ?? "",
         calificacion_google: h.google_rating ?? "",
@@ -513,7 +513,6 @@ export async function importCitiesFromExcel(
           address,
           google_maps_url: googleMapsUrl,
           notes: description,
-          visited,
           visibility,
           relevance,
           google_rating: googleRating,
@@ -545,7 +544,6 @@ export async function importCitiesFromExcel(
                 address,
                 google_maps_url: googleMapsUrl,
                 notes: description,
-                visited,
                 visibility,
                 relevance,
                 google_rating: googleRating,
