@@ -81,7 +81,7 @@ export async function exportCitiesToExcel() {
       rows.push({ 
         tipo: "hotel", 
         ...base, 
-        descripcion: h.description ?? "",
+        descripcion: h.notes ?? "",
         nombre_item: h.name ?? "", 
         categoria: "", 
         direccion: h.address ?? "", 
