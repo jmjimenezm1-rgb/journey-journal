@@ -200,9 +200,13 @@ function PublicCitiesPage() {
                               alt={c.name}
                               className="h-full w-full object-cover"
                             />
-                          ) : (
-                            {c.cover_url}
-                          )}
+                          ) : c.cover_url ? (
+                            <img
+                              src={c.cover_url}
+                              alt={c.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
                         </div>
                       )}
 
