@@ -166,12 +166,14 @@ function GalleryPage() {
 
   const { data: photos } = useQuery({
     queryKey: ["photos-all"],
-    queryFn: async () => (await supabase.from("photos").select("*").order("created_at", { ascending: false })).data ?? [],
+    enabled: !!userId,
+    queryFn: async () => (await supabase.from("photos").select("*").eq("user_id", userId!).order("created_at", { ascending: false })).data ?? [],
   });
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
-    queryFn: async () => (await supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false })).data ?? [],
+    enabled: !!userId,
+    queryFn: async () => (await supabase.from("instagram_embeds").select("*").eq("user_id", userId!).order("created_at", { ascending: false })).data ?? [],
   });
 
   const { data: favorites } = useQuery({
