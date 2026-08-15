@@ -48,8 +48,11 @@ function MapPage() {
   const { data: tripCityIds } = useQuery({
     queryKey: ["trip-city-ids", tripFilter],
     enabled: !!tripFilter,
-    queryFn: async () =>
-      (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("trip_cities").select("city_id").eq("user_id", user.id).eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [];
+    },
   });
 
   const { data: cities, refetch: refetchCities } = useQuery({
