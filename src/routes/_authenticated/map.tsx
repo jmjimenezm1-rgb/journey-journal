@@ -58,7 +58,9 @@ function MapPage() {
   const { data: cities, refetch: refetchCities } = useQuery({
     queryKey: ["cities-map", tripFilter, cityFilter, tripCityIds],
     queryFn: async () => {
-      let q = supabase.from("cities").select("id,name,country,lat,lng");
+        const {data: { user }} = await supabase.auth.getUser();
+        if (!user) return [];
+      let q = supabase.from("cities").select("id,name,country,lat,lng").eq("user_id", user.id);
       if (cityFilter) q = q.eq("id", cityFilter);
       else if (tripFilter) {
         if (!tripCityIds || tripCityIds.length === 0) return [];
