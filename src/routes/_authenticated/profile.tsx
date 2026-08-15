@@ -152,7 +152,7 @@ function ProfilePage() {
 function CityField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   const { data: cities } = useQuery({
     queryKey: ["profile-city-options"],
-    queryFn: async () => (await supabase.from("cities").select("name,country").order("name")).data ?? [],
+    queryFn: async () => (await supabase.from("cities").select("name,country").eq("user_id", user.id).order("name")).data ?? [],
   });
   return (
     <div>
@@ -186,13 +186,15 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   const { data } = useQuery({
     queryKey: ["profile-dashboard"],
     queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
       const [cities, trips, favs, places, rests, hotels] = await Promise.all([
-        supabase.from("cities").select("id,name,country,dias,relevance"),
-        supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance"),
-        supabase.from("user_favorites").select("target_type,target_id"),
-        supabase.from("places").select("id,name,city_id,relevance"),
-        supabase.from("restaurants").select("id,name,city_id,relevance"),
-        supabase.from("hotels").select("id,name,city_id,relevance"),
+        supabase.from("cities").select("id,name,country,dias,relevance").eq("user_id", user.id),
+        supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("user_id", user.id),
+        supabase.from("user_favorites").select("target_type,target_id").eq("user_id", user.id),
+        supabase.from("places").select("id,name,city_id,relevance").eq("user_id", user.id),
+        supabase.from("restaurants").select("id,name,city_id,relevance").eq("user_id", user.id),
+        supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
       return {
         cities: cities.data ?? [], trips: trips.data ?? [], favs: favs.data ?? [],
