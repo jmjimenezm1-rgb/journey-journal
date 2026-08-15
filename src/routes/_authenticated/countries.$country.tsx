@@ -156,12 +156,18 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
     if (daysB !== daysA) { return daysB - daysA;}
     return a.name.localeCompare(b.name);
   });
-  return (
+   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm">
+      <table className="w-full table-fixed text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Ciudad</th><th className="p-3 text-right">Días</th><th className="p-3 text-right">%</th><th className="p-3 text-right">Ir a</th></tr>
+          <tr>
+            <th className="px-2 py-2">Ciudad</th>
+            <th className="w-24 px-2 py-2 text-right">Días</th>
+            <th className="w-20 px-2 py-2 text-right">%</th>
+            <th className="w-24 px-2 py-2 text-right"></th>
+          </tr>
         </thead>
+
         <tbody>
           {sortedCities.map((c) => (
             <CityRow key={c.id} country={country} city={c} stop={stop} days={dayMap.get(c.id) ?? 0} lived={lived} />
@@ -174,23 +180,56 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
 
 function CityRow({ country, city: c, stop, days, lived }: { country: string; city: City; stop: (e: React.MouseEvent) => void; days: number; lived: number | null }) {
   const navigate = useNavigate();
-  return (
+ return (
     <tr
       className="cursor-pointer border-t border-border/60 hover:bg-secondary/40"
       onClick={() => navigate({ to: "/cities/$id", params: { id: c.id } })}
     >
-      <td className="p-3 font-medium">{c.name}</td>
-      <td className="p-3 text-right tabular-nums">{days ? days.toLocaleString() : "—"}</td>
-      <td className="p-3 text-right tabular-nums text-muted-foreground">{days ? pct(days, lived) : "—"}</td>
-      <td className="p-3 text-right">
-        <div className="inline-flex gap-1">
-          <Link onClick={stop} to="/countries/$country/cities/$cityId" params={{ country, cityId: c.id }} search={{ tab: "sites" } as any} title="Lugares, hoteles y restaurantes" aria-label="Sitios" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+      <td className="px-2 py-2 font-medium">
+        <div className="truncate">{c.name}</div>
+      </td>
+
+      <td className="w-24 px-2 py-2 text-right tabular-nums">
+        {days ? days.toLocaleString() : "—"}
+      </td>
+
+      <td className="w-20 px-2 py-2 text-right tabular-nums text-muted-foreground">
+        {days ? pct(days, lived) : "—"}
+      </td>
+
+      <td className="w-24 px-2 py-2 text-right">
+        <div className="inline-flex items-center gap-0.5">
+          <Link
+            onClick={stop}
+            to="/countries/$country/cities/$cityId"
+            params={{ country, cityId: c.id }}
+            search={{ tab: "sites" } as any}
+            title="Lugares, hoteles y restaurantes"
+            aria-label="Sitios"
+            className="rounded-md p-1 text-primary hover:bg-secondary"
+          >
             <Landmark className="h-4 w-4" />
           </Link>
-          <Link onClick={stop} to="/gallery" search={{ city: c.id } as any} title="Galería de fotos de la ciudad" aria-label="Galería" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+
+          <Link
+            onClick={stop}
+            to="/gallery"
+            search={{ city: c.id } as any}
+            title="Galería de fotos de la ciudad"
+            aria-label="Galería"
+            className="rounded-md p-1 text-primary hover:bg-secondary"
+          >
             <ImageIcon className="h-4 w-4" />
           </Link>
-          <Link onClick={stop} to="/map" search={{ city: c.id } as any} title="Ver en el mapa" aria-label="Mapa" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+
+          <Link
+            onClick={stop}
+            to="/map"
+            search={{ city: c.id } as any}
+            title="Ver en el mapa"
+            aria-label="Mapa"
+            className="rounded-md p-1 text-primary hover:bg-secondary"
+          >
             <MapIcon className="h-4 w-4" />
           </Link>
         </div>
@@ -198,6 +237,7 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
     </tr>
   );
 }
+
 
 function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
