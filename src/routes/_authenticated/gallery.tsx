@@ -164,16 +164,24 @@ function GalleryPage() {
     queryFn: () => fetchSites(),
   });
 
+ 
+
   const { data: photos } = useQuery({
     queryKey: ["photos-all"],
-    enabled: !!userId,
-    queryFn: async () => (await supabase.from("photos").select("*").eq("user_id", userId!).order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () => {
+             const { data: { user } } = await supabase.auth.getUser();
+             if (!user) return [];
+             return (await supabase.from("photos").select("*").eq("user_id", user.id).order("created_at", { ascending: false })).data ?? [];
+            }
   });
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
-    enabled: !!userId,
-    queryFn: async () => (await supabase.from("instagram_embeds").select("*").eq("user_id", userId!).order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return [];
+        return  (await supabase.from("instagram_embeds").select("*").eq("user_id", user.id).order("created_at", { ascending: false })).data ?? [];ç
+    }
   });
 
   const { data: favorites } = useQuery({
