@@ -88,7 +88,8 @@ function CountriesPage() {
         lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
         lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
       }))
-      .sort((a, b) => a.country.localeCompare(b.country));
+      //.sort((a, b) => a.country.localeCompare(b.country));
+        .sort((a, b) => b.trips - a.trips);
   }, [trips, cities, profile]);
 
   return (
