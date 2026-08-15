@@ -83,6 +83,12 @@ function CitiesPage() {
     if (excelRef.current) excelRef.current.value = "";
   };
 
+ const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) return [];
+  
   const { data: cities } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
