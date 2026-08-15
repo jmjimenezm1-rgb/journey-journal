@@ -41,8 +41,8 @@ function CountriesPage() {
     //queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
      queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return null;
-      return (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion").eq("user_id", user.id)).data ?? [],
+      if (!user) return [];
+      return (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion").eq("user_id", user.id)).data ?? [];
     },
   });
   const { data: cities } = useQuery({
