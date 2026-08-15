@@ -47,7 +47,12 @@ function CountriesPage() {
   });
   const { data: cities } = useQuery({
     queryKey: ["countries-cities"],
-    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
+    //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
+     queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("user_id", user.id)).data ?? [];
+    },
   });
   const { data: profile } = useQuery({
     queryKey: ["profile-basics"],
