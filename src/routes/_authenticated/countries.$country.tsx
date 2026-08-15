@@ -58,7 +58,7 @@ function CountryDetail() {
   const { data: trips } = useQuery({
     queryKey: ["country-trips", country],
     queryFn: async () =>
-      ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country])).data ?? []) as any[],
+      ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).order("start_date", { ascending: true })).data ?? []) as any[],
   });
 
   const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
