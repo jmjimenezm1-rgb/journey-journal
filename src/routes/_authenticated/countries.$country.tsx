@@ -35,15 +35,23 @@ function CountryDetail() {
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
-  const { data: cities } = useQuery({
+const { data: cities } = useQuery({
     queryKey: ["country-cities", country],
-    queryFn: async () =>
-      ((await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country)).data ?? []) as City[],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country).eq("user_id", user.id)).data ?? [] as City[];
+      },
   });
 
   const { data: allCities } = useQuery({
     queryKey: ["all-cities-days"],
-    queryFn: async () => ((await supabase.from("cities").select("id,name,country,dias")).data ?? []) as any[],
+    queryFn: async () => 
+      {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id)).data ?? [] as any[];
+      },
   });
 
   const { data: profile } = useQuery({
@@ -58,7 +66,11 @@ function CountryDetail() {
   const { data: trips } = useQuery({
     queryKey: ["country-trips", country],
     queryFn: async () =>
-      ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).order("start_date", { ascending: true })).data ?? []) as any[],
+    {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).eq("user_id", user.id).order("start_date", { ascending: true })).data ?? []) as any[],
+      },
   });
 
   const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
