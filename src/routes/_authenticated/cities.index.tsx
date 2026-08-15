@@ -89,7 +89,11 @@ function CitiesPage() {
       const { data, error } = await supabase
         .from("cities")
         .select("*")
+        .eq("user_id", user.id)
+      //si quieron mostrar las ciudades propias y las públicas incluir
+      //.or(`user_id.eq.${user.id},visibility.eq.public`)
         .order("name");
+
 
       if (error) throw error;
 
