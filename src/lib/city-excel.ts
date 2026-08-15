@@ -39,7 +39,7 @@ export async function exportCitiesToExcel() {
       tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
       descripcion: c.description ?? "", url_google: c.google_maps_url ?? "",
       mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
-      dias: c.dias ?? "", nombre_item: c.name ??,
+      dias: c.dias ?? "", nombre_item: c.name ?? "",
       ...empty,
     });
     const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "", dias: "" };
