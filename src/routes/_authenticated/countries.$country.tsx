@@ -64,14 +64,27 @@ const { data: cities } = useQuery({
   });
 
   const { data: trips } = useQuery({
-    queryKey: ["country-trips", country],
-    queryFn: async () =>
-    {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
-      return ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).eq("user_id", user.id).order("start_date", { ascending: true })).data ?? []) as any[],
-      },
-  });
+  queryKey: ["country-trips", country],
+  enabled: !!country,
+  queryFn: async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) return [];
+
+    const { data } = await supabase
+      .from("trips")
+      .select(
+        "id,name,status,start_date,end_date,countries,medio_transporte_principal"
+      )
+      .contains("countries", [country])
+      .eq("user_id", user.id)
+      .order("start_date", { ascending: true });
+
+    return (data ?? []) as any[];
+  },
+});
 
   const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
 
