@@ -49,10 +49,12 @@ function Dashboard() {
   const { data: stats } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
       const [trips, cities, photos] = await Promise.all([
-        supabase.from("trips").select("id, countries", { count: "exact" }),
-        supabase.from("cities").select("id", { count: "exact", head: true }),
-        supabase.from("photos").select("id", { count: "exact", head: true }),
+        supabase.from("trips").select("id, countries", { count: "exact" }).eq("user_id", user.id),
+        supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
       const countries = new Set<string>();
       (trips.data ?? []).forEach((t: any) => (t.countries ?? []).forEach((c: string) => countries.add(c)));
