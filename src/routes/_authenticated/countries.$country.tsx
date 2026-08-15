@@ -158,7 +158,7 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
   });
    return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full table-fixed text-sm">
+      <table className="w-full text-sm">  
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-2 py-2">Ciudad</th>
@@ -186,8 +186,10 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
       onClick={() => navigate({ to: "/cities/$id", params: { id: c.id } })}
     >
       <td className="px-2 py-2 font-medium">
-        <div className="truncate">{c.name}</div>
+        {c.name}
       </td>
+
+
 
       <td className="w-24 px-2 py-2 text-right tabular-nums">
         {days ? days.toLocaleString() : "—"}
