@@ -40,7 +40,7 @@ const { data: cities } = useQuery({
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      return (await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country).eq("user_id", user.id)).data ?? [] as City[];
+      return ((await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country).eq("user_id", user.id)).data ?? []) as City[];
       },
   });
 
@@ -50,7 +50,7 @@ const { data: cities } = useQuery({
       {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      return (await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id)).data ?? [] as any[];
+      return ((await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id)).data ?? []) as any[];
       },
   });
 
@@ -69,7 +69,7 @@ const { data: cities } = useQuery({
     {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      return (supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).eq("user_id", user.id).order("start_date", { ascending: true })).data ?? []) as any[],
+      return ((await supabase.from("trips").select("id,name,status,start_date,end_date,countries,medio_transporte_principal").contains("countries", [country]).eq("user_id", user.id).order("start_date", { ascending: true })).data ?? []) as any[],
       },
   });
 
