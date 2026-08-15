@@ -149,6 +149,13 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const lived = daysLived(profile);
   const dayMap = cityDaysMap(allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })), profile);
+  const sortedCities = [...cities].sort((a, b) => 
+  {
+    const daysA = dayMap.get(a.id) ?? 0;
+    const daysB = dayMap.get(b.id) ?? 0;
+    if (daysB !== daysA) { return daysB - daysA;}
+    return a.name.localeCompare(b.name);
+  });
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
@@ -156,7 +163,7 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
           <tr><th className="p-3">Ciudad</th><th className="p-3 text-right">Días</th><th className="p-3 text-right">%</th><th className="p-3 text-right">Ir a</th></tr>
         </thead>
         <tbody>
-          {cities.map((c) => (
+          {sortedCities.map((c) => (
             <CityRow key={c.id} country={country} city={c} stop={stop} days={dayMap.get(c.id) ?? 0} lived={lived} />
           ))}
         </tbody>
