@@ -33,13 +33,14 @@ export async function exportCitiesToExcel() {
     supabase.from("hotels").select("city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
   ]);
   const rows: CityRow[] = [];
-  const empty = { categoria: "", direccion: "", url_google_maps: "", visitado: "", visibilidad: "", relevancia: "", calificacion_google: "", telefono: "", sitio_web: "" };
+  const empty = { categoria: "", visitado: "", calificacion_google: "", telefono: "", sitio_web: "" };
   for (const c of cities as any[]) {
     rows.push({
       tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
       descripcion: c.description ?? "", url_google: c.google_maps_url ?? "",
       mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
-      dias: c.dias ?? "", nombre_item: c.name ?? "",
+      dias: c.dias ?? "", nombre_item: c.name ?? "",  direccion: c.adress ?? "", 
+      url_google_maps: c.google_maps_url ?? "",  visibilidad: c.visibility ?? "", relevancia: c.relevance ?? "",
       ...empty,
     });
     const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "", dias: "" };
