@@ -8,9 +8,6 @@ import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, ExternalLink } fro
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { fetchSites, SITE_KIND_LABEL, type Site } from "@/lib/sites";
 
-console.log("TAB ACTUAL", tab);
-console.log("URL", window.location.href);
-
 export const Route = createFileRoute("/_authenticated/countries/$country/cities/$cityId")({
   head: ({ params }) => ({
     meta: [
