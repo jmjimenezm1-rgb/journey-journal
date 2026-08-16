@@ -32,7 +32,7 @@ function CountryCityDetail() {
 
  const { data: city } = useQuery({
     queryKey: ["cc-city", cityId],
-    queryFn: async () => (await supabase.from("places").select("id,name,category,lat,lng").eq("city_id", cityId).maybeSingle()).data,
+    queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng").eq("id", cityId).maybeSingle()).data,
   });
 
   const { data: sites } = useQuery({
