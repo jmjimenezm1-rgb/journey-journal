@@ -34,7 +34,7 @@ function PublicGalleryPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("photos")
-        .select("id,storage_path,caption,category")
+        .select("id,storage_path,caption,category,site_name,city_name,country")
         .eq("visibility", "public")
         .order("created_at", { ascending: false })
         .limit(200);
@@ -163,31 +163,45 @@ function PublicGalleryPage() {
         ) : visiblePhotos.length > 0 ? (
           <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
 
-            {visiblePhotos.map((p: any) => (
-              <div
-                key={p.id}
-                className="block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
-              >
-                <HeicImage
-                  storagePath={p.storage_path}
-                  alt={p.caption ?? ""}
-                  className="block w-full h-auto"
-                />
+{visiblePhotos.map((p: any) => {
+  const meta = [
+    p.site_name,
+    p.city_name,
+    p.country,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-                {p.caption && (
-                  <p className="p-3 text-sm line-clamp-2">
-                    {p.caption}
-                  </p>
-                )}
+  return (
+    <div
+      key={p.id}
+      className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
+    >
+      <HeicImage
+        storagePath={p.storage_path}
+        alt={p.caption ?? ""}
+        className="block w-full h-auto"
+      />
 
-                {p.category && (
-                  <p className="px-3 pb-3 text-xs text-muted-foreground">
-                    {p.category}
-                  </p>
-                )}
-              </div>
-            ))}
+      {(p.caption || meta) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+          {p.caption && (
+            <p className="line-clamp-2 text-[11px] leading-tight">
+              {p.caption}
+            </p>
+          )}
 
+          {meta && (
+            <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">
+              {meta}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+})}
+            
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-border p-16 text-center">
