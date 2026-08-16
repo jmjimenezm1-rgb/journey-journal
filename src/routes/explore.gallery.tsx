@@ -70,6 +70,31 @@ function PublicGalleryPage() {
 
   const [query, setQuery] = useState("");
 
+  const q = query.trim().toLowerCase();
+
+  if (q) {
+    out = out.filter((p: any) => {
+      return (
+        (p.caption ?? "")
+          .toLowerCase()
+          .includes(q) ||
+
+        (p.site_name ?? "")
+          .toLowerCase()
+          .includes(q) ||
+
+        (p.city_name ?? "")
+          .toLowerCase()
+          .includes(q) ||
+
+        (p.country ?? "")
+          .toLowerCase()
+          .includes(q)
+      );
+    });
+  }
+
+
   const [sortBy, setSortBy] = useState<
   "city" | "country"
   >("country");
