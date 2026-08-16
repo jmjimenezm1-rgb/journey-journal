@@ -74,7 +74,7 @@ function Index() {
             { icon: Map, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
             { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
             { icon: Camera, bg: bgGallery, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
-            { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
+           // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
           ].map((f) => (
             <Link
               key={f.title}
