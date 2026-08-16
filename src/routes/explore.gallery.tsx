@@ -1,12 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
-import { Camera } from "lucide-react";
+
+import {
+  Camera,
+  Search,
+} from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/explore/gallery")({
-  head: () => ({ meta: [{ title: "Galería pública · Atlas" }] }),
+  head: () => ({
+    meta: [{ title: "Galería pública · Atlas" }],
+  }),
   ssr: false,
   component: PublicGalleryPage,
 });
@@ -21,38 +38,174 @@ function PublicGalleryPage() {
         .eq("visibility", "public")
         .order("created_at", { ascending: false })
         .limit(200);
+
       if (error) throw error;
+
       return data ?? [];
     },
   });
+
+  const [query, setQuery] = useState("");
+
+  const [sortBy, setSortBy] = useState<
+    "caption" | "category"
+  >("caption");
+
+  const visiblePhotos = useMemo(() => {
+    let out = [...(photos ?? [])];
+
+    const q = query.trim().toLowerCase();
+
+    if (q) {
+      out = out.filter((p: any) => {
+        return (
+          (p.caption ?? "")
+            .toLowerCase()
+            .includes(q) ||
+          (p.category ?? "")
+            .toLowerCase()
+            .includes(q)
+        );
+      });
+    }
+
+    return out.slice().sort((a: any, b: any) => {
+      if (sortBy === "category") {
+        return (
+          (a.category ?? "").localeCompare(
+            b.category ?? "",
+            "es",
+            { sensitivity: "base" }
+          ) ||
+          (a.caption ?? "").localeCompare(
+            b.caption ?? "",
+            "es",
+            { sensitivity: "base" }
+          )
+        );
+      }
+
+      return (a.caption ?? "").localeCompare(
+        b.caption ?? "",
+        "es",
+        { sensitivity: "base" }
+      );
+    });
+  }, [photos, query, sortBy]);
 
   return (
     <div className="min-h-screen bg-background">
       <div className="bg-ink">
         <SiteHeader />
+
         <div className="container mx-auto px-6 pb-12 pt-28">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
-          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">Galería pública</h1>
-          <p className="mt-3 max-w-2xl text-cream/75">Fotografías compartidas por nuestros viajeros.</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
+            Explora
+          </p>
+
+          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
+            Galería pública
+          </h1>
+
+          <p className="mt-3 max-w-2xl text-cream/75">
+            Fotografías compartidas por nuestros viajeros.
+          </p>
         </div>
       </div>
+
       <main className="container mx-auto px-6 py-12">
+
+        <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-center">
+
+          <div className="relative min-w-0 flex-1">
+
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por descripción o categoría..."
+              className="pl-9"
+            />
+
+          </div>
+
+          <Select
+            value={sortBy}
+            onValueChange={(v) =>
+              setSortBy(v as "caption" | "category")
+            }
+          >
+            <SelectTrigger className="sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+
+            <SelectContent>
+
+              <SelectItem value="caption">
+                Ordenar por descripción
+              </SelectItem>
+
+              <SelectItem value="category">
+                Ordenar por categoría
+              </SelectItem>
+
+            </SelectContent>
+
+          </Select>
+
+        </div>
+
         {isLoading ? (
-          <p className="text-muted-foreground">Cargando…</p>
-        ) : photos && photos.length > 0 ? (
+          <p className="text-muted-foreground">
+            Cargando…
+          </p>
+        ) : visiblePhotos.length > 0 ? (
           <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
-            {photos.map((p: any) => (
-              <div key={p.id} className="block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid">
-                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="block w-full h-auto" />
-                {p.caption && <p className="p-3 text-sm line-clamp-2">{p.caption}</p>}
+
+            {visiblePhotos.map((p: any) => (
+              <div
+                key={p.id}
+                className="block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
+              >
+                <HeicImage
+                  storagePath={p.storage_path}
+                  alt={p.caption ?? ""}
+                  className="block w-full h-auto"
+                />
+
+                {p.caption && (
+                  <p className="p-3 text-sm line-clamp-2">
+                    {p.caption}
+                  </p>
+                )}
+
+                {p.category && (
+                  <p className="px-3 pb-3 text-xs text-muted-foreground">
+                    {p.category}
+                  </p>
+                )}
               </div>
             ))}
+
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-border p-16 text-center">
+
             <Camera className="mx-auto h-10 w-10 text-muted-foreground" />
-            <p className="mt-4 text-muted-foreground">Aún no hay fotografías públicas.</p>
-            <Link to="/login" search={{ mode: "signup" }} className="mt-4 inline-block text-sm font-medium text-primary underline">Sube la primera</Link>
+
+            <p className="mt-4 text-muted-foreground">
+              No se han encontrado fotografías que coincidan con tu búsqueda.
+            </p>
+
+            <Link
+              to="/login"
+              search={{ mode: "signup" }}
+              className="mt-4 inline-block text-sm font-medium text-primary underline"
+            >
+              Sube la primera
+            </Link>
+
           </div>
         )}
       </main>
