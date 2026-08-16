@@ -48,51 +48,81 @@ function PublicGalleryPage() {
   const [query, setQuery] = useState("");
 
   const [sortBy, setSortBy] = useState<
-    "caption" | "category"
-  >("caption");
+  "city" | "country"
+  >("country");
 
   const visiblePhotos = useMemo(() => {
-    let out = [...(photos ?? [])];
+  let out = [...(photos ?? [])];
 
-    const q = query.trim().toLowerCase();
+  const q = query.trim().toLowerCase();
 
-    if (q) {
-      out = out.filter((p: any) => {
-        return (
-          (p.caption ?? "")
-            .toLowerCase()
-            .includes(q) ||
-          (p.category ?? "")
-            .toLowerCase()
-            .includes(q)
-        );
-      });
-    }
+  if (q) {
+    out = out.filter((p: any) => {
+      return (
+        (p.caption ?? "")
+          .toLowerCase()
+          .includes(q) ||
 
-    return out.slice().sort((a: any, b: any) => {
-      if (sortBy === "category") {
-        return (
-          (a.category ?? "").localeCompare(
-            b.category ?? "",
-            "es",
-            { sensitivity: "base" }
-          ) ||
-          (a.caption ?? "").localeCompare(
-            b.caption ?? "",
-            "es",
-            { sensitivity: "base" }
-          )
-        );
-      }
+        (p.site_name ?? "")
+          .toLowerCase()
+          .includes(q) ||
 
-      return (a.caption ?? "").localeCompare(
-        b.caption ?? "",
-        "es",
-        { sensitivity: "base" }
+        (p.city_name ?? "")
+          .toLowerCase()
+          .includes(q) ||
+
+        (p.country ?? "")
+          .toLowerCase()
+          .includes(q)
       );
     });
-  }, [photos, query, sortBy]);
+  }
 
+  return out.slice().sort((a: any, b: any) => {
+    if (sortBy === "city") {
+      return (
+        (a.city_name ?? "").localeCompare(
+          b.city_name ?? "",
+          "es",
+          { sensitivity: "base" }
+        ) ||
+
+        (a.country ?? "").localeCompare(
+          b.country ?? "",
+          "es",
+          { sensitivity: "base" }
+        ) ||
+
+        (a.site_name ?? "").localeCompare(
+          b.site_name ?? "",
+          "es",
+          { sensitivity: "base" }
+        )
+      );
+    }
+
+    return (
+      (a.country ?? "").localeCompare(
+        b.country ?? "",
+        "es",
+        { sensitivity: "base" }
+      ) ||
+
+      (a.city_name ?? "").localeCompare(
+        b.city_name ?? "",
+        "es",
+        { sensitivity: "base" }
+      ) ||
+
+      (a.site_name ?? "").localeCompare(
+        b.site_name ?? "",
+        "es",
+        { sensitivity: "base" }
+      )
+    );
+  });
+}, [photos, query, sortBy]);
+  
   return (
     <div className="min-h-screen bg-background">
       <div className="bg-ink">
@@ -124,36 +154,36 @@ function PublicGalleryPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por descripción o categoría..."
+              placeholder="Buscar por descripción, sitio, ciudad o país..."
               className="pl-9"
             />
 
           </div>
 
-          <Select
-            value={sortBy}
-            onValueChange={(v) =>
-              setSortBy(v as "caption" | "category")
-            }
-          >
-            <SelectTrigger className="sm:w-56">
-              <SelectValue />
-            </SelectTrigger>
+<Select
+  value={sortBy}
+  onValueChange={(v) =>
+    setSortBy(v as "city" | "country")
+  }
+>
+  <SelectTrigger className="sm:w-56">
+    <SelectValue />
+  </SelectTrigger>
 
-            <SelectContent>
+  <SelectContent>
 
-              <SelectItem value="caption">
-                Ordenar por descripción
-              </SelectItem>
+    <SelectItem value="country">
+      Ordenar por país
+    </SelectItem>
 
-              <SelectItem value="category">
-                Ordenar por categoría
-              </SelectItem>
+    <SelectItem value="city">
+      Ordenar por ciudad
+    </SelectItem>
 
-            </SelectContent>
+  </SelectContent>
 
-          </Select>
-
+</Select>
+          
         </div>
 
         {isLoading ? (
