@@ -27,6 +27,16 @@ export const Route = createFileRoute("/_authenticated/countries/$country/cities/
 function CountryCityDetail() {
   const { country, cityId } = Route.useParams();
   const { tab } = Route.useSearch();
+
+console.log("CITY DETAIL",
+{
+country,
+cityId,
+tab,
+url: window.location.href
+}
+);
+  
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
