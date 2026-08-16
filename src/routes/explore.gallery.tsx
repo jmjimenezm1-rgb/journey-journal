@@ -29,21 +29,44 @@ export const Route = createFileRoute("/explore/gallery")({
 });
 
 function PublicGalleryPage() {
-  const { data: photos, isLoading } = useQuery({
-    queryKey: ["public-photos"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("photos")
-        .select("id,storage_path,caption,category,site_name,city_name,country")
-        .eq("visibility", "public")
-        .order("created_at", { ascending: false })
-        .limit(200);
+    const { data: photos, isLoading } = useQuery({
+  queryKey: ["public-photos", query],
 
-      if (error) throw error;
+  queryFn: async () => {
+    let request = supabase
+      .from("photos")
+      .select(`
+        id,
+        storage_path,
+        caption,
+        category,
+        site_name,
+        city_name,
+        country
+      `)
+      .eq("visibility", "public");
 
-      return data ?? [];
-    },
-  });
+    const q = query.trim();
+
+    if (q) {
+      request = request.or(
+        `caption.ilike.%${q}%,
+         site_name.ilike.%${q}%,
+         city_name.ilike.%${q}%,
+         country.ilike.%${q}%`
+          .replace(/\s+/g, "")
+      );
+    }
+
+    const { data, error } = await request
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error) throw error;
+
+    return data ?? [];
+  },
+});
 
   const [query, setQuery] = useState("");
 
@@ -53,31 +76,7 @@ function PublicGalleryPage() {
 
   const visiblePhotos = useMemo(() => {
   let out = [...(photos ?? [])];
-
-  const q = query.trim().toLowerCase();
-
-  if (q) {
-    out = out.filter((p: any) => {
-      return (
-        (p.caption ?? "")
-          .toLowerCase()
-          .includes(q) ||
-
-        (p.site_name ?? "")
-          .toLowerCase()
-          .includes(q) ||
-
-        (p.city_name ?? "")
-          .toLowerCase()
-          .includes(q) ||
-
-        (p.country ?? "")
-          .toLowerCase()
-          .includes(q)
-      );
-    });
-  }
-
+  
   return out.slice().sort((a: any, b: any) => {
     if (sortBy === "city") {
       return (
