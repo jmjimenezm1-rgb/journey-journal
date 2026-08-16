@@ -29,90 +29,82 @@ export const Route = createFileRoute("/explore/gallery")({
 });
 
 function PublicGalleryPage() {
-    const { data: photos, isLoading } = useQuery({
-  queryKey: ["public-photos", query],
-
-  queryFn: async () => {
-    let request = supabase
-      .from("photos")
-      .select(`
-        id,
-        storage_path,
-        caption,
-        category,
-        site_name,
-        city_name,
-        country
-      `)
-      .eq("visibility", "public");
-
-    const q = query.trim();
-
-    if (q) {
-      request = request.or(
-        `caption.ilike.%${q}%,
-         site_name.ilike.%${q}%,
-         city_name.ilike.%${q}%,
-         country.ilike.%${q}%`
-          .replace(/\s+/g, "")
-      );
-    }
-
-    const { data, error } = await request
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (error) throw error;
-
-    return data ?? [];
-  },
-});
-
   const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"city" | "country">("country");
 
-  const q = query.trim().toLowerCase();
+  const { data: photos, isLoading } = useQuery({
+    queryKey: ["public-photos", query],
+    queryFn: async () => {
+      let request = supabase
+        .from("photos")
+        .select(`
+          id,
+          storage_path,
+          caption,
+          category,
+          site_name,
+          city_name,
+          country
+        `)
+        .eq("visibility", "public");
 
-  if (q) {
-    out = out.filter((p: any) => {
-      return (
-        (p.caption ?? "")
-          .toLowerCase()
-          .includes(q) ||
+      const q = query.trim();
 
-        (p.site_name ?? "")
-          .toLowerCase()
-          .includes(q) ||
+      if (q) {
+        request = request.or(
+          `caption.ilike.%${q}%,
+           site_name.ilike.%${q}%,
+           city_name.ilike.%${q}%,
+           country.ilike.%${q}%`
+            .replace(/\s+/g, "")
+        );
+      }
 
-        (p.city_name ?? "")
-          .toLowerCase()
-          .includes(q) ||
+      const { data, error } = await request
+        .order("created_at", { ascending: false })
+        .limit(200);
 
-        (p.country ?? "")
-          .toLowerCase()
-          .includes(q)
-      );
-    });
-  }
+      if (error) throw error;
 
-
-  const [sortBy, setSortBy] = useState<
-  "city" | "country"
-  >("country");
+      return data ?? [];
+    },
+  });
 
   const visiblePhotos = useMemo(() => {
-  let out = [...(photos ?? [])];
-  
-  return out.slice().sort((a: any, b: any) => {
-    if (sortBy === "city") {
+    let out = [...(photos ?? [])];
+    
+    return out.slice().sort((a: any, b: any) => {
+      if (sortBy === "city") {
+        return (
+          (a.city_name ?? "").localeCompare(
+            b.city_name ?? "",
+            "es",
+            { sensitivity: "base" }
+          ) ||
+
+          (a.country ?? "").localeCompare(
+            b.country ?? "",
+            "es",
+            { sensitivity: "base" }
+          ) ||
+
+          (a.site_name ?? "").localeCompare(
+            b.site_name ?? "",
+            "es",
+            { sensitivity: "base" }
+          )
+        );
+      }
+
       return (
-        (a.city_name ?? "").localeCompare(
-          b.city_name ?? "",
+        (a.country ?? "").localeCompare(
+          b.country ?? "",
           "es",
           { sensitivity: "base" }
         ) ||
 
-        (a.country ?? "").localeCompare(
-          b.country ?? "",
+        (a.city_name ?? "").localeCompare(
+          b.city_name ?? "",
           "es",
           { sensitivity: "base" }
         ) ||
@@ -123,29 +115,8 @@ function PublicGalleryPage() {
           { sensitivity: "base" }
         )
       );
-    }
-
-    return (
-      (a.country ?? "").localeCompare(
-        b.country ?? "",
-        "es",
-        { sensitivity: "base" }
-      ) ||
-
-      (a.city_name ?? "").localeCompare(
-        b.city_name ?? "",
-        "es",
-        { sensitivity: "base" }
-      ) ||
-
-      (a.site_name ?? "").localeCompare(
-        b.site_name ?? "",
-        "es",
-        { sensitivity: "base" }
-      )
-    );
-  });
-}, [photos, query, sortBy]);
+    });
+  }, [photos, sortBy]);
   
   return (
     <div className="min-h-screen bg-background">
@@ -184,29 +155,29 @@ function PublicGalleryPage() {
 
           </div>
 
-<Select
-  value={sortBy}
-  onValueChange={(v) =>
-    setSortBy(v as "city" | "country")
-  }
->
-  <SelectTrigger className="sm:w-56">
-    <SelectValue />
-  </SelectTrigger>
+          <Select
+            value={sortBy}
+            onValueChange={(v) =>
+              setSortBy(v as "city" | "country")
+            }
+          >
+            <SelectTrigger className="sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
 
-  <SelectContent>
+            <SelectContent>
 
-    <SelectItem value="country">
-      Ordenar por país
-    </SelectItem>
+              <SelectItem value="country">
+                Ordenar por país
+              </SelectItem>
 
-    <SelectItem value="city">
-      Ordenar por ciudad
-    </SelectItem>
+              <SelectItem value="city">
+                Ordenar por ciudad
+              </SelectItem>
 
-  </SelectContent>
+            </SelectContent>
 
-</Select>
+          </Select>
           
         </div>
 
@@ -217,44 +188,44 @@ function PublicGalleryPage() {
         ) : visiblePhotos.length > 0 ? (
           <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
 
-{visiblePhotos.map((p: any) => {
-  const meta = [
-    p.site_name,
-    p.city_name,
-    p.country,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+            {visiblePhotos.map((p: any) => {
+              const meta = [
+                p.site_name,
+                p.city_name,
+                p.country,
+              ]
+                .filter(Boolean)
+                .join(" · ");
 
-  return (
-    <div
-      key={p.id}
-      className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
-    >
-      <HeicImage
-        storagePath={p.storage_path}
-        alt={p.caption ?? ""}
-        className="block w-full h-auto"
-      />
+              return (
+                <div
+                  key={p.id}
+                  className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
+                >
+                  <HeicImage
+                    storagePath={p.storage_path}
+                    alt={p.caption ?? ""}
+                    className="block w-full h-auto"
+                  />
 
-      {(p.caption || meta) && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
-          {p.caption && (
-            <p className="line-clamp-2 text-[11px] leading-tight">
-              {p.caption}
-            </p>
-          )}
+                  {(p.caption || meta) && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+                      {p.caption && (
+                        <p className="line-clamp-2 text-[11px] leading-tight">
+                          {p.caption}
+                        </p>
+                      )}
 
-          {meta && (
-            <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">
-              {meta}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-})}
+                      {meta && (
+                        <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">
+                          {meta}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             
           </div>
         ) : (
