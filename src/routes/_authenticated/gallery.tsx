@@ -537,12 +537,21 @@ function GalleryPage() {
           const match = (pool.length ? pool : (sites ?? [])).find((s) => s.name.toLowerCase() === siteRef.toLowerCase());
           if (match) { site_type = match.kind; site_id = match.id; site_name = match.name; }
         }
+
+        const visibility = String(
+        r.visibility ??
+        r.Visibility ??
+        r.visibilidad ??
+        r.Visibilidad ??
+        ""
+        ).trim() || null;
+        
         payload.push({
           user_id: user.id, url,
           caption: String(r.comentario ?? r.caption ?? r.Caption ?? "").trim() || null,
           taken_at, country, city_name, city_id, trip_id,
           site_type, site_id, site_name,
-          visibility: uploadVisibility,
+          visibility,
         });
       }
       if (!payload.length) { toast.error("No se encontraron filas válidas en el Excel"); return; }
