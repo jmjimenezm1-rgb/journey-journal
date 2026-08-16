@@ -230,8 +230,8 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
             onClick={stop}
             to="/countries/$country/cities/$cityId"
             params={{ country, cityId: c.id }}
-            //search={{ tab: "sites" } as any}
-            search={{tab: "sites",_force: Date.now()} as any}
+            search={{ tab: "sites" } as any}
+            //search={{tab: "sites",_force: Date.now()} as any}
             title="Lugares, hoteles y restaurantes"
             aria-label="Sitios"
             className="rounded-md p-1 text-primary hover:bg-secondary"
