@@ -42,7 +42,7 @@ export async function exportCitiesToExcel() {
         .select(
           "city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website,lat,lng"
         )
-        .in("city_id", cityIds),
+        .in("city_id", cityIds)
         .range(0, 3000),
 
       supabase
