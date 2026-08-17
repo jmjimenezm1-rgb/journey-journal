@@ -21,37 +21,95 @@ type CityRow = {
   calificacion_google: number | string;
   telefono: string;
   sitio_web: string;
+  lat: number | string;
+  lng: number | string;
 };
 
 export async function exportCitiesToExcel() {
-  const { data: cities } = await supabase.from("cities").select("*").order("name");
+  const { data: cities } = await supabase
+    .from("cities")
+    .select("*")
+    .order("name");
+
   if (!cities?.length) throw new Error("No hay ciudades que exportar");
+
   const cityIds = cities.map((c: any) => c.id);
-  const [{ data: places }, { data: rests }, { data: hotels }] = await Promise.all([
-    supabase.from("places").select("city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
-    supabase.from("restaurants").select("city_id,name,cuisine,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
-    supabase.from("hotels").select("city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website").in("city_id", cityIds),
-  ]);
+
+  const [{ data: places }, { data: rests }, { data: hotels }] =
+    await Promise.all([
+      supabase
+        .from("places")
+        .select(
+          "city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website,lat,lng"
+        )
+        .in("city_id", cityIds),
+
+      supabase
+        .from("restaurants")
+        .select(
+          "city_id,name,cuisine,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website,lat,lng"
+        )
+        .in("city_id", cityIds),
+
+      supabase
+        .from("hotels")
+        .select(
+          "city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website,lat,lng"
+        )
+        .in("city_id", cityIds),
+    ]);
+
   const rows: CityRow[] = [];
-  const empty = { categoria: "", visitado: "", calificacion_google: "", telefono: "", sitio_web: "" };
+
+  const empty = {
+    categoria: "",
+    visitado: "",
+    calificacion_google: "",
+    telefono: "",
+    sitio_web: "",
+  };
+
   for (const c of cities as any[]) {
     rows.push({
-      tipo: "ciudad", ciudad: c.name ?? "", pais: c.country ?? "",
-      descripcion: c.description ?? "", url_google: c.google_maps_url ?? "",
-      mejor_epoca: c.best_season ?? "", clima: c.climate ?? "", moneda: c.currency ?? "",
-      dias: c.dias ?? "", nombre_item: c.name ?? "",  direccion: c.adress ?? "", 
-      url_google_maps: c.google_maps_url ?? "",  visibilidad: c.visibility ?? "", relevancia: c.relevance ?? "",
+      tipo: "ciudad",
+      ciudad: c.name ?? "",
+      pais: c.country ?? "",
+      descripcion: c.description ?? "",
+      url_google: c.google_maps_url ?? "",
+      mejor_epoca: c.best_season ?? "",
+      clima: c.climate ?? "",
+      moneda: c.currency ?? "",
+      dias: c.dias ?? "",
+      nombre_item: c.name ?? "",
+      direccion: c.adress ?? c.address ?? "",
+      url_google_maps: c.google_maps_url ?? "",
+      visibilidad: c.visibility ?? "",
+      relevancia: c.relevance ?? "",
+      lat: c.lat ?? "",
+      lng: c.lng ?? "",
       ...empty,
     });
-    const base = { ciudad: c.name ?? "", pais: c.country ?? "", url_google: "", mejor_epoca: "", clima: "", moneda: "", dias: "" };
-    for (const p of (places ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ 
-        tipo: "lugar", 
-        ...base, 
+
+    const base = {
+      ciudad: c.name ?? "",
+      pais: c.country ?? "",
+      url_google: "",
+      mejor_epoca: "",
+      clima: "",
+      moneda: "",
+      dias: "",
+    };
+
+    for (const p of (places ?? []).filter(
+      (x: any) => x.city_id === c.id
+    ) as any[]) {
+      rows.push({
+        tipo: "lugar",
+        ...base,
         descripcion: p.description ?? "",
-        nombre_item: p.name ?? "", 
-        categoria: p.category ?? "", 
-        direccion: p.address ?? "", 
+        nombre_item: p.name ?? "",
+        categoria: p.category ?? "",
+        direccion: p.address ?? "",
         url_google_maps: p.google_maps_url ?? "",
         visitado: p.visited ?? false,
         visibilidad: p.visibility ?? "",
@@ -59,16 +117,21 @@ export async function exportCitiesToExcel() {
         calificacion_google: p.google_rating ?? "",
         telefono: p.phone ?? "",
         sitio_web: p.website ?? "",
+        lat: p.lat ?? "",
+        lng: p.lng ?? "",
       });
     }
-    for (const r of (rests ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ 
-        tipo: "restaurante", 
-        ...base, 
+
+    for (const r of (rests ?? []).filter(
+      (x: any) => x.city_id === c.id
+    ) as any[]) {
+      rows.push({
+        tipo: "restaurante",
+        ...base,
         descripcion: r.description ?? "",
-        nombre_item: r.name ?? "", 
-        categoria: r.cuisine ?? "", 
-        direccion: r.address ?? "", 
+        nombre_item: r.name ?? "",
+        categoria: r.cuisine ?? "",
+        direccion: r.address ?? "",
         url_google_maps: r.google_maps_url ?? "",
         visitado: r.visited ?? false,
         visibilidad: r.visibility ?? "",
@@ -76,16 +139,21 @@ export async function exportCitiesToExcel() {
         calificacion_google: r.google_rating ?? "",
         telefono: r.phone ?? "",
         sitio_web: r.website ?? "",
+        lat: r.lat ?? "",
+        lng: r.lng ?? "",
       });
     }
-    for (const h of (hotels ?? []).filter((x: any) => x.city_id === c.id) as any[]) {
-      rows.push({ 
-        tipo: "hotel", 
-        ...base, 
+
+    for (const h of (hotels ?? []).filter(
+      (x: any) => x.city_id === c.id
+    ) as any[]) {
+      rows.push({
+        tipo: "hotel",
+        ...base,
         descripcion: h.notes ?? "",
-        nombre_item: h.name ?? "", 
-        categoria: "", 
-        direccion: h.address ?? "", 
+        nombre_item: h.name ?? "",
+        categoria: "",
+        direccion: h.address ?? "",
         url_google_maps: h.google_maps_url ?? "",
         visitado: "VERDADERO",
         visibilidad: h.visibility ?? "",
@@ -93,13 +161,20 @@ export async function exportCitiesToExcel() {
         calificacion_google: h.google_rating ?? "",
         telefono: h.phone ?? "",
         sitio_web: h.website ?? "",
+        lat: h.lat ?? "",
+        lng: h.lng ?? "",
       });
     }
   }
+
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
+
   XLSX.utils.book_append_sheet(wb, ws, "Ciudades");
-  XLSX.writeFile(wb, `ciudades-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(
+    wb,
+    `ciudades-${new Date().toISOString().slice(0, 10)}.xlsx`
+  );
 }
 
 export async function importCitiesFromExcel(
@@ -134,7 +209,10 @@ export async function importCitiesFromExcel(
   };
 
   const normalizeNumber = (value: unknown): number | null => {
-    const text = String(value ?? "").trim();
+    const text = String(value ?? "")
+      .trim()
+      .replace(",", ".");
+
     if (text === "") return null;
 
     const number = Number(text);
@@ -152,7 +230,8 @@ export async function importCitiesFromExcel(
       text === "sí" ||
       text === "si" ||
       text === "yes" ||
-      text === "y"
+      text === "y" ||
+      text === "verdadero"
     );
   };
 
@@ -207,7 +286,10 @@ export async function importCitiesFromExcel(
   };
 
   const normalizeGoogleRating = (value: unknown): number => {
-    const text = String(value ?? "").trim();
+    const text = String(value ?? "")
+      .trim()
+      .replace(",", ".");
+
     if (text === "") return 0;
 
     const number = Number(text);
@@ -252,6 +334,14 @@ export async function importCitiesFromExcel(
     const rowVisibility = normalizeVisibility(r.visibilidad ?? r.visibility);
     const rowRelevance = normalizeRelevance(r.relevancia ?? r.relevance);
 
+    const rowLat = normalizeNumber(
+      r.lat ?? r.lay ?? r.latitude ?? r.latitud
+    );
+
+    const rowLng = normalizeNumber(
+      r.lng ?? r.lon ?? r.long ?? r.longitude ?? r.longitud
+    );
+
     if (tipo === "ciudad" || (!tipo && !cityId)) {
       console.log("Processing city row");
 
@@ -269,6 +359,8 @@ export async function importCitiesFromExcel(
         dias: normalizeNumber(r.dias),
         visibility: rowVisibility,
         relevance: rowRelevance,
+        lat: rowLat,
+        lng: rowLng,
       };
 
       if (!cityId) {
@@ -344,6 +436,9 @@ export async function importCitiesFromExcel(
       r.url_google_maps ?? r.url_google ?? r.url
     );
 
+    const lat = rowLat;
+    const lng = rowLng;
+
     try {
       if (tipo === "lugar" || tipo === "place") {
         const category = normalizeText(r.categoria) || "other";
@@ -362,6 +457,8 @@ export async function importCitiesFromExcel(
           google_rating: googleRating,
           phone,
           website,
+          lat,
+          lng,
         };
 
         console.log("Processing place with data:", placeData);
@@ -395,6 +492,8 @@ export async function importCitiesFromExcel(
                 google_rating: googleRating,
                 phone,
                 website,
+                lat,
+                lng,
               })
               .eq("id", existingPlace.id)
               .eq("user_id", user.id)
@@ -441,61 +540,83 @@ export async function importCitiesFromExcel(
           google_rating: googleRating,
           phone,
           website,
+          lat,
+          lng,
         };
 
         console.log("Processing restaurant with data:", restaurantData);
 
-        const { data: existingRestaurant, error: existingRestaurantError } =
-          await supabase
-            .from("restaurants")
-            .select("id")
-            .eq("user_id", user.id)
-            .eq("city_id", cityId)
-            .ilike("name", name)
-            .maybeSingle();
+        const {
+          data: existingRestaurant,
+          error: existingRestaurantError,
+        } = await supabase
+          .from("restaurants")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("city_id", cityId)
+          .ilike("name", name)
+          .maybeSingle();
 
         if (existingRestaurantError) {
-          console.error(`Error looking up restaurant ${name}:`, existingRestaurantError);
+          console.error(
+            `Error looking up restaurant ${name}:`,
+            existingRestaurantError
+          );
           continue;
         }
 
         if (existingRestaurant?.id) {
-          const { data: updatedRestaurant, error: updateRestaurantError } =
-            await supabase
-              .from("restaurants")
-              .update({
-                cuisine,
-                address,
-                google_maps_url: googleMapsUrl,
-                description,
-                visited,
-                visibility,
-                relevance,
-                google_rating: googleRating,
-                phone,
-                website,
-              })
-              .eq("id", existingRestaurant.id)
-              .eq("user_id", user.id)
-              .select("id")
-              .single();
+          const {
+            data: updatedRestaurant,
+            error: updateRestaurantError,
+          } = await supabase
+            .from("restaurants")
+            .update({
+              cuisine,
+              address,
+              google_maps_url: googleMapsUrl,
+              description,
+              visited,
+              visibility,
+              relevance,
+              google_rating: googleRating,
+              phone,
+              website,
+              lat,
+              lng,
+            })
+            .eq("id", existingRestaurant.id)
+            .eq("user_id", user.id)
+            .select("id")
+            .single();
 
           if (updateRestaurantError) {
-            console.error(`Error updating restaurant ${name}:`, updateRestaurantError);
+            console.error(
+              `Error updating restaurant ${name}:`,
+              updateRestaurantError
+            );
             continue;
           }
 
-          console.log("Restaurant updated successfully:", updatedRestaurant);
+          console.log(
+            "Restaurant updated successfully:",
+            updatedRestaurant
+          );
         } else {
-          const { data: insertedRestaurant, error: insertRestaurantError } =
-            await supabase
-              .from("restaurants")
-              .insert(restaurantData)
-              .select("id")
-              .single();
+          const {
+            data: insertedRestaurant,
+            error: insertRestaurantError,
+          } = await supabase
+            .from("restaurants")
+            .insert(restaurantData)
+            .select("id")
+            .single();
 
           if (insertRestaurantError) {
-            console.error(`Error importing restaurant ${name}:`, insertRestaurantError);
+            console.error(
+              `Error importing restaurant ${name}:`,
+              insertRestaurantError
+            );
             continue;
           }
 
@@ -519,6 +640,8 @@ export async function importCitiesFromExcel(
           google_rating: googleRating,
           phone,
           website,
+          lat,
+          lng,
         };
 
         console.log("Processing hotel with data:", hotelData);
@@ -550,6 +673,8 @@ export async function importCitiesFromExcel(
                 google_rating: googleRating,
                 phone,
                 website,
+                lat,
+                lng,
               })
               .eq("id", existingHotel.id)
               .eq("user_id", user.id)
