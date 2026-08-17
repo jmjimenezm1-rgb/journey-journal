@@ -203,18 +203,58 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
   );
 }
 
-function CityRow({ country, city: c, stop, days, lived }: { country: string; city: City; stop: (e: React.MouseEvent) => void; days: number; lived: number | null }) {
+function CityRow({
+  country,
+  city: c,
+  stop,
+  days,
+  lived,
+}: {
+  country: string;
+  city: City;
+  stop: (e: React.MouseEvent) => void;
+  days: number;
+  lived: number | null;
+}) {
   const navigate = useNavigate();
- return (
+
+  const cityId =
+    typeof c.id === "string"
+      ? c.id.trim()
+      : String(c.id ?? "");
+
+  if (!cityId) {
+    console.error("CityRow: ciudad sin ID válido", {
+      city: c,
+      country,
+    });
+
+    return null;
+  }
+
+  const cityName = c.name ?? "";
+
+  return (
     <tr
       className="cursor-pointer border-t border-border/60 hover:bg-secondary/40"
-      onClick={() => navigate({ to: "/cities/$id", params: { id: c.id } })}
+      onClick={() => {
+        console.log("OPEN CITY", {
+          cityId,
+          cityName,
+          country,
+        });
+
+        navigate({
+          to: "/cities/$id",
+          params: {
+            id: cityId,
+          },
+        });
+      }}
     >
       <td className="px-2 py-2 font-medium">
-        {c.name}
+        {cityName}
       </td>
-
-
 
       <td className="w-24 px-2 py-2 text-right tabular-nums">
         {days ? days.toLocaleString() : "—"}
@@ -226,12 +266,22 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
 
       <td className="w-24 px-2 py-2 text-right">
         <div className="inline-flex items-center gap-0.5">
+
+          {/* SITES */}
+
           <Link
             onClick={stop}
             to="/countries/$country/cities/$cityId"
-            params={{ country, cityId: c.id }}
-            search={{ tab: "sites" } as any}
-            //search={{tab: "sites",_force: Date.now()} as any}
+            params={{
+              country,
+              cityId,
+            }}
+            search={{
+              tab: "sites",
+              city: cityId,
+              cityName,
+              ts: Date.now(),
+            } as any}
             title="Lugares, hoteles y restaurantes"
             aria-label="Sitios"
             className="rounded-md p-1 text-primary hover:bg-secondary"
@@ -239,10 +289,16 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
             <Landmark className="h-4 w-4" />
           </Link>
 
+          {/* GALLERY */}
+
           <Link
             onClick={stop}
             to="/gallery"
-            search={{ city: c.id } as any}
+            search={{
+              city: cityId,
+              cityName,
+              ts: Date.now(),
+            } as any}
             title="Galería de fotos de la ciudad"
             aria-label="Galería"
             className="rounded-md p-1 text-primary hover:bg-secondary"
@@ -250,22 +306,28 @@ function CityRow({ country, city: c, stop, days, lived }: { country: string; cit
             <ImageIcon className="h-4 w-4" />
           </Link>
 
+          {/* MAP */}
+
           <Link
             onClick={stop}
             to="/map"
-            search={{ city: c.id } as any}
+            search={{
+              city: cityId,
+              cityName,
+              ts: Date.now(),
+            } as any}
             title="Ver en el mapa"
             aria-label="Mapa"
             className="rounded-md p-1 text-primary hover:bg-secondary"
           >
             <MapIcon className="h-4 w-4" />
           </Link>
+
         </div>
       </td>
     </tr>
   );
 }
-
 
 function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
