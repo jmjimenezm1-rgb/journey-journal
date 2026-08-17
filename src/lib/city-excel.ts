@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client"; 
 
 type CityRow = {
   tipo: "ciudad" | "lugar" | "restaurante" | "hotel";
