@@ -45,6 +45,11 @@ url: window.location.href
     queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng").eq("id", cityId).maybeSingle()).data,
   });
 
+console.log("CITY ID =", cityId);
+console.log("PARAMS =", params);
+console.log("SEARCH =", search);
+
+  
   const { data: sites } = useQuery({
     queryKey: ["cc-sites", cityId],
     queryFn: () => fetchSites([cityId]),
