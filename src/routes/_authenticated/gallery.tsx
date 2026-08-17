@@ -23,6 +23,9 @@ import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
 import { ShareDialog } from "@/components/ShareDialog";
 import { fetchSites, parseSiteKey, siteKey, SITE_KIND_LABEL, type Site, type SiteKind } from "@/lib/sites";
 
+console.log("Gallery render");
+console.log("city =", city);
+
 export const Route = createFileRoute("/_authenticated/gallery")({
   head: () => ({ meta: [{ title: "Galería · Atlas" }] }),
   ssr: false,
@@ -33,6 +36,8 @@ export const Route = createFileRoute("/_authenticated/gallery")({
   }),
   component: GalleryPage,
 });
+
+
 
 declare global {
   interface Window { instgrm?: { Embeds?: { process: () => void } } }
@@ -169,6 +174,9 @@ function GalleryPage() {
   const { data: photos } = useQuery({
     queryKey: ["photos-all"],
     queryFn: async () => {
+      
+    console.log("Gallery query city =", city);
+      
              const { data: { user } } = await supabase.auth.getUser();
              if (!user) return [];
              return (await supabase.from("photos").select("*").eq("user_id", user.id).order("created_at", { ascending: false })).data ?? [];
