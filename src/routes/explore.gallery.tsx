@@ -51,23 +51,23 @@ function PublicGalleryPage() {
       const q = query.trim();
 
       if (q) {
-        request = request.or(
-          `caption.ilike.%${q}%,
-           site_name.ilike.%${q}%,
-           city_name.ilike.%${q}%,
-           country.ilike.%${q}%`
-            .replace(/\s+/g, "")
-        );
-      }
-
+      request = request.or(
+        [
+          `caption.ilike.%${q}%`,
+          `site_name.ilike.%${q}%`,
+          `city_name.ilike.%${q}%`,
+          `country.ilike.%${q}%`,
+        ].join(",")
+      );
+    
+      request = request.limit(200);
+    } else {
+      request = request.limit(200);
+    }
+      
       const { data, error } = await request
         .order("created_at", { ascending: false })
-        if (!q) {
-          request = request.limit(200);
-        } else {
-          request = request.limit(1000);
-        }
-
+         
       if (error) throw error;
 
       return data ?? [];
