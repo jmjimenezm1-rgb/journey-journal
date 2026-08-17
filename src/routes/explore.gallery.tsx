@@ -28,13 +28,93 @@ export const Route = createFileRoute("/explore/gallery")({
   component: PublicGalleryPage,
 });
 
+type SortBy = "city" | "country";
+
+type City = {
+  id: string;
+  name: string | null;
+  country: string | null;
+};
+
+type PublicPhoto = {
+  id: string;
+  storage_path: string;
+  caption: string | null;
+  category: string | null;
+  site_name: string | null;
+  city_name: string | null;
+  country: string | null;
+  city_id: string | null;
+  created_at: string | null;
+};
+
+type EnrichedPublicPhoto = PublicPhoto & {
+  resolved_city_name: string | null;
+  resolved_country: string | null;
+};
+
+const PHOTO_LIMIT = 200;
+
+function normalizeSearchText(value: string) {
+  return value
+    .replace(/[(),]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function PublicGalleryPage() {
   const [query, setQuery] = useState("");
-  const [sortBy, setSortBy] = useState<"city" | "country">("country");
+  const [sortBy, setSortBy] = useState<SortBy>("country");
 
-  const { data: photos, isLoading } = useQuery({
+  const { data: cities, isLoading: isLoadingCities } = useQuery({
+    queryKey: ["public-gallery-cities"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("cities")
+        .select("id,name,country");
+
+      if (error) throw error;
+
+      return (data ?? []) as City[];
+    },
+  });
+
+  const cityMap = useMemo(() => {
+    const map = new Map<string, City>();
+
+    (cities ?? []).forEach((city) => {
+      map.set(city.id, city);
+    });
+
+    return map;
+  }, [cities]);
+
+  const { data: photos, isLoading: isLoadingPhotos } = useQuery({
     queryKey: ["public-photos", query],
     queryFn: async () => {
+      const q = normalizeSearchText(query);
+
+      let matchingCityIds: string[] = [];
+
+      if (q) {
+        const { data: matchingCities, error: matchingCitiesError } =
+          await supabase
+            .from("cities")
+            .select("id")
+            .or(
+              [
+                `name.ilike.%${q}%`,
+                `country.ilike.%${q}%`,
+              ].join(",")
+            );
+
+        if (matchingCitiesError) throw matchingCitiesError;
+
+        matchingCityIds = (matchingCities ?? [])
+          .map((city: any) => city.id)
+          .filter(Boolean);
+      }
+
       let request = supabase
         .from("photos")
         .select(`
@@ -44,56 +124,78 @@ function PublicGalleryPage() {
           category,
           site_name,
           city_name,
-          country
+          country,
+          city_id,
+          created_at
         `)
         .eq("visibility", "public");
 
-      const q = query.trim();
-
       if (q) {
-      request = request.or(
-        [
+        const filters = [
           `caption.ilike.%${q}%`,
           `site_name.ilike.%${q}%`,
           `city_name.ilike.%${q}%`,
           `country.ilike.%${q}%`,
-        ].join(",")
-      );
-    
-      request = request.limit(200);
-    } else {
-      request = request.limit(200);
-    }
-      
+        ];
+
+        if (matchingCityIds.length > 0) {
+          filters.push(`city_id.in.(${matchingCityIds.join(",")})`);
+        }
+
+        request = request.or(filters.join(","));
+      }
+
       const { data, error } = await request
         .order("created_at", { ascending: false })
-         
+        .limit(PHOTO_LIMIT);
+
       if (error) throw error;
 
-      return data ?? [];
+      return (data ?? []) as PublicPhoto[];
     },
   });
 
   const visiblePhotos = useMemo(() => {
-    let out = [...(photos ?? [])];
-    
-    return out.slice().sort((a: any, b: any) => {
+    const enrichedPhotos: EnrichedPublicPhoto[] = (photos ?? []).map((photo) => {
+      const city = photo.city_id ? cityMap.get(photo.city_id) : undefined;
+
+      const resolvedCityName =
+        photo.city_name ||
+        city?.name ||
+        null;
+
+      const resolvedCountry =
+        photo.country ||
+        city?.country ||
+        null;
+
+      return {
+        ...photo,
+        resolved_city_name: resolvedCityName,
+        resolved_country: resolvedCountry,
+      };
+    });
+
+    return enrichedPhotos.slice().sort((a, b) => {
       if (sortBy === "city") {
         return (
-          (a.city_name ?? "").localeCompare(
-            b.city_name ?? "",
+          (a.resolved_city_name ?? "").localeCompare(
+            b.resolved_city_name ?? "",
             "es",
             { sensitivity: "base" }
           ) ||
-
-          (a.country ?? "").localeCompare(
-            b.country ?? "",
+          (a.resolved_country ?? "").localeCompare(
+            b.resolved_country ?? "",
             "es",
             { sensitivity: "base" }
           ) ||
-
           (a.site_name ?? "").localeCompare(
             b.site_name ?? "",
+            "es",
+            { sensitivity: "base" }
+          ) ||
+          (a.caption ?? "").localeCompare(
+            b.caption ?? "",
             "es",
             { sensitivity: "base" }
           )
@@ -101,27 +203,32 @@ function PublicGalleryPage() {
       }
 
       return (
-        (a.country ?? "").localeCompare(
-          b.country ?? "",
+        (a.resolved_country ?? "").localeCompare(
+          b.resolved_country ?? "",
           "es",
           { sensitivity: "base" }
         ) ||
-
-        (a.city_name ?? "").localeCompare(
-          b.city_name ?? "",
+        (a.resolved_city_name ?? "").localeCompare(
+          b.resolved_city_name ?? "",
           "es",
           { sensitivity: "base" }
         ) ||
-
         (a.site_name ?? "").localeCompare(
           b.site_name ?? "",
+          "es",
+          { sensitivity: "base" }
+        ) ||
+        (a.caption ?? "").localeCompare(
+          b.caption ?? "",
           "es",
           { sensitivity: "base" }
         )
       );
     });
-  }, [photos, sortBy]);
-  
+  }, [photos, cityMap, sortBy]);
+
+  const isLoading = isLoadingPhotos || isLoadingCities;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="bg-ink">
@@ -143,11 +250,8 @@ function PublicGalleryPage() {
       </div>
 
       <main className="container mx-auto px-6 py-12">
-
         <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-center">
-
           <div className="relative min-w-0 flex-1">
-
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
             <Input
@@ -156,21 +260,17 @@ function PublicGalleryPage() {
               placeholder="Buscar por descripción, sitio, ciudad o país..."
               className="pl-9"
             />
-
           </div>
 
           <Select
             value={sortBy}
-            onValueChange={(v) =>
-              setSortBy(v as "city" | "country")
-            }
+            onValueChange={(value) => setSortBy(value as SortBy)}
           >
             <SelectTrigger className="sm:w-56">
               <SelectValue />
             </SelectTrigger>
 
             <SelectContent>
-
               <SelectItem value="country">
                 Ordenar por país
               </SelectItem>
@@ -178,11 +278,8 @@ function PublicGalleryPage() {
               <SelectItem value="city">
                 Ordenar por ciudad
               </SelectItem>
-
             </SelectContent>
-
           </Select>
-          
         </div>
 
         {isLoading ? (
@@ -191,37 +288,36 @@ function PublicGalleryPage() {
           </p>
         ) : visiblePhotos.length > 0 ? (
           <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
-
-            {visiblePhotos.map((p: any) => {
+            {visiblePhotos.map((photo) => {
               const meta = [
-                p.site_name,
-                p.city_name,
-                p.country,
+                photo.site_name,
+                photo.resolved_city_name,
+                photo.resolved_country,
               ]
                 .filter(Boolean)
                 .join(" · ");
 
               return (
                 <div
-                  key={p.id}
+                  key={photo.id}
                   className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
                 >
                   <HeicImage
-                    storagePath={p.storage_path}
-                    alt={p.caption ?? ""}
-                    className="block w-full h-auto"
+                    storagePath={photo.storage_path}
+                    alt={photo.caption ?? ""}
+                    className="block h-auto w-full"
                   />
 
-                  {(p.caption || meta) && (
+                  {(photo.caption || meta) && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
-                      {p.caption && (
+                      {photo.caption && (
                         <p className="line-clamp-2 text-[11px] leading-tight">
-                          {p.caption}
+                          {photo.caption}
                         </p>
                       )}
 
                       {meta && (
-                        <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">
+                        <p className="mt-0.5 text-[10px] leading-tight text-cream/75">
                           {meta}
                         </p>
                       )}
@@ -230,11 +326,9 @@ function PublicGalleryPage() {
                 </div>
               );
             })}
-            
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-border p-16 text-center">
-
             <Camera className="mx-auto h-10 w-10 text-muted-foreground" />
 
             <p className="mt-4 text-muted-foreground">
@@ -248,7 +342,6 @@ function PublicGalleryPage() {
             >
               Sube la primera
             </Link>
-
           </div>
         )}
       </main>
