@@ -62,7 +62,11 @@ function PublicGalleryPage() {
 
       const { data, error } = await request
         .order("created_at", { ascending: false })
-        .limit(200);
+        if (!q) {
+          request = request.limit(200);
+        } else {
+          request = request.limit(1000);
+        }
 
       if (error) throw error;
 
