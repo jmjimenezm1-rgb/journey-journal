@@ -178,7 +178,6 @@ function MapPage() {
       const { data, error } = await supabase
         .from("trip_cities")
         .select("city_id")
-        .eq("user_id", user.id)
         .eq("trip_id", tripFilter!);
 
       if (error) {
