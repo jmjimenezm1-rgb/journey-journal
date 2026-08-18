@@ -49,9 +49,9 @@ function MapPage() {
     queryKey: ["trip-city-ids", tripFilter],
     enabled: !!tripFilter,
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
-      return (await supabase.from("trip_cities").select("city_id").eq("user_id", user.id).eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [];
+      //const { data: { user } } = await supabase.auth.getUser();
+      //if (!user) return [];
+      return (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [];
     },
   });
 
