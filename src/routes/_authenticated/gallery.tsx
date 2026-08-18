@@ -103,7 +103,7 @@ function GalleryPage() {
   const [viewMode, setViewMode] = useState<"grid" | "carousel">("grid");
   const [tileSize, setTileSize] = useState<TileSize>("md");
   const [showCaption, setShowCaption] = useState(true);
-  const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("photo");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
@@ -293,7 +293,7 @@ function GalleryPage() {
     (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
 
   const clearFilters = () => {
-    setTypeFilter("all"); setCategory("all"); setTripFilter("all");
+    setTypeFilter("photo"); setCategory("all"); setTripFilter("all");
     setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
   };
 
@@ -628,8 +628,30 @@ function GalleryPage() {
                   <Label>Tipo</Label>
                   <div className="mt-1 flex gap-1.5">
                     {(["all", "photo", "instagram"] as const).map((t) => (
-                      <button key={t} onClick={() => setTypeFilter(t)} className={`rounded-full border px-3 py-1 text-xs ${typeFilter === t ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
-                        {t === "all" ? "Todos" : t === "photo" ? "Fotos" : "Instagram"}
+                        //<button key={t} onClick={() => setTypeFilter(t)} className={`rounded-full border px-3 py-1 text-xs ${typeFilter === t ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
+                        <button
+                            key={t}
+                            onClick={() => {
+                          
+                              if ( t === "instagram" &&
+                                tripFilter === "all" &&
+                                cityFilter === "all"  ) {
+                                toast.error(
+                                  "Para mostrar publicaciones de Instagram debes seleccionar previamente un viaje o una ciudad."
+                                );
+                                return;
+                              }
+                          
+                              setTypeFilter(t);
+                            }}
+                            className={`rounded-full border px-3 py-1 text-xs ${
+                              typeFilter === t
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "text-muted-foreground hover:bg-muted"
+                            }`}
+                          >
+      
+                          {t === "all" ? "Todos" : t === "photo" ? "Fotos" : "Instagram"}
                       </button>
                     ))}
                   </div>
