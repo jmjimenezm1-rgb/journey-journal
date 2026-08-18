@@ -116,31 +116,83 @@ function MapPage() {
           mapTypeControl: false,
         });
       }
-      cityPoints.forEach((c: any) => {
-        const m = new g.maps.Marker({
-          position: { lat: Number(c.lat), lng: Number(c.lng) },
-          map: mapRef.current,
-          title: `${c.name} · ${c.country}`,
-          icon: markerIcon(!!visited?.has(c.id)),
-        });
-        m.addListener("click", () => navigate({ to: "/cities/$id", params: { id: c.id } }));
-        markers.push(m);
-      });
-      placePoints.forEach((p: any) => {
-        markers.push(new g.maps.Marker({
-          position: { lat: Number(p.lat), lng: Number(p.lng) },
-          map: mapRef.current,
-          title: p.name,
-          icon: {
-            path: g.maps.SymbolPath.CIRCLE,
-            scale: 6,
-            fillColor: p.visited ? "#c97a3a" : "#999",
-            fillOpacity: 0.9,
-            strokeColor: "#fff",
-            strokeWeight: 2,
-          },
-        }));
-      });
+
+      const bounds = new g.maps.LatLngBounds();
+
+cityPoints.forEach((c: any) => {
+  const pos = {
+    lat: Number(c.lat),
+    lng: Number(c.lng),
+  };
+
+  const m = new g.maps.Marker({
+    position: pos,
+    map: mapRef.current,
+    title: `${c.name} · ${c.country}`,
+    icon: markerIcon(!!visited?.has(c.id)),
+  });
+
+  m.addListener("click", () =>
+    navigate({
+      to: "/cities/$id",
+      params: { id: c.id },
+    })
+  );
+
+  markers.push(m);
+
+  bounds.extend(pos);
+});
+
+placePoints.forEach((p: any) => {
+  const pos = {
+    lat: Number(p.lat),
+    lng: Number(p.lng),
+  };
+
+  const m = new g.maps.Marker({
+    position: pos,
+    map: mapRef.current,
+    title: p.name,
+    icon: {
+      path: g.maps.SymbolPath.CIRCLE,
+      scale: 6,
+      fillColor: p.visited ? "#c97a3a" : "#999",
+      fillOpacity: 0.9,
+      strokeColor: "#fff",
+      strokeWeight: 2,
+    },
+  });
+
+  markers.push(m);
+
+  bounds.extend(pos);
+});
+
+if (!bounds.isEmpty()) {
+  mapRef.current.fitBounds(bounds, {
+    top: 50,
+    right: 50,
+    bottom: 50,
+    left: 50,
+  });
+
+  const totalPoints = cityPoints.length + placePoints.length;
+
+  if (totalPoints === 1) {
+    g.maps.event.addListenerOnce(
+      mapRef.current,
+      "bounds_changed",
+      () => {
+        if (mapRef.current.getZoom() > 15) {
+          mapRef.current.setZoom(15);
+        }
+      }
+    );
+  }
+}
+
+      
     }).catch((e) => console.error(e));
     return () => {
       cancelled = true;
