@@ -132,6 +132,7 @@ export async function exportCitiesToExcel() {
         tipo: "restaurante",
         ...base,
         descripcion: r.description ?? "",
+        descripcion: r.notes ?? "",
         nombre_item: r.name ?? "",
         categoria: r.cuisine ?? "",
         direccion: r.address ?? "",
