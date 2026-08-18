@@ -84,6 +84,9 @@ function MapPage() {
   const { data: places } = useQuery({
     queryKey: ["places-map", cityFilter, tripFilter, tripCityIds],
     queryFn: async () => {
+       const {data: { user }} = await supabase.auth.getUser();
+        if (!user) return [];
+
       let q = supabase.from("places").select("id,name,category,lat,lng,visited,city_id").eq("user_id", user.id);
       if (cityFilter) q = q.eq("city_id", cityFilter);
       else if (tripFilter) {
