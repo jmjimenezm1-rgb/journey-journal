@@ -737,33 +737,6 @@ function GalleryPage() {
             </SheetContent>
           </Sheet>
 
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
-            <Input
-              value={textFilter}
-              onChange={(e) => setTextFilter(e.target.value)}
-              placeholder="Texto, país, ciudad o sitio…"
-              className="h-9 min-w-0 flex-1 text-xs sm:w-64 sm:flex-none"
-            />
-            <button
-              type="button"
-              aria-label="Filtrar fotos"
-              title="Filtrar fotos"
-              onClick={() => setTypeFilterSafe("photo")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
-            >
-              <Camera className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Filtrar Instagram"
-              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"}
-              disabled={!hasInstagramRequiredFilter}
-              onClick={() => setTypeFilterSafe("instagram")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
-            >
-              <Instagram className="h-4 w-4" />
-            </button>
-          </div>
 
           <div className="inline-flex rounded-md border border-input p-0.5">
             <IconAction icon={LayoutGrid} label="Miniaturas pequeñas" labelFrom="never" variant="ghost" onClick={() => setTileSize("sm")} className={tileSize === "sm" ? "bg-secondary text-foreground" : ""} />
@@ -809,7 +782,34 @@ function GalleryPage() {
           <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
           <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
           <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
-     
+     	  
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <Input
+              value={textFilter}
+              onChange={(e) => setTextFilter(e.target.value)}
+              placeholder="Texto, país, ciudad o sitio…"
+              className="h-9 min-w-0 flex-1 text-xs sm:w-64 sm:flex-none"
+            />
+            <button
+              type="button"
+              aria-label="Filtrar fotos"
+              title="Filtrar fotos"
+              onClick={() => setTypeFilterSafe("photo")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Filtrar Instagram"
+              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"}
+              disabled={!hasInstagramRequiredFilter}
+              onClick={() => setTypeFilterSafe("instagram")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+            >
+              <Instagram className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </header>
 
