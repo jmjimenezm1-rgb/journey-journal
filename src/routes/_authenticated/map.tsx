@@ -1,11 +1,37 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Globe, House, Landmark, MapPin, Utensils } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
+
+// Tipos para mejor type-safety
+interface City {
+  id: string;
+  name: string;
+  country: string;
+  lat: number | null;
+  lng: number | null;
+}
+
+interface LocationItem {
+  id: string;
+  name: string;
+  city_id: string;
+  lat: number | null;
+  lng: number | null;
+  visited?: boolean;
+  google_maps_url?: string;
+  site_url?: string;
+  website_url?: string;
+  website?: string;
+  url?: string;
+  link?: string;
+  maps_url?: string;
+  [key: string]: unknown;
+}
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
@@ -60,7 +86,7 @@ function loadMaps(): Promise<void> {
   return mapsLoader;
 }
 
-function getSiteLink(item: any): string | undefined {
+function getSiteLink(item: LocationItem): string | undefined {
   const possibleLinks = [
     item?.google_maps_url,
     item?.site_url,
@@ -78,7 +104,7 @@ function getSiteLink(item: any): string | undefined {
   return link?.trim();
 }
 
-function openSiteLink(item: any) {
+function openSiteLink(item: LocationItem): void {
   const link = getSiteLink(item);
 
   if (!link) {
@@ -134,7 +160,7 @@ function HeaderCheckbox({
   icon: React.ReactNode;
   label: string;
   count: number;
-}) {
+}): React.ReactElement {
   return (
     <label className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-sm shadow-sm transition hover:bg-secondary">
       <input
@@ -152,7 +178,7 @@ function HeaderCheckbox({
   );
 }
 
-function MapPage() {
+function MapPage(): React.ReactElement {
   const { trip: tripFilter, city: cityFilter } = Route.useSearch();
   const navigate = useNavigate();
 
@@ -222,10 +248,13 @@ function MapPage() {
     enabled: !tripFilter || !!tripCityIds,
   });
 
+  // Efecto corregido con dependencias apropiadas
   useEffect(() => {
-    if (!cities) return;
+    if (!cities || cities.length === 0) return;
 
-    const missing = cities.filter((c: any) => c.lat == null || c.lng == null);
+    const missing = cities.filter(
+      (c: City) => c.lat === null || c.lng === null
+    );
 
     if (missing.length === 0) return;
 
@@ -234,9 +263,7 @@ function MapPage() {
         if (r?.updated) refetchCities();
       })
       .catch(() => {});
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cities?.length]);
+  }, [cities, refetchCities, runBackfill]);
 
   const { data: places } = useQuery({
     queryKey: ["places-map", cityFilter, tripFilter, tripCityIds],
@@ -331,7 +358,7 @@ function MapPage() {
   const cityPoints = useMemo(
     () =>
       (cities ?? []).filter(
-        (c: any) => c.lat != null && c.lng != null
+        (c: City) => c.lat !== null && c.lng !== null
       ),
     [cities]
   );
@@ -339,7 +366,9 @@ function MapPage() {
   const placePoints = useMemo(
     () =>
       showPlaces
-        ? (places ?? []).filter((p: any) => p.lat != null && p.lng != null)
+        ? (places ?? []).filter(
+            (p: LocationItem) => p.lat !== null && p.lng !== null
+          )
         : [],
     [places, showPlaces]
   );
@@ -348,7 +377,7 @@ function MapPage() {
     () =>
       showRestaurants
         ? (restaurants ?? []).filter(
-            (r: any) => r.lat != null && r.lng != null
+            (r: LocationItem) => r.lat !== null && r.lng !== null
           )
         : [],
     [restaurants, showRestaurants]
@@ -357,14 +386,17 @@ function MapPage() {
   const hotelPoints = useMemo(
     () =>
       showHotels
-        ? (hotels ?? []).filter((h: any) => h.lat != null && h.lng != null)
+        ? (hotels ?? []).filter(
+            (h: LocationItem) => h.lat !== null && h.lng !== null
+          )
         : [],
     [hotels, showHotels]
   );
 
   const { data: visited } = useVisitedCities();
 
-  useEffect(() => {
+  // Callback memoizado para manejar marcadores
+  const setupMarkers = useCallback(() => {
     let cancelled = false;
     let markers: any[] = [];
 
@@ -385,7 +417,7 @@ function MapPage() {
 
         const bounds = new g.maps.LatLngBounds();
 
-        cityPoints.forEach((c: any) => {
+        cityPoints.forEach((c: City) => {
           const pos = {
             lat: Number(c.lat),
             lng: Number(c.lng),
@@ -409,7 +441,7 @@ function MapPage() {
           bounds.extend(pos);
         });
 
-        placePoints.forEach((p: any) => {
+        placePoints.forEach((p: LocationItem) => {
           const pos = {
             lat: Number(p.lat),
             lng: Number(p.lng),
@@ -432,7 +464,7 @@ function MapPage() {
           bounds.extend(pos);
         });
 
-        restaurantPoints.forEach((r: any) => {
+        restaurantPoints.forEach((r: LocationItem) => {
           const pos = {
             lat: Number(r.lat),
             lng: Number(r.lng),
@@ -451,7 +483,7 @@ function MapPage() {
           bounds.extend(pos);
         });
 
-        hotelPoints.forEach((h: any) => {
+        hotelPoints.forEach((h: LocationItem) => {
           const pos = {
             lat: Number(h.lat),
             lng: Number(h.lng),
@@ -503,14 +535,12 @@ function MapPage() {
       cancelled = true;
       markers.forEach((marker) => marker.setMap(null));
     };
-  }, [
-    cityPoints,
-    placePoints,
-    restaurantPoints,
-    hotelPoints,
-    visited,
-    navigate,
-  ]);
+  }, [cityPoints, placePoints, restaurantPoints, hotelPoints, visited, navigate]);
+
+  useEffect(() => {
+    const cleanup = setupMarkers();
+    return cleanup;
+  }, [setupMarkers]);
 
   const totalVisiblePoints =
     cityPoints.length +
@@ -536,7 +566,7 @@ function MapPage() {
           {(tripFilter || cityFilter) && (
             <>
               {" · "}
-              /map
+              <a href="/map" className="text-primary hover:underline">
                 Ver todo
               </a>
             </>
@@ -550,7 +580,7 @@ function MapPage() {
             icon={<Landmark className="h-4 w-4 text-amber-700" />}
             label="Places"
             count={(places ?? []).filter(
-              (p: any) => p.lat != null && p.lng != null
+              (p: LocationItem) => p.lat !== null && p.lng !== null
             ).length}
           />
 
@@ -560,7 +590,7 @@ function MapPage() {
             icon={<Utensils className="h-4 w-4 text-red-500" />}
             label="Restaurantes"
             count={(restaurants ?? []).filter(
-              (r: any) => r.lat != null && r.lng != null
+              (r: LocationItem) => r.lat !== null && r.lng !== null
             ).length}
           />
 
@@ -570,7 +600,7 @@ function MapPage() {
             icon={<House className="h-4 w-4 text-blue-600" />}
             label="Hoteles"
             count={(hotels ?? []).filter(
-              (h: any) => h.lat != null && h.lng != null
+              (h: LocationItem) => h.lat !== null && h.lng !== null
             ).length}
           />
         </div>
