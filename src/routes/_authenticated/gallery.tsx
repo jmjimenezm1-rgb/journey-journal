@@ -771,8 +771,7 @@ function GalleryPage() {
             <IconAction icon={Grid3x3} label="Miniaturas medianas" labelFrom="never" variant="ghost" onClick={() => setTileSize("md")} className={tileSize === "md" ? "bg-secondary text-foreground" : ""} />
             <IconAction icon={Rows3} label="Miniaturas grandes" labelFrom="never" variant="ghost" onClick={() => setTileSize("lg")} className={tileSize === "lg" ? "bg-secondary text-foreground" : ""} />
           </div>
-          {/* <IconAction icon={Type} label={showCaption ? "Ocultar textos" : "Mostrar textos"} labelFrom="never" active={showCaption} onClick={() => setShowCaption((v) => !v)} /> */}
-
+      
           <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
             <SelectTrigger className="h-9 w-9 justify-center p-0 xl:w-48 xl:justify-between xl:px-3" aria-label="Ordenar">
               <ArrowDownWideNarrow className="h-4 w-4 shrink-0 xl:hidden" />
@@ -811,7 +810,7 @@ function GalleryPage() {
           <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
           <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
           <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
-          {/* <IconAction icon={Upload} label={uploading ? "Subiendo…" : "Subir fotos"} variant="primary" disabled={uploading} onClick={() => fileRef.current?.click()} /> */}
+     
         </div>
       </header>
 
