@@ -541,14 +541,14 @@ function MapPage() {
           <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades ·{" "}
           {placePoints.length} lugares · {restaurantPoints.length} restaurantes ·{" "}
           {hotelPoints.length} hoteles · {totalVisiblePoints} puntos visibles
-          {(tripFilter || cityFilter) && (
-            <>
-              {" · "}
-              /map
-                Ver todo
-              </a>
-            </>
-          )}
+         {(tripFilter || cityFilter) && (
+          <>
+            {" · "}
+            <a href="/_authenticated/map" className="underline">
+              Ver todo
+            </a>
+          </>
+        )}
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
