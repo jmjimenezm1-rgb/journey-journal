@@ -176,17 +176,38 @@ function GalleryPage() {
     queryFn: () => fetchSites(),
   });
 
- 
-
   const { data: photos } = useQuery({
-    queryKey: ["photos-all"],
-    enabled: filtersReady,
-    queryFn: async () => {
-             const { data: { user } } = await supabase.auth.getUser();
-             if (!user) return [];
-             return (await supabase.from("photos").select("*").eq("user_id", user.id).order("created_at", { ascending: false })).data ?? [];
-            }
-  });
+  queryKey: ["photos", tripFilter, cityFilter],
+  enabled: filtersReady,
+  queryFn: async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    let query = supabase
+      .from("photos")
+      .select("*")
+      .eq("user_id", user.id);
+
+    if (tripFilter !== "all") {
+      query = query.eq("trip_id", tripFilter);
+    }
+    if (cityFilter !== "all") {
+      query = query.eq("city_id", cityFilter);
+    }
+    const { data, error } = await query.order(
+      "created_at",
+      { ascending: false }
+    );
+    if (error) {
+      console.error(error);
+      return [];
+    }
+    return data ?? [];
+  },
+});
+
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
