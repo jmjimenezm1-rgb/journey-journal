@@ -1180,7 +1180,7 @@ function GalleryPage() {
           className="hidden"
           onChange={handleUpload}
         />
-``        
+
       </header>
 
       {uploadOpen && (
