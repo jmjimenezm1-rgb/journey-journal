@@ -1,14 +1,3 @@
-quiero modificar las opciones de filtro de este código y la forma de presentación con los siguientes cambios:
-- Suprimir la visualización por Carrusel. Por tanto se puede suprimir el código de esa parte y los iconos que permitían seleccionar carrusel o grid. Siempre será Grid
-- Por defecto la opción de grid que sea la mayor
-- El icono de añadir post lo cambiaremos por un icono de Instagram con una flecha hacia arriba
-- El icono de datos de subida lo cambiaremos por un icono de photo con una flecha arriba
-- La opción de búsqueda por texto, país … además de estar en el icono de filtrado la incluiremos en la pantalla principal
-- La opción de filtrado por fotos o Instagram además de estar en el icono de filtrado la incluiremos en la pantalla principal con un icono de foto y un icono de Instagram. por defecto estará marcado el filtrado para fotos. El icono que esté seleccionado se mostrará de color rojo.
-- Estas tres nuevas opciones de selección de filtro se mostrarán una tras la otra. En la versión móvil, el tamaño del campo libre de filtrado ajustará su tamaño para que quepa en una solo línea junto a los iconos de filtro de fotos e Instagram. El icono de filtro de Instagram no se podrá pulsar si previamente no he introducido algún filtro en el campo de búsqueda o en los desplegables de viaje o ciudad. 
-
-El texto a modificar es el que sigue. Genera una nueva versión con todos los cambios:
-
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
-  Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, GalleryHorizontal,
+  Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3,
   ArrowUpFromLine, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
   ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
 } from "lucide-react";
@@ -45,11 +34,10 @@ export const Route = createFileRoute("/_authenticated/gallery")({
   component: GalleryPage,
 });
 
-
-
 declare global {
   interface Window { instgrm?: { Embeds?: { process: () => void } } }
 }
+
 function loadInstagramScript() {
   if (typeof window === "undefined") return;
   if (window.instgrm?.Embeds) { window.instgrm.Embeds.process(); return; }
@@ -105,16 +93,33 @@ const GRID_COLS: Record<TileSize, string> = {
   lg: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
 };
 
+function InstagramUploadIcon({ className }: { className?: string }) {
+  return (
+    <span className={`relative inline-flex ${className ?? ""}`}>
+      <Instagram className="h-full w-full" />
+      <ArrowUpFromLine className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-background" />
+    </span>
+  );
+}
+
+function PhotoUploadIcon({ className }: { className?: string }) {
+  return (
+    <span className={`relative inline-flex ${className ?? ""}`}>
+      <Camera className="h-full w-full" />
+      <ArrowUpFromLine className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-background" />
+    </span>
+  );
+}
+
 function GalleryPage() {
   const qc = useQueryClient();
   const search = Route.useSearch();
   const fileRef = useRef<HTMLInputElement>(null);
   const excelRef = useRef<HTMLInputElement>(null);
 
-  const [viewMode, setViewMode] = useState<"grid" | "carousel">("grid");
-  const [tileSize, setTileSize] = useState<TileSize>("md");
+  const [tileSize, setTileSize] = useState<TileSize>("lg");
   const [showCaption, setShowCaption] = useState(true);
-  const [typeFilter, setTypeFilter] = useState<"all" | "photo" | "instagram">("photo");
+  const [typeFilter, setTypeFilter] = useState<"photo" | "instagram">("photo");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
@@ -154,13 +159,11 @@ function GalleryPage() {
   const [instaTakenAt, setInstaTakenAt] = useState("");
 
   useEffect(() => {
-  setTripFilter(search.trip ?? "all");
-  setCityFilter(search.city ?? "all");
-  setSiteFilter(search.site ?? "all");
-
-  setFiltersReady(true);
-}, [search.trip, search.city, search.site]);
-
+    setTripFilter(search.trip ?? "all");
+    setCityFilter(search.city ?? "all");
+    setSiteFilter(search.site ?? "all");
+    setFiltersReady(true);
+  }, [search.trip, search.city, search.site]);
 
   const { data: userId } = useQuery({
     queryKey: ["current-user-id"],
@@ -188,46 +191,34 @@ function GalleryPage() {
   });
 
   const { data: photos } = useQuery({
-  queryKey: ["photos", tripFilter, cityFilter],
-  enabled: filtersReady,
-  queryFn: async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return [];
-
-    let query = supabase
-      .from("photos")
-      .select("*")
-      .eq("user_id", user.id);
-
-    if (tripFilter !== "all") {
-      query = query.eq("trip_id", tripFilter);
-    }
-    if (cityFilter !== "all") {
-      query = query.eq("city_id", cityFilter);
-    }
-    const { data, error } = await query.order(
-      "created_at",
-      { ascending: false }
-    );
-    if (error) {
-      console.error(error);
-      return [];
-    }
-    return data ?? [];
-  },
-});
-
+    queryKey: ["photos", tripFilter, cityFilter],
+    enabled: filtersReady,
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      let query = supabase.from("photos").select("*").eq("user_id", user.id);
+      if (tripFilter !== "all") query = query.eq("trip_id", tripFilter);
+      if (cityFilter !== "all") query = query.eq("city_id", cityFilter);
+      const { data, error } = await query.order("created_at", { ascending: false });
+      if (error) { console.error(error); return []; }
+      return data ?? [];
+    },
+  });
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
     enabled: filtersReady,
     queryFn: async () => {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return [];
-        return  (await supabase.from("instagram_embeds").select("*").eq("user_id", user.id).order("created_at", { ascending: false })).data ?? [];ç
-    }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      const { data, error } = await supabase
+        .from("instagram_embeds")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+      if (error) { console.error(error); return []; }
+      return data ?? [];
+    },
   });
 
   const { data: favorites } = useQuery({
@@ -237,7 +228,19 @@ function GalleryPage() {
   });
   const favSet = useMemo(() => new Set((favorites ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [favorites]);
 
-  /* ---------- chained option lists ---------- */
+  const hasInstagramRequiredFilter = useMemo(
+    () => textFilter.trim().length > 0 || tripFilter !== "all" || cityFilter !== "all",
+    [textFilter, tripFilter, cityFilter],
+  );
+
+  const setTypeFilterSafe = (next: "photo" | "instagram") => {
+    if (next === "instagram" && !hasInstagramRequiredFilter) {
+      toast.error("Para mostrar publicaciones de Instagram introduce antes una búsqueda o selecciona un viaje o una ciudad.");
+      return;
+    }
+    setTypeFilter(next);
+  };
+
   const cityOptions = useMemo(() => {
     const all = cities ?? [];
     if (tripFilter === "all") return all;
@@ -275,6 +278,9 @@ function GalleryPage() {
     const parsed = parseSiteKey(siteFilter);
     if (parsed && !siteOptions.some((s) => s.id === parsed.id && s.kind === parsed.kind)) setSiteFilter("all");
   }, [siteOptions, siteFilter]);
+  useEffect(() => {
+    if (typeFilter === "instagram" && !hasInstagramRequiredFilter) setTypeFilter("photo");
+  }, [typeFilter, hasInstagramRequiredFilter]);
 
   const toItem = (r: any, kind: "photo" | "instagram"): Item => ({
     id: r.id,
@@ -302,7 +308,7 @@ function GalleryPage() {
 
   const filtered = useMemo(() => {
     let out = items;
-    if (typeFilter !== "all") out = out.filter((it) => it.kind === typeFilter);
+    out = out.filter((it) => it.kind === typeFilter);
     if (category !== "all") out = out.filter((it) => it.kind === "photo" && it.category === category);
     if (tripFilter !== "all") out = out.filter((it) => it.trip_id === tripFilter);
     if (cityFilter !== "all") out = out.filter((it) => it.city_id === cityFilter);
@@ -333,7 +339,7 @@ function GalleryPage() {
   }, [filtered]);
 
   const activeFilterCount =
-    (typeFilter !== "all" ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
+    (typeFilter !== "photo" ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
     (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
 
   const clearFilters = () => {
@@ -366,7 +372,7 @@ function GalleryPage() {
     const { error } = await supabase.from(table).update({ visibility: next } as never).eq("id", it.id);
     if (error) return toast.error(error.message);
     toast.success(next === "public" ? "Ahora es público" : "Ahora es privado");
-    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
@@ -414,7 +420,7 @@ function GalleryPage() {
     setUploadCaption("");
     if (ok) toast.success(`${ok} foto${ok > 1 ? "s" : ""} subida${ok > 1 ? "s" : ""}`);
     if (fail) toast.error(`${fail} fallos`);
-    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
   };
 
   const openLightbox = (it: Item) => {
@@ -448,7 +454,7 @@ function GalleryPage() {
     if (error) { toast.error("No se pudo guardar"); return; }
     toast.success("Actualizado");
     setLightbox({ ...lightbox, ...(patch as any) });
-    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
@@ -460,7 +466,7 @@ function GalleryPage() {
     if (error) return toast.error(error.message);
     toast.success("Eliminado");
     setLightbox(null);
-    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
@@ -498,7 +504,7 @@ function GalleryPage() {
     }
     toast.success("Elementos eliminados");
     setSelected(new Set());
-    qc.invalidateQueries({ queryKey: ["photos-all"] });
+    qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
@@ -574,7 +580,6 @@ function GalleryPage() {
           const match = trips.find((t) => t.name.toLowerCase() === tripRef.toLowerCase());
           if (match) trip_id = match.id;
         }
-        // Sitio (lugar / restaurante / hotel) por nombre
         let site_type: SiteKind | null = null, site_id: string | null = null, site_name: string | null = null;
         const siteRef = String(r.sitio ?? r.site ?? r.lugar ?? "").trim();
         if (siteRef) {
@@ -583,15 +588,12 @@ function GalleryPage() {
           const match = (pool.length ? pool : (sites ?? [])).find((s) => s.name.toLowerCase() === siteRef.toLowerCase());
           if (match) { site_type = match.kind; site_id = match.id; site_name = match.name; }
         }
-
-        const visibility = String(
-        r.visibility ??
-        r.Visibility ??
-        r.visibilidad ??
-        r.Visibilidad ??
-        ""
-        ).trim() || null;
-        
+        const rawVisibility = String(
+          r.visibility ?? r.Visibility ?? r.visibilidad ?? r.Visibilidad ?? "private"
+        ).trim().toLowerCase();
+        const visibility: Visibility = rawVisibility === "public" || rawVisibility === "publica" || rawVisibility === "pública"
+          ? "public"
+          : "private";
         payload.push({
           user_id: user.id, url,
           caption: String(r.comentario ?? r.caption ?? r.Caption ?? "").trim() || null,
@@ -648,6 +650,7 @@ function GalleryPage() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Memorias</p>
           <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
+
         <div className="flex flex-wrap items-center gap-1.5">
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetTrigger asChild>
@@ -671,33 +674,21 @@ function GalleryPage() {
                 <div>
                   <Label>Tipo</Label>
                   <div className="mt-1 flex gap-1.5">
-                    {(["all", "photo", "instagram"] as const).map((t) => (
-                        //<button key={t} onClick={() => setTypeFilter(t)} className={`rounded-full border px-3 py-1 text-xs ${typeFilter === t ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
-                        <button
-                            key={t}
-                            onClick={() => {
-                          
-                              if ( t === "instagram" &&
-                                tripFilter === "all" &&
-                                cityFilter === "all"  ) {
-                                toast.error(
-                                  "Para mostrar publicaciones de Instagram debes seleccionar previamente un viaje o una ciudad."
-                                );
-                                return;
-                              }
-                          
-                              setTypeFilter(t);
-                            }}
-                            className={`rounded-full border px-3 py-1 text-xs ${
-                              typeFilter === t
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:bg-muted"
-                            }`}
-                          >
-      
-                          {t === "all" ? "Todos" : t === "photo" ? "Fotos" : "Instagram"}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setTypeFilterSafe("photo")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Camera className="h-3.5 w-3.5" /> Fotos
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hasInstagramRequiredFilter}
+                      onClick={() => setTypeFilterSafe("instagram")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Instagram className="h-3.5 w-3.5" /> Instagram
+                    </button>
                   </div>
                 </div>
                 <div>
@@ -746,10 +737,34 @@ function GalleryPage() {
             </SheetContent>
           </Sheet>
 
-          <div className="inline-flex rounded-md border border-input p-0.5">
-            <IconAction icon={Grid3x3} label="Cuadrícula" labelFrom="never" variant="ghost" active={viewMode === "grid"} onClick={() => setViewMode("grid")} className={viewMode === "grid" ? "bg-secondary text-foreground" : ""} />
-            <IconAction icon={GalleryHorizontal} label="Carrusel" labelFrom="never" variant="ghost" active={viewMode === "carousel"} onClick={() => setViewMode("carousel")} className={viewMode === "carousel" ? "bg-secondary text-foreground" : ""} />
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <Input
+              value={textFilter}
+              onChange={(e) => setTextFilter(e.target.value)}
+              placeholder="Texto, país, ciudad o sitio…"
+              className="h-9 min-w-0 flex-1 text-xs sm:w-64 sm:flex-none"
+            />
+            <button
+              type="button"
+              aria-label="Filtrar fotos"
+              title="Filtrar fotos"
+              onClick={() => setTypeFilterSafe("photo")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Filtrar Instagram"
+              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"}
+              disabled={!hasInstagramRequiredFilter}
+              onClick={() => setTypeFilterSafe("instagram")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+            >
+              <Instagram className="h-4 w-4" />
+            </button>
           </div>
+
           <div className="inline-flex rounded-md border border-input p-0.5">
             <IconAction icon={LayoutGrid} label="Miniaturas pequeñas" labelFrom="never" variant="ghost" onClick={() => setTileSize("sm")} className={tileSize === "sm" ? "bg-secondary text-foreground" : ""} />
             <IconAction icon={Grid3x3} label="Miniaturas medianas" labelFrom="never" variant="ghost" onClick={() => setTileSize("md")} className={tileSize === "md" ? "bg-secondary text-foreground" : ""} />
@@ -789,8 +804,8 @@ function GalleryPage() {
               />
             </>
           )}
-          <IconAction icon={Instagram} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
-          <IconAction icon={Camera} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
+          <IconAction icon={InstagramUploadIcon} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
+          <IconAction icon={PhotoUploadIcon} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
           <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
           <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
@@ -854,6 +869,8 @@ function GalleryPage() {
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{filtered.length} elementos</span>
+        {typeFilter === "instagram" && <Chip label="Instagram" onClear={() => setTypeFilter("photo")} />}
+        {category !== "all" && <Chip label={CATEGORIES.find((c) => c.value === category)?.label ?? "Categoría"} onClear={() => setCategory("all")} />}
         {tripFilter !== "all" && <Chip label={trips?.find((t) => t.id === tripFilter)?.name ?? "Viaje"} onClear={() => { setTripFilter("all"); setCityFilter("all"); setSiteFilter("all"); }} />}
         {cityFilter !== "all" && <Chip label={cities?.find((c) => c.id === cityFilter)?.name ?? "Ciudad"} onClear={() => { setCityFilter("all"); setSiteFilter("all"); }} />}
         {activeSiteName && <Chip label={activeSiteName} onClear={() => setSiteFilter("all")} />}
@@ -865,7 +882,7 @@ function GalleryPage() {
           <Camera className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-4 text-muted-foreground">No hay elementos con estos filtros.</p>
         </div>
-      ) : viewMode === "grid" ? (
+      ) : (
         <div className={`grid gap-3 ${GRID_COLS[tileSize]}`}>
           {filtered.map((it) => (
             <CardItem
@@ -873,18 +890,6 @@ function GalleryPage() {
               onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
               selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
             />
-          ))}
-        </div>
-      ) : (
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4">
-          {filtered.map((it) => (
-            <div key={`${it.kind}:${it.id}`} className="w-64 shrink-0 snap-start">
-              <CardItem
-                it={it} favSet={favSet} showCaption={showCaption}
-                onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
-                selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
-              />
-            </div>
           ))}
         </div>
       )}
@@ -995,53 +1000,53 @@ function CardItem({
     <div className={`group relative overflow-hidden rounded-xl bg-secondary shadow-soft ${selected ? "ring-2 ring-primary" : ""}`}>
       {interactiveInsta ? (
         <div className="block w-full text-left">
-        <div className="relative aspect-square w-full overflow-hidden">
-          <iframe
-            src={instaEmbed!}
-            title={it.caption ?? "Instagram"}
-            loading="lazy"
-            scrolling="no"
-            className="absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
-          />
-          <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
-          {showCaption && (it.caption || meta) && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
-              {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
-              {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
-            </div>
-          )}
-        </div>
+          <div className="relative aspect-square w-full overflow-hidden">
+            <iframe
+              src={instaEmbed!}
+              title={it.caption ?? "Instagram"}
+              loading="lazy"
+              scrolling="no"
+              className="absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
+            />
+            <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
+            {showCaption && (it.caption || meta) && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+                {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
+                {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
-      <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
-        <div className="relative aspect-square w-full overflow-hidden">
-          {it.kind === "photo" ? (
-            <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
-          ) : instaEmbed ? (
-            <>
-              <iframe
-                src={instaEmbed}
-                title={it.caption ?? "Instagram"}
-                loading="lazy"
-                scrolling="no"
-                className="pointer-events-none absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
-              />
-              <span className="absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
-            </>
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-clay/40 to-primary/30 p-3 text-center">
-              <Instagram className="h-8 w-8 text-primary" />
-              <span className="line-clamp-3 text-xs text-foreground/80">{it.caption ?? "Publicación de Instagram"}</span>
-            </div>
-          )}
-          {showCaption && (it.caption || meta) && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
-              {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
-              {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
-            </div>
-          )}
-        </div>
-      </button>
+        <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
+          <div className="relative aspect-square w-full overflow-hidden">
+            {it.kind === "photo" ? (
+              <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+            ) : instaEmbed ? (
+              <>
+                <iframe
+                  src={instaEmbed}
+                  title={it.caption ?? "Instagram"}
+                  loading="lazy"
+                  scrolling="no"
+                  className="pointer-events-none absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
+                />
+                <span className="absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
+              </>
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-clay/40 to-primary/30 p-3 text-center">
+                <Instagram className="h-8 w-8 text-primary" />
+                <span className="line-clamp-3 text-xs text-foreground/80">{it.caption ?? "Publicación de Instagram"}</span>
+              </div>
+            )}
+            {showCaption && (it.caption || meta) && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
+                {it.caption && <p className="line-clamp-2 text-[11px] leading-tight">{it.caption}</p>}
+                {meta && <p className="mt-0.5 line-clamp-1 text-[10px] text-cream/75">{meta}</p>}
+              </div>
+            )}
+          </div>
+        </button>
       )}
       {selectMode && (
         <button
