@@ -651,7 +651,6 @@ function GalleryPage() {
           <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
 
-        //<div className="flex flex-wrap items-center gap-1.5">
 	<div className="flex flex-wrap items-center gap-2 [&>*]:shrink-0">
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetTrigger asChild>
