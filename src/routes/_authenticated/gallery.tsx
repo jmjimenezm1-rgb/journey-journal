@@ -651,536 +651,168 @@ function GalleryPage() {
           <h1 className="mt-1 truncate font-display text-3xl font-bold sm:text-4xl">Galería</h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-<Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-          {/* ============================
-              MÓVIL
-              Fila 1: búsqueda + fotos + Instagram + filtros
-              Fila 2: resto de acciones
-          ============================ /}
-          <div className="space-y-2 lg:hidden">
-            <div className="flex items-center gap-1.5">
-              <Input
-                value={textFilter}
-                onChange={(e) => setTextFilter(e.target.value)}
-                placeholder="Buscar..."
-                className="h-9 min-w-0 flex-1 text-xs"
-              />
-
+        //<div className="flex flex-wrap items-center gap-1.5">
+	<div className="flex flex-wrap items-center gap-2 [&>*]:shrink-0">
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetTrigger asChild>
               <button
                 type="button"
-                aria-label="Filtrar fotos"
-                title="Filtrar fotos"
-                onClick={() => setTypeFilterSafe("photo")}
-                className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
-                  typeFilter === "photo"
-                    ? "border-red-300 bg-red-50 text-red-600"
-                    : "border-input text-muted-foreground hover:bg-muted"
-                }}
+                aria-label="Filtros"
+                className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${activeFilterCount ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted"}`}
               >
-                <Camera className="h-4 w-4" />
+                <SlidersHorizontal className="h-4 w-4" />
+                <span className="hidden xl:inline">Filtros</span>
+                {activeFilterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeFilterCount}</span>}
               </button>
-
-              <button
-                type="button"
-                aria-label="Filtrar Instagram"
-                title={
-                  hasInstagramRequiredFilter
-                    ? "Filtrar Instagram"
-                    : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"
-                }
-                disabled={!hasInstagramRequiredFilter}
-                onClick={() => setTypeFilterSafe("instagram")}
-                className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                  typeFilter === "instagram"
-                    ? "border-red-300 bg-red-50 text-red-600"
-                    : "border-input text-muted-foreground hover:bg-muted"
-                }}
-              >
-                <Instagram className="h-4 w-4" />
-              </button>
-
-              <SheetTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Filtros"
-                  className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs font-medium ${
-                    activeFilterCount
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-input hover:bg-muted"
-                  }}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                </button>
-              </SheetTrigger>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex rounded-md border border-input p-0.5">
-                <IconAction
-                  icon={LayoutGrid}
-                  label="Miniaturas pequeñas"
-                  labelFrom="never"
-                  variant="ghost"
-                  onClick={() => setTileSize("sm")}
-                  className={tileSize === "sm" ? "bg-secondary text-foreground" : ""}
-                />
-
-                <IconAction
-                  icon={Grid3x3}
-                  label="Miniaturas medianas"
-                  labelFrom="never"
-                  variant="ghost"
-                  onClick={() => setTileSize("md")}
-                  className={tileSize === "md" ? "bg-secondary text-foreground" : ""}
-                />
-
-                <IconAction
-                  icon={Rows3}
-                  label="Miniaturas grandes"
-                  labelFrom="never"
-                  variant="ghost"
-                  onClick={() => setTileSize("lg")}
-                  className={tileSize === "lg" ? "bg-secondary text-foreground" : ""}
-                />
+            </SheetTrigger>
+            <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
+              <SheetHeader><SheetTitle>Filtros</SheetTitle></SheetHeader>
+              <div className="mt-6 space-y-4">
+                <div>
+                  <Label>Búsqueda</Label>
+                  <Input value={textFilter} onChange={(e) => setTextFilter(e.target.value)} placeholder="Texto, país, ciudad o sitio…" />
+                </div>
+                <div>
+                  <Label>Tipo</Label>
+                  <div className="mt-1 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setTypeFilterSafe("photo")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Camera className="h-3.5 w-3.5" /> Fotos
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hasInstagramRequiredFilter}
+                      onClick={() => setTypeFilterSafe("instagram")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Instagram className="h-3.5 w-3.5" /> Instagram
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <Label>Viaje</Label>
+                  <Select value={tripFilter} onValueChange={(v) => { setTripFilter(v); setCityFilter("all"); setSiteFilter("all"); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los viajes</SelectItem>
+                      {trips?.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Ciudad</Label>
+                  <Select value={cityFilter} onValueChange={(v) => { setCityFilter(v); setSiteFilter("all"); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas las ciudades</SelectItem>
+                      {cityOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.country ? `, ${c.country}` : ""}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Sitio</Label>
+                  <Select value={siteFilter} onValueChange={setSiteFilter}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los sitios</SelectItem>
+                      {siteOptions.map((s) => (
+                        <SelectItem key={siteKey(s.kind, s.id)} value={siteKey(s.kind, s.id)}>
+                          {SITE_KIND_LABEL[s.kind]} · {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Categoría</Label>
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <Button variant="outline" className="w-full" onClick={clearFilters}><Eraser className="h-4 w-4" /> Limpiar filtros</Button>
               </div>
+            </SheetContent>
+          </Sheet>
 
-              <IconAction
-                icon={Type}
-                label={showCaption ? "Ocultar textos" : "Mostrar textos"}
-                labelFrom="never"
-                active={showCaption}
-                onClick={() => setShowCaption((v) => !v)}
-              />
-
-              <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
-                <SelectTrigger className="h-9 w-9 justify-center p-0" aria-label="Ordenar">
-                  <ArrowDownWideNarrow className="h-4 w-4 shrink-0" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="date_desc">Fecha (más reciente)</SelectItem>
-                  <SelectItem value="date_asc">Fecha (más antiguo)</SelectItem>
-                  <SelectItem value="name_asc">País / ciudad (A-Z)</SelectItem>
-                  <SelectItem value="favorites">Favoritos primero</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <IconAction
-                icon={CheckSquare}
-                label={selectMode ? "Salir de selección" : "Seleccionar elementos"}
-                active={selectMode}
-                onClick={() => {
-                  setSelectMode((v) => !v);
-                  setSelected(new Set());
-                }}
-              />
-
-              {selectMode && (
-                <>
-                  <IconAction
-                    icon={LayoutGrid}
-                    label="Seleccionar todo"
-                    onClick={selectAllFiltered}
-                  />
-
-                  <IconAction
-                    icon={Eraser}
-                    label="Quitar selección"
-                    onClick={() => setSelected(new Set())}
-                  />
-
-                  <IconAction
-                    icon={Trash2}
-                    label={Eliminar seleccionados (${selected.size})}
-                    variant="danger"
-                    disabled={selected.size === 0}
-                    onClick={deleteSelected}
-                  />
-                </>
-              )}
-
-              <IconAction
-                icon={InstagramUploadIcon}
-                label="Añadir post"
-                onClick={() => setInstaOpen((v) => !v)}
-                active={instaOpen}
-              />
-
-              <IconAction
-                icon={PhotoUploadIcon}
-                label="Datos de subida"
-                onClick={() => setUploadOpen((v) => !v)}
-                active={uploadOpen}
-              />
-
-              <input
-                ref={excelRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={handleExcelUpload}
-              />
-
-              <IconAction
-                icon={ArrowUpFromLine}
-                label="Importar posts de Instagram (Excel)"
-                onClick={() => excelRef.current?.click()}
-              />
-
-              <IconAction
-                icon={Download}
-                label="Exportar Excel"
-                onClick={exportExcel}
-              />
-            </div>
-          </div>
-
-          {/ ============================
-              WEB / TABLET GRANDE
-              Todo en una única fila
-          ============================ /}
-          <div className="hidden flex-wrap items-center gap-1.5 lg:flex">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
             <Input
               value={textFilter}
               onChange={(e) => setTextFilter(e.target.value)}
               placeholder="Texto, país, ciudad o sitio…"
-              className="h-9 w-64 text-xs"
+              className="h-9 min-w-0 flex-1 text-xs sm:w-64 sm:flex-none"
             />
-
             <button
               type="button"
               aria-label="Filtrar fotos"
               title="Filtrar fotos"
               onClick={() => setTypeFilterSafe("photo")}
-              className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
-                typeFilter === "photo"
-                  ? "border-red-300 bg-red-50 text-red-600"
-                  : "border-input text-muted-foreground hover:bg-muted"
-              }}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
             >
               <Camera className="h-4 w-4" />
             </button>
-
             <button
               type="button"
               aria-label="Filtrar Instagram"
-              title={
-                hasInstagramRequiredFilter
-                  ? "Filtrar Instagram"
-                  : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"
-              }
+              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"}
               disabled={!hasInstagramRequiredFilter}
               onClick={() => setTypeFilterSafe("instagram")}
-              className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                typeFilter === "instagram"
-                  ? "border-red-300 bg-red-50 text-red-600"
-                  : "border-input text-muted-foreground hover:bg-muted"
-              }}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
             >
               <Instagram className="h-4 w-4" />
             </button>
-
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                aria-label="Filtros"
-                className={inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${
-                  activeFilterCount
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-input hover:bg-muted"
-                }}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-                <span>Filtros</span>
-
-                {activeFilterCount > 0 && (
-                  <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            </SheetTrigger>
-
-            <div className="inline-flex rounded-md border border-input p-0.5">
-              <IconAction
-                icon={LayoutGrid}
-                label="Miniaturas pequeñas"
-                labelFrom="never"
-                variant="ghost"
-                onClick={() => setTileSize("sm")}
-                className={tileSize === "sm" ? "bg-secondary text-foreground" : ""}
-              />
-
-              <IconAction
-                icon={Grid3x3}
-                label="Miniaturas medianas"
-                labelFrom="never"
-                variant="ghost"
-                onClick={() => setTileSize("md")}
-                className={tileSize === "md" ? "bg-secondary text-foreground" : ""}
-              />
-
-              <IconAction
-                icon={Rows3}
-                label="Miniaturas grandes"
-                labelFrom="never"
-                variant="ghost"
-                onClick={() => setTileSize("lg")}
-                className={tileSize === "lg" ? "bg-secondary text-foreground" : ""}
-              />
-            </div>
-
-            <IconAction
-              icon={Type}
-              label={showCaption ? "Ocultar textos" : "Mostrar textos"}
-              labelFrom="never"
-              active={showCaption}
-              onClick={() => setShowCaption((v) => !v)}
-            />
-
-            <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
-              <SelectTrigger className="h-9 w-48 justify-between px-3" aria-label="Ordenar">
-                <SelectValue />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="date_desc">Fecha (más reciente)</SelectItem>
-                <SelectItem value="date_asc">Fecha (más antiguo)</SelectItem>
-                <SelectItem value="name_asc">País / ciudad (A-Z)</SelectItem>
-                <SelectItem value="favorites">Favoritos primero</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <IconAction
-              icon={CheckSquare}
-              label={selectMode ? "Salir de selección" : "Seleccionar elementos"}
-              active={selectMode}
-              onClick={() => {
-                setSelectMode((v) => !v);
-                setSelected(new Set());
-              }}
-            />
-
-            {selectMode && (
-              <>
-                <IconAction
-                  icon={LayoutGrid}
-                  label="Seleccionar todo"
-                  onClick={selectAllFiltered}
-                />
-
-                <IconAction
-                  icon={Eraser}
-                  label="Quitar selección"
-                  onClick={() => setSelected(new Set())}
-                />
-
-                <IconAction
-                  icon={Trash2}
-                  label={Eliminar seleccionados (${selected.size})}
-                  variant="danger"
-                  disabled={selected.size === 0}
-                  onClick={deleteSelected}
-                />
-              </>
-            )}
-
-            <IconAction
-              icon={InstagramUploadIcon}
-              label="Añadir post"
-              onClick={() => setInstaOpen((v) => !v)}
-              active={instaOpen}
-            />
-
-            <IconAction
-              icon={PhotoUploadIcon}
-              label="Datos de subida"
-              onClick={() => setUploadOpen((v) => !v)}
-              active={uploadOpen}
-            />
-
-            <input
-              ref={excelRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              className="hidden"
-              onChange={handleExcelUpload}
-            />
-
-            <IconAction
-              icon={ArrowUpFromLine}
-              label="Importar posts de Instagram (Excel)"
-              onClick={() => excelRef.current?.click()}
-            />
-
-            <IconAction
-              icon={Download}
-              label="Exportar Excel"
-              onClick={exportExcel}
-            />
           </div>
 
-          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
-            <SheetHeader>
-              <SheetTitle>Filtros</SheetTitle>
-            </SheetHeader>
+          <div className="inline-flex rounded-md border border-input p-0.5">
+            <IconAction icon={LayoutGrid} label="Miniaturas pequeñas" labelFrom="never" variant="ghost" onClick={() => setTileSize("sm")} className={tileSize === "sm" ? "bg-secondary text-foreground" : ""} />
+            <IconAction icon={Grid3x3} label="Miniaturas medianas" labelFrom="never" variant="ghost" onClick={() => setTileSize("md")} className={tileSize === "md" ? "bg-secondary text-foreground" : ""} />
+            <IconAction icon={Rows3} label="Miniaturas grandes" labelFrom="never" variant="ghost" onClick={() => setTileSize("lg")} className={tileSize === "lg" ? "bg-secondary text-foreground" : ""} />
+          </div>
+          //<IconAction icon={Type} label={showCaption ? "Ocultar textos" : "Mostrar textos"} labelFrom="never" active={showCaption} onClick={() => setShowCaption((v) => !v)} />
 
-            <div className="mt-6 space-y-4">
-              <div>
-                <Label>Búsqueda</Label>
+          <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
+            <SelectTrigger className="h-9 w-9 justify-center p-0 xl:w-48 xl:justify-between xl:px-3" aria-label="Ordenar">
+              <ArrowDownWideNarrow className="h-4 w-4 shrink-0 xl:hidden" />
+              <span className="hidden xl:inline"><SelectValue /></span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="date_desc">Fecha (más reciente)</SelectItem>
+              <SelectItem value="date_asc">Fecha (más antiguo)</SelectItem>
+              <SelectItem value="name_asc">País / ciudad (A-Z)</SelectItem>
+              <SelectItem value="favorites">Favoritos primero</SelectItem>
+            </SelectContent>
+          </Select>
 
-                <Input
-                  value={textFilter}
-                  onChange={(e) => setTextFilter(e.target.value)}
-                  placeholder="Texto, país, ciudad o sitio…"
-                />
-              </div>
-
-              <div>
-                <Label>Tipo</Label>
-
-                <div className="mt-1 flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setTypeFilterSafe("photo")}
-                    className={inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-                      typeFilter === "photo"
-                        ? "border-red-300 bg-red-50 text-red-600"
-                        : "text-muted-foreground hover:bg-muted"
-                    }}
-                  >
-                    <Camera className="h-3.5 w-3.5" />
-                    Fotos
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!hasInstagramRequiredFilter}
-                    onClick={() => setTypeFilterSafe("instagram")}
-                    className={inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
-                      typeFilter === "instagram"
-                        ? "border-red-300 bg-red-50 text-red-600"
-                        : "text-muted-foreground hover:bg-muted"
-                    }}
-                  >
-                    <Instagram className="h-3.5 w-3.5" />
-                    Instagram
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <Label>Viaje</Label>
-
-                <Select
-                  value={tripFilter}
-                  onValueChange={(v) => {
-                    setTripFilter(v);
-                    setCityFilter("all");
-                    setSiteFilter("all");
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="all">Todos los viajes</SelectItem>
-
-                    {trips?.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label>Ciudad</Label>
-
-                <Select
-                  value={cityFilter}
-                  onValueChange={(v) => {
-                    setCityFilter(v);
-                    setSiteFilter("all");
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="all">Todas las ciudades</SelectItem>
-
-                    {cityOptions.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                        {c.country ? , ${c.country} : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label>Sitio</Label>
-
-                <Select value={siteFilter} onValueChange={setSiteFilter}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="all">Todos los sitios</SelectItem>
-
-                    {siteOptions.map((s) => (
-                      <SelectItem
-                        key={siteKey(s.kind, s.id)}
-                        value={siteKey(s.kind, s.id)}
-                      >
-                        {SITE_KIND_LABEL[s.kind]} · {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label>Categoría</Label>
-
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {CATEGORIES.map((c) => (
-                      <SelectItem key={c.value} value={c.value}>
-                        {c.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Button variant="outline" className="w-full" onClick={clearFilters}>
-                <Eraser className="h-4 w-4" />
-                Limpiar filtros
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
-
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          accept="image/,.heic,.heif,image/heic,image/heif"
-          className="hidden"
-          onChange={handleUpload}
-        />
+          <IconAction
+            icon={CheckSquare}
+            label={selectMode ? "Salir de selección" : "Seleccionar elementos"}
+            active={selectMode}
+            onClick={() => { setSelectMode((v) => !v); setSelected(new Set()); }}
+          />
+          {selectMode && (
+            <>
+              <IconAction icon={LayoutGrid} label="Seleccionar todo" onClick={selectAllFiltered} />
+              <IconAction icon={Eraser} label="Quitar selección" onClick={() => setSelected(new Set())} />
+              <IconAction
+                icon={Trash2}
+                label={`Eliminar seleccionados (${selected.size})`}
+                variant="danger"
+                disabled={selected.size === 0}
+                onClick={deleteSelected}
+              />
+            </>
+          )}
+          <IconAction icon={InstagramUploadIcon} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
+          <IconAction icon={PhotoUploadIcon} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
+          <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
+          <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
+          <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
+          <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
+          //<IconAction icon={Upload} label={uploading ? "Subiendo…" : "Subir fotos"} variant="primary" disabled={uploading} onClick={() => fileRef.current?.click()} />
+        </div>
       </header>
 
       {uploadOpen && (
