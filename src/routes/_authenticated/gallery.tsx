@@ -1,3 +1,14 @@
+quiero modificar las opciones de filtro de este código y la forma de presentación con los siguientes cambios:
+- Suprimir la visualización por Carrusel. Por tanto se puede suprimir el código de esa parte y los iconos que permitían seleccionar carrusel o grid. Siempre será Grid
+- Por defecto la opción de grid que sea la mayor
+- El icono de añadir post lo cambiaremos por un icono de Instagram con una flecha hacia arriba
+- El icono de datos de subida lo cambiaremos por un icono de photo con una flecha arriba
+- La opción de búsqueda por texto, país … además de estar en el icono de filtrado la incluiremos en la pantalla principal
+- La opción de filtrado por fotos o Instagram además de estar en el icono de filtrado la incluiremos en la pantalla principal con un icono de foto y un icono de Instagram. por defecto estará marcado el filtrado para fotos. El icono que esté seleccionado se mostrará de color rojo.
+- Estas tres nuevas opciones de selección de filtro se mostrarán una tras la otra. En la versión móvil, el tamaño del campo libre de filtrado ajustará su tamaño para que quepa en una solo línea junto a los iconos de filtro de fotos e Instagram. El icono de filtro de Instagram no se podrá pulsar si previamente no he introducido algún filtro en el campo de búsqueda o en los desplegables de viaje o ciudad. 
+
+El texto a modificar es el que sigue. Genera una nueva versión con todos los cambios:
+
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
