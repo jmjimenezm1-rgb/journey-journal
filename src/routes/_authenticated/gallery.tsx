@@ -652,12 +652,12 @@ function GalleryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
- <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+<Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
           {/* ============================
               MÓVIL
               Fila 1: búsqueda + fotos + Instagram + filtros
               Fila 2: resto de acciones
-          ============================ */}
+          ============================ /}
           <div className="space-y-2 lg:hidden">
             <div className="flex items-center gap-1.5">
               <Input
@@ -672,11 +672,11 @@ function GalleryPage() {
                 aria-label="Filtrar fotos"
                 title="Filtrar fotos"
                 onClick={() => setTypeFilterSafe("photo")}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
+                className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
                   typeFilter === "photo"
                     ? "border-red-300 bg-red-50 text-red-600"
                     : "border-input text-muted-foreground hover:bg-muted"
-                }`}
+                }}
               >
                 <Camera className="h-4 w-4" />
               </button>
@@ -691,11 +691,11 @@ function GalleryPage() {
                 }
                 disabled={!hasInstagramRequiredFilter}
                 onClick={() => setTypeFilterSafe("instagram")}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
                   typeFilter === "instagram"
                     ? "border-red-300 bg-red-50 text-red-600"
                     : "border-input text-muted-foreground hover:bg-muted"
-                }`}
+                }}
               >
                 <Instagram className="h-4 w-4" />
               </button>
@@ -704,11 +704,11 @@ function GalleryPage() {
                 <button
                   type="button"
                   aria-label="Filtros"
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs font-medium ${
+                  className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border text-xs font-medium ${
                     activeFilterCount
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-input hover:bg-muted"
-                  }`}
+                  }}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                 </button>
@@ -792,7 +792,7 @@ function GalleryPage() {
 
                   <IconAction
                     icon={Trash2}
-                    label={`Eliminar seleccionados (${selected.size})`}
+                    label={Eliminar seleccionados (${selected.size})}
                     variant="danger"
                     disabled={selected.size === 0}
                     onClick={deleteSelected}
@@ -836,10 +836,10 @@ function GalleryPage() {
             </div>
           </div>
 
-          {/* ============================
+          {/ ============================
               WEB / TABLET GRANDE
               Todo en una única fila
-          ============================ */}
+          ============================ /}
           <div className="hidden flex-wrap items-center gap-1.5 lg:flex">
             <Input
               value={textFilter}
@@ -853,11 +853,11 @@ function GalleryPage() {
               aria-label="Filtrar fotos"
               title="Filtrar fotos"
               onClick={() => setTypeFilterSafe("photo")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
+              className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
                 typeFilter === "photo"
                   ? "border-red-300 bg-red-50 text-red-600"
                   : "border-input text-muted-foreground hover:bg-muted"
-              }`}
+              }}
             >
               <Camera className="h-4 w-4" />
             </button>
@@ -872,11 +872,11 @@ function GalleryPage() {
               }
               disabled={!hasInstagramRequiredFilter}
               onClick={() => setTypeFilterSafe("instagram")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 typeFilter === "instagram"
                   ? "border-red-300 bg-red-50 text-red-600"
                   : "border-input text-muted-foreground hover:bg-muted"
-              }`}
+              }}
             >
               <Instagram className="h-4 w-4" />
             </button>
@@ -885,11 +885,11 @@ function GalleryPage() {
               <button
                 type="button"
                 aria-label="Filtros"
-                className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${
+                className={inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${
                   activeFilterCount
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-input hover:bg-muted"
-                }`}
+                }}
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 <span>Filtros</span>
@@ -978,7 +978,7 @@ function GalleryPage() {
 
                 <IconAction
                   icon={Trash2}
-                  label={`Eliminar seleccionados (${selected.size})`}
+                  label={Eliminar seleccionados (${selected.size})}
                   variant="danger"
                   disabled={selected.size === 0}
                   onClick={deleteSelected}
@@ -1029,6 +1029,7 @@ function GalleryPage() {
             <div className="mt-6 space-y-4">
               <div>
                 <Label>Búsqueda</Label>
+
                 <Input
                   value={textFilter}
                   onChange={(e) => setTextFilter(e.target.value)}
@@ -1043,11 +1044,11 @@ function GalleryPage() {
                   <button
                     type="button"
                     onClick={() => setTypeFilterSafe("photo")}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
+                    className={inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
                       typeFilter === "photo"
                         ? "border-red-300 bg-red-50 text-red-600"
                         : "text-muted-foreground hover:bg-muted"
-                    }`}
+                    }}
                   >
                     <Camera className="h-3.5 w-3.5" />
                     Fotos
@@ -1057,11 +1058,11 @@ function GalleryPage() {
                     type="button"
                     disabled={!hasInstagramRequiredFilter}
                     onClick={() => setTypeFilterSafe("instagram")}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
+                    className={inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
                       typeFilter === "instagram"
                         ? "border-red-300 bg-red-50 text-red-600"
                         : "text-muted-foreground hover:bg-muted"
-                    }`}
+                    }}
                   >
                     <Instagram className="h-3.5 w-3.5" />
                     Instagram
@@ -1116,7 +1117,7 @@ function GalleryPage() {
                     {cityOptions.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name}
-                        {c.country ? `, ${c.country}` : ""}
+                        {c.country ? , ${c.country} : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1176,11 +1177,10 @@ function GalleryPage() {
           ref={fileRef}
           type="file"
           multiple
-          accept="image/*,.heic,.heif,image/heic,image/heif"
+          accept="image/,.heic,.heif,image/heic,image/heif"
           className="hidden"
           onChange={handleUpload}
         />
-
       </header>
 
       {uploadOpen && (
