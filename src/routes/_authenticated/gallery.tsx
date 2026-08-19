@@ -111,6 +111,7 @@ function GalleryPage() {
   const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
   const [cityFilter, setCityFilter] = useState<string>(search.city ?? "all");
   const [siteFilter, setSiteFilter] = useState<string>(search.site ?? "all");
+  const [filtersReady, setFiltersReady] = useState(false);
   const [sort, setSort] = useState<"date_desc" | "date_asc" | "name_asc" | "favorites">("date_desc");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -141,6 +142,15 @@ function GalleryPage() {
   const [instaCityName, setInstaCityName] = useState("");
   const [instaTakenAt, setInstaTakenAt] = useState("");
 
+  useEffect(() => {
+  setTripFilter(search.trip ?? "all");
+  setCityFilter(search.city ?? "all");
+  setSiteFilter(search.site ?? "all");
+
+  setFiltersReady(true);
+}, [search.trip, search.city, search.site]);
+
+
   const { data: userId } = useQuery({
     queryKey: ["current-user-id"],
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
@@ -170,6 +180,7 @@ function GalleryPage() {
 
   const { data: photos } = useQuery({
     queryKey: ["photos-all"],
+    enabled: filtersReady,
     queryFn: async () => {
              const { data: { user } } = await supabase.auth.getUser();
              if (!user) return [];
@@ -179,6 +190,7 @@ function GalleryPage() {
 
   const { data: embeds } = useQuery({
     queryKey: ["embeds-all"],
+    enabled: filtersReady,
     queryFn: async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return [];
