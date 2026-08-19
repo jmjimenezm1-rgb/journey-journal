@@ -1,37 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Globe, House, Landmark, MapPin, Utensils } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
-
-// Tipos para mejor type-safety
-interface City {
-  id: string;
-  name: string;
-  country: string;
-  lat: number | null;
-  lng: number | null;
-}
-
-interface LocationItem {
-  id: string;
-  name: string;
-  city_id: string;
-  lat: number | null;
-  lng: number | null;
-  visited?: boolean;
-  google_maps_url?: string;
-  site_url?: string;
-  website_url?: string;
-  website?: string;
-  url?: string;
-  link?: string;
-  maps_url?: string;
-  [key: string]: unknown;
-}
 
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
@@ -86,7 +61,7 @@ function loadMaps(): Promise<void> {
   return mapsLoader;
 }
 
-function getSiteLink(item: LocationItem): string | undefined {
+function getSiteLink(item: any): string | undefined {
   const possibleLinks = [
     item?.google_maps_url,
     item?.site_url,
@@ -104,7 +79,7 @@ function getSiteLink(item: LocationItem): string | undefined {
   return link?.trim();
 }
 
-function openSiteLink(item: LocationItem): void {
+function openSiteLink(item: any) {
   const link = getSiteLink(item);
 
   if (!link) {
@@ -157,10 +132,10 @@ function HeaderCheckbox({
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   count: number;
-}): React.ReactElement {
+}) {
   return (
     <label className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-sm shadow-sm transition hover:bg-secondary">
       <input
@@ -178,7 +153,7 @@ function HeaderCheckbox({
   );
 }
 
-function MapPage(): React.ReactElement {
+function MapPage() {
   const { trip: tripFilter, city: cityFilter } = Route.useSearch();
   const navigate = useNavigate();
 
@@ -195,12 +170,6 @@ function MapPage(): React.ReactElement {
     queryKey: ["trip-city-ids", tripFilter],
     enabled: !!tripFilter,
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) return [];
-
       const { data, error } = await supabase
         .from("trip_cities")
         .select("city_id")
@@ -248,13 +217,10 @@ function MapPage(): React.ReactElement {
     enabled: !tripFilter || !!tripCityIds,
   });
 
-  // Efecto corregido con dependencias apropiadas
   useEffect(() => {
-    if (!cities || cities.length === 0) return;
+    if (!cities) return;
 
-    const missing = cities.filter(
-      (c: City) => c.lat === null || c.lng === null
-    );
+    const missing = cities.filter((c: any) => c.lat == null || c.lng == null);
 
     if (missing.length === 0) return;
 
@@ -263,7 +229,9 @@ function MapPage(): React.ReactElement {
         if (r?.updated) refetchCities();
       })
       .catch(() => {});
-  }, [cities, refetchCities, runBackfill]);
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cities?.length]);
 
   const { data: places } = useQuery({
     queryKey: ["places-map", cityFilter, tripFilter, tripCityIds],
@@ -358,45 +326,53 @@ function MapPage(): React.ReactElement {
   const cityPoints = useMemo(
     () =>
       (cities ?? []).filter(
-        (c: City) => c.lat !== null && c.lng !== null
+        (c: any) => c.lat != null && c.lng != null
       ),
     [cities]
   );
 
-  const placePoints = useMemo(
+  const allPlacePoints = useMemo(
     () =>
-      showPlaces
-        ? (places ?? []).filter(
-            (p: LocationItem) => p.lat !== null && p.lng !== null
-          )
-        : [],
-    [places, showPlaces]
+      (places ?? []).filter(
+        (p: any) => p.lat != null && p.lng != null
+      ),
+    [places]
+  );
+
+  const allRestaurantPoints = useMemo(
+    () =>
+      (restaurants ?? []).filter(
+        (r: any) => r.lat != null && r.lng != null
+      ),
+    [restaurants]
+  );
+
+  const allHotelPoints = useMemo(
+    () =>
+      (hotels ?? []).filter(
+        (h: any) => h.lat != null && h.lng != null
+      ),
+    [hotels]
+  );
+
+  const placePoints = useMemo(
+    () => (showPlaces ? allPlacePoints : []),
+    [showPlaces, allPlacePoints]
   );
 
   const restaurantPoints = useMemo(
-    () =>
-      showRestaurants
-        ? (restaurants ?? []).filter(
-            (r: LocationItem) => r.lat !== null && r.lng !== null
-          )
-        : [],
-    [restaurants, showRestaurants]
+    () => (showRestaurants ? allRestaurantPoints : []),
+    [showRestaurants, allRestaurantPoints]
   );
 
   const hotelPoints = useMemo(
-    () =>
-      showHotels
-        ? (hotels ?? []).filter(
-            (h: LocationItem) => h.lat !== null && h.lng !== null
-          )
-        : [],
-    [hotels, showHotels]
+    () => (showHotels ? allHotelPoints : []),
+    [showHotels, allHotelPoints]
   );
 
   const { data: visited } = useVisitedCities();
 
-  // Callback memoizado para manejar marcadores
-  const setupMarkers = useCallback(() => {
+  useEffect(() => {
     let cancelled = false;
     let markers: any[] = [];
 
@@ -417,7 +393,7 @@ function MapPage(): React.ReactElement {
 
         const bounds = new g.maps.LatLngBounds();
 
-        cityPoints.forEach((c: City) => {
+        cityPoints.forEach((c: any) => {
           const pos = {
             lat: Number(c.lat),
             lng: Number(c.lng),
@@ -441,7 +417,7 @@ function MapPage(): React.ReactElement {
           bounds.extend(pos);
         });
 
-        placePoints.forEach((p: LocationItem) => {
+        placePoints.forEach((p: any) => {
           const pos = {
             lat: Number(p.lat),
             lng: Number(p.lng),
@@ -464,7 +440,7 @@ function MapPage(): React.ReactElement {
           bounds.extend(pos);
         });
 
-        restaurantPoints.forEach((r: LocationItem) => {
+        restaurantPoints.forEach((r: any) => {
           const pos = {
             lat: Number(r.lat),
             lng: Number(r.lng),
@@ -483,7 +459,7 @@ function MapPage(): React.ReactElement {
           bounds.extend(pos);
         });
 
-        hotelPoints.forEach((h: LocationItem) => {
+        hotelPoints.forEach((h: any) => {
           const pos = {
             lat: Number(h.lat),
             lng: Number(h.lng),
@@ -535,12 +511,14 @@ function MapPage(): React.ReactElement {
       cancelled = true;
       markers.forEach((marker) => marker.setMap(null));
     };
-  }, [cityPoints, placePoints, restaurantPoints, hotelPoints, visited, navigate]);
-
-  useEffect(() => {
-    const cleanup = setupMarkers();
-    return cleanup;
-  }, [setupMarkers]);
+  }, [
+    cityPoints,
+    placePoints,
+    restaurantPoints,
+    hotelPoints,
+    visited,
+    navigate,
+  ]);
 
   const totalVisiblePoints =
     cityPoints.length +
@@ -566,7 +544,7 @@ function MapPage(): React.ReactElement {
           {(tripFilter || cityFilter) && (
             <>
               {" · "}
-              <a href="/map" className="text-primary hover:underline">
+              /map
                 Ver todo
               </a>
             </>
@@ -579,9 +557,7 @@ function MapPage(): React.ReactElement {
             onChange={setShowPlaces}
             icon={<Landmark className="h-4 w-4 text-amber-700" />}
             label="Places"
-            count={(places ?? []).filter(
-              (p: LocationItem) => p.lat !== null && p.lng !== null
-            ).length}
+            count={allPlacePoints.length}
           />
 
           <HeaderCheckbox
@@ -589,9 +565,7 @@ function MapPage(): React.ReactElement {
             onChange={setShowRestaurants}
             icon={<Utensils className="h-4 w-4 text-red-500" />}
             label="Restaurantes"
-            count={(restaurants ?? []).filter(
-              (r: LocationItem) => r.lat !== null && r.lng !== null
-            ).length}
+            count={allRestaurantPoints.length}
           />
 
           <HeaderCheckbox
@@ -599,9 +573,7 @@ function MapPage(): React.ReactElement {
             onChange={setShowHotels}
             icon={<House className="h-4 w-4 text-blue-600" />}
             label="Hoteles"
-            count={(hotels ?? []).filter(
-              (h: LocationItem) => h.lat !== null && h.lng !== null
-            ).length}
+            count={allHotelPoints.length}
           />
         </div>
       </div>
