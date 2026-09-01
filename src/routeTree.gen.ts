@@ -33,6 +33,7 @@ import { Route as ApiAiGenerateRouteImport } from './routes/api/ai.generate'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
 import { Route as AuthenticatedTripOverviewIdRouteImport } from './routes/_authenticated/trip-overview.$id'
 import { Route as AuthenticatedCountriesCountryRouteImport } from './routes/_authenticated/countries.$country'
+import { Route as AuthenticatedCityOverviewIdRouteImport } from './routes/_authenticated/city-overview.$id'
 import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 import { Route as AuthenticatedCountriesCountryCitiesCityIdRouteImport } from './routes/_authenticated/countries.$country.cities.$cityId'
 
@@ -160,6 +161,12 @@ const AuthenticatedCountriesCountryRoute =
     path: '/countries/$country',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCityOverviewIdRoute =
+  AuthenticatedCityOverviewIdRouteImport.update({
+    id: '/city-overview/$id',
+    path: '/city-overview/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCitiesIdRoute = AuthenticatedCitiesIdRouteImport.update({
   id: '/cities/$id',
   path: '/cities/$id',
@@ -186,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
+  '/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/countries/$country': typeof AuthenticatedCountriesCountryRouteWithChildren
   '/trip-overview/$id': typeof AuthenticatedTripOverviewIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
@@ -213,6 +221,7 @@ export interface FileRoutesByTo {
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
+  '/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/countries/$country': typeof AuthenticatedCountriesCountryRouteWithChildren
   '/trip-overview/$id': typeof AuthenticatedTripOverviewIdRoute
   '/trips/$id': typeof AuthenticatedTripsIdRoute
@@ -242,6 +251,7 @@ export interface FileRoutesById {
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
+  '/_authenticated/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/_authenticated/countries/$country': typeof AuthenticatedCountriesCountryRouteWithChildren
   '/_authenticated/trip-overview/$id': typeof AuthenticatedTripOverviewIdRoute
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
+    | '/city-overview/$id'
     | '/countries/$country'
     | '/trip-overview/$id'
     | '/trips/$id'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
+    | '/city-overview/$id'
     | '/countries/$country'
     | '/trip-overview/$id'
     | '/trips/$id'
@@ -326,6 +338,7 @@ export interface FileRouteTypes {
     | '/explore/gallery'
     | '/explore/map'
     | '/_authenticated/cities/$id'
+    | '/_authenticated/city-overview/$id'
     | '/_authenticated/countries/$country'
     | '/_authenticated/trip-overview/$id'
     | '/_authenticated/trips/$id'
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCountriesCountryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/city-overview/$id': {
+      id: '/_authenticated/city-overview/$id'
+      path: '/city-overview/$id'
+      fullPath: '/city-overview/$id'
+      preLoaderRoute: typeof AuthenticatedCityOverviewIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cities/$id': {
       id: '/_authenticated/cities/$id'
       path: '/cities/$id'
@@ -565,6 +585,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedTripGeneratorRoute: typeof AuthenticatedTripGeneratorRoute
   AuthenticatedCitiesIdRoute: typeof AuthenticatedCitiesIdRoute
+  AuthenticatedCityOverviewIdRoute: typeof AuthenticatedCityOverviewIdRoute
   AuthenticatedCountriesCountryRoute: typeof AuthenticatedCountriesCountryRouteWithChildren
   AuthenticatedTripOverviewIdRoute: typeof AuthenticatedTripOverviewIdRoute
   AuthenticatedTripsIdRoute: typeof AuthenticatedTripsIdRoute
@@ -582,6 +603,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedTripGeneratorRoute: AuthenticatedTripGeneratorRoute,
   AuthenticatedCitiesIdRoute: AuthenticatedCitiesIdRoute,
+  AuthenticatedCityOverviewIdRoute: AuthenticatedCityOverviewIdRoute,
   AuthenticatedCountriesCountryRoute:
     AuthenticatedCountriesCountryRouteWithChildren,
   AuthenticatedTripOverviewIdRoute: AuthenticatedTripOverviewIdRoute,
