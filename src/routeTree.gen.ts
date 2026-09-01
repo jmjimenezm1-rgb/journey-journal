@@ -29,6 +29,7 @@ import { Route as AuthenticatedCountriesIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
 import { Route as ExploreTripOverviewIdRouteImport } from './routes/explore.trip-overview.$id'
+import { Route as ExploreCityOverviewIdRouteImport } from './routes/explore.city-overview.$id'
 import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
 import { Route as ApiAiGenerateRouteImport } from './routes/api/ai.generate'
 import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
@@ -140,6 +141,11 @@ const ExploreTripOverviewIdRoute = ExploreTripOverviewIdRouteImport.update({
   path: '/explore/trip-overview/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreCityOverviewIdRoute = ExploreCityOverviewIdRouteImport.update({
+  id: '/explore/city-overview/$id',
+  path: '/explore/city-overview/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
   id: '/explore/cities/$id',
   path: '/explore/cities/$id',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
+  '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/trips/$id': typeof AuthenticatedTripsIdRoute
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
+  '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
@@ -265,6 +273,7 @@ export interface FileRoutesById {
   '/_authenticated/trips/$id': typeof AuthenticatedTripsIdRoute
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
+  '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/trips/$id'
     | '/api/ai/generate'
     | '/explore/cities/$id'
+    | '/explore/city-overview/$id'
     | '/explore/trip-overview/$id'
     | '/explore/trips/$id'
     | '/cities/'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/trips/$id'
     | '/api/ai/generate'
     | '/explore/cities/$id'
+    | '/explore/city-overview/$id'
     | '/explore/trip-overview/$id'
     | '/explore/trips/$id'
     | '/cities'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trips/$id'
     | '/api/ai/generate'
     | '/explore/cities/$id'
+    | '/explore/city-overview/$id'
     | '/explore/trip-overview/$id'
     | '/explore/trips/$id'
     | '/_authenticated/cities/'
@@ -374,6 +386,7 @@ export interface RootRouteChildren {
   ExploreMapRoute: typeof ExploreMapRoute
   ApiAiGenerateRoute: typeof ApiAiGenerateRoute
   ExploreCitiesIdRoute: typeof ExploreCitiesIdRoute
+  ExploreCityOverviewIdRoute: typeof ExploreCityOverviewIdRoute
   ExploreTripOverviewIdRoute: typeof ExploreTripOverviewIdRoute
   ExploreTripsIdRoute: typeof ExploreTripsIdRoute
   ExploreCitiesIndexRoute: typeof ExploreCitiesIndexRoute
@@ -522,6 +535,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreTripOverviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore/city-overview/$id': {
+      id: '/explore/city-overview/$id'
+      path: '/explore/city-overview/$id'
+      fullPath: '/explore/city-overview/$id'
+      preLoaderRoute: typeof ExploreCityOverviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/explore/cities/$id': {
       id: '/explore/cities/$id'
       path: '/explore/cities/$id'
@@ -645,6 +665,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreMapRoute: ExploreMapRoute,
   ApiAiGenerateRoute: ApiAiGenerateRoute,
   ExploreCitiesIdRoute: ExploreCitiesIdRoute,
+  ExploreCityOverviewIdRoute: ExploreCityOverviewIdRoute,
   ExploreTripOverviewIdRoute: ExploreTripOverviewIdRoute,
   ExploreTripsIdRoute: ExploreTripsIdRoute,
   ExploreCitiesIndexRoute: ExploreCitiesIndexRoute,
