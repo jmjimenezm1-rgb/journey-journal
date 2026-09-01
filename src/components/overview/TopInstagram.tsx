@@ -1,0 +1,59 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Instagram } from "lucide-react";
+
+declare global {
+  interface Window { instgrm?: { Embeds?: { process: () => void } } }
+}
+
+function loadInstagramScript() {
+  if (typeof window === "undefined") return;
+  if (window.instgrm?.Embeds) { window.instgrm.Embeds.process(); return; }
+  const existing = document.querySelector<HTMLScriptElement>('script[src*="instagram.com/embed.js"]');
+  if (existing) { existing.addEventListener("load", () => window.instgrm?.Embeds?.process()); return; }
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = "https://www.instagram.com/embed.js";
+  s.onload = () => window.instgrm?.Embeds?.process();
+  document.body.appendChild(s);
+}
+
+/** Los tres mejores posts de Instagram del viaje o la ciudad, en modo embed. */
+export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: string }) {
+  const { data: items } = useQuery({
+    queryKey: ["top-instagram", tripId ?? null, cityId ?? null],
+    queryFn: async () => {
+      let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false }).limit(3);
+      if (tripId) q = q.eq("trip_id", tripId);
+      if (cityId) q = q.eq("city_id", cityId);
+      const { data } = await q;
+      return data ?? [];
+    },
+  });
+
+  useEffect(() => { if ((items?.length ?? 0) > 0) loadInstagramScript(); }, [items]);
+
+  if (!items || items.length === 0) return null;
+
+  return (
+    <section>
+      <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold">
+        <Instagram className="h-5 w-5" /> Lo mejor en Instagram
+      </h2>
+      <div className="grid gap-4 md:grid-cols-3">
+        {items.map((it: any) => (
+          <blockquote
+            key={it.id}
+            className="instagram-media w-full"
+            data-instgrm-permalink={it.url}
+            data-instgrm-version="14"
+            style={{ background: "#FFF", border: 0, margin: 0, maxWidth: "100%", width: "100%" }}
+          >
+            <a href={it.url} target="_blank" rel="noopener noreferrer">{it.caption ?? "Ver en Instagram"}</a>
+          </blockquote>
+        ))}
+      </div>
+    </section>
+  );
+}
