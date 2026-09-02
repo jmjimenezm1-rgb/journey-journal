@@ -279,7 +279,6 @@ export async function importCitiesFromExcel(
       imprescindible: "imprescindible",
       muy_interesante: "muy_interesante",
       muyinteresante: "muy_interesante",
-      "muy_interesante": "muy_interesante",
       interesante: "interesante",
       recomendable: "recomendable",
       otros: "otros",
@@ -351,7 +350,7 @@ export async function importCitiesFromExcel(
       console.log("Processing city row");
 
       const cityData = {
-        country: normalizeNullableText(r.pais ?? r["país"]),
+        country: normalizeNullableText(r.pais ?? r["país"]) ?? "",
         description: normalizeNullableText(r.descripcion ?? r["descripción"]),
         google_maps_url: normalizeNullableText(
           r.url_google ?? r.url_google_maps ?? r.url
