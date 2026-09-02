@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,6 +48,7 @@ function PublicCitiesPage() {
 
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"city" | "country">("city");
+  const navigate = useNavigate();
 
   const visible = useMemo(() => {
     let out = (cities ?? []) as any[];
@@ -190,7 +191,7 @@ function PublicCitiesPage() {
                       key={c.id}
                       to="/explore/cities/$id"
                       params={{ id: c.id }}
-                      className="block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
+                      className="relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
                       {(covers?.[c.id] || c.cover_url) && (
                         <div className="aspect-[16/10] overflow-hidden bg-secondary">
@@ -209,6 +210,17 @@ function PublicCitiesPage() {
                           ) : null}
                         </div>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate({ to: "/explore/city-overview/$id", params: { id: c.id } });
+                        }}
+                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      >
+                        Lo principal
+                      </button>
 
                       <div className="p-6">
                         <div className="flex items-start justify-between">

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,6 +69,7 @@ function TripsPage() {
     "date" | "dateAsc" | "status" | "countries"
   >("date");
   const [query, setQuery] = useState("");
+  const navigate = useNavigate();
 
   const excelRef = useRef<HTMLInputElement>(null);
 
@@ -591,6 +592,17 @@ function TripsPage() {
                       )}
 
                       <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/35 to-ink/10" />
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate({ to: "/trip-overview/$id", params: { id: t.id } });
+                        }}
+                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      >
+                        Lo principal
+                      </button>
 
                       <div className="relative z-10 flex h-full flex-col justify-between p-5 text-cream">
                         <div className="flex items-center justify-between gap-2">
