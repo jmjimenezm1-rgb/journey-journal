@@ -291,6 +291,17 @@ function PublicTripsPage() {
                         )}
                       </div>
 
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate({ to: "/explore/trip-overview/$id", params: { id: t.id } });
+                        }}
+                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      >
+                        Lo principal
+                      </button>
+
                       <div className="p-5">
                         <div className="flex items-center justify-between gap-2">
                           <span
