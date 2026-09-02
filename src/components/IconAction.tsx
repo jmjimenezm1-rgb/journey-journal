@@ -1,9 +1,10 @@
+import type { ReactElement } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  icon: LucideIcon | ((props: { className?: string }) => JSX.Element);
+  icon: LucideIcon | ((props: { className?: string }) => ReactElement);
   label: string;
   onClick?: () => void;
   active?: boolean;
