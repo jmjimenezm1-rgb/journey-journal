@@ -245,7 +245,7 @@ function TripDetail() {
           <div className="absolute inset-0 bg-gradient-to-t from-ink/70 to-transparent" />
           <div className="absolute bottom-0 left-0 p-8">
             <span className="rounded-full bg-cream/90 px-3 py-1 text-xs font-medium text-ink">{STATUS_LABEL[trip.status]}</span>
-            <h1 className="mt-3 font-display text-4xl font-bold text-cream md:text-5xl">{trip.name}</h1>
+            <h1 className="mt-3 max-w-full break-words font-display text-2xl font-bold leading-tight text-cream sm:text-3xl md:text-4xl">{trip.name}</h1>
             {trip.countries?.length > 0 && (
               <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
             )}

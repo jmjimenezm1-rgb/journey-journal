@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,6 +58,7 @@ function CitiesPage() {
   const excelRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"date" | "country" | "city">("city");
+  const navigate = useNavigate();
 
   const handleExport = async () => {
     try {
@@ -500,6 +501,18 @@ function CitiesPage() {
                       {hasCover && (
                         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/60 to-ink/30" />
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          navigate({ to: "/city-overview/$id", params: { id: c.id } });
+                        }}
+                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      >
+                        Lo principal
+                      </button>
 
                       <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
                         <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
