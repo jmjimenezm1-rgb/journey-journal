@@ -214,6 +214,7 @@ function PublicCitiesPage() {
                       <button
                         type="button"
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           navigate({ to: "/explore/city-overview/$id", params: { id: c.id } });
                         }}

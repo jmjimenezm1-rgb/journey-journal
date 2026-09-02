@@ -505,6 +505,7 @@ function CitiesPage() {
                       <button
                         type="button"
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           navigate({ to: "/city-overview/$id", params: { id: c.id } });
                         }}

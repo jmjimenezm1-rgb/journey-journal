@@ -294,6 +294,7 @@ function PublicTripsPage() {
                       <button
                         type="button"
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           navigate({ to: "/explore/trip-overview/$id", params: { id: t.id } });
                         }}
