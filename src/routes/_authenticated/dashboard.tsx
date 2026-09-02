@@ -50,7 +50,7 @@ function Dashboard() {
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
+      if (!user) return { trips: 0, cities: 0, photos: 0, countries: 0, rutas: "" };
       const [trips, cities, photos] = await Promise.all([
         supabase.from("trips").select("id, countries", { count: "exact" }).eq("user_id", user.id),
         supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),

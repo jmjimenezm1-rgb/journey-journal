@@ -46,8 +46,6 @@ url: window.location.href
   });
 
 console.log("CITY ID =", cityId);
-console.log("PARAMS =", params);
-console.log("SEARCH =", search);
 
   
   const { data: sites } = useQuery({

@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 
 type Props = {
-  icon: LucideIcon;
+  icon: LucideIcon | ((props: { className?: string }) => JSX.Element);
   label: string;
   onClick?: () => void;
   active?: boolean;

@@ -152,7 +152,11 @@ function ProfilePage() {
 function CityField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   const { data: cities } = useQuery({
     queryKey: ["profile-city-options"],
-    queryFn: async () => (await supabase.from("cities").select("name,country").eq("user_id", user.id).order("name")).data ?? [],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("cities").select("name,country").eq("user_id", user.id).order("name")).data ?? [];
+    },
   });
   return (
     <div>
@@ -187,7 +191,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
     queryKey: ["profile-dashboard"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
+      if (!user) return { cities: [] as any[], trips: [] as any[], favs: [] as any[], places: [] as any[], rests: [] as any[], hotels: [] as any[] };
       const [cities, trips, favs, places, rests, hotels] = await Promise.all([
         supabase.from("cities").select("id,name,country,dias,relevance").eq("user_id", user.id),
         supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("user_id", user.id),
@@ -197,8 +201,8 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
       return {
-        cities: cities.data ?? [], trips: trips.data ?? [], favs: favs.data ?? [],
-        places: places.data ?? [], rests: rests.data ?? [], hotels: hotels.data ?? [],
+        cities: (cities.data ?? []) as any[], trips: (trips.data ?? []) as any[], favs: (favs.data ?? []) as any[],
+        places: (places.data ?? []) as any[], rests: (rests.data ?? []) as any[], hotels: (hotels.data ?? []) as any[],
       };
     },
   });
