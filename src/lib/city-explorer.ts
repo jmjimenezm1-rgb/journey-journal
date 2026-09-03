@@ -34,3 +34,58 @@ export const CITY_QUERIES: CityQuery[] = [
 export function fallbackPromptFor(q: CityQuery) {
   return `${q.title}\n\n{{input}}`;
 }
+
+/** Instrucción añadida a cada consulta para obtener datos de mapa en segundo plano. */
+export const MAP_JSON_INSTRUCTION = `Al final de la respuesta añade un bloque de código \`\`\`json con la forma {"places":[{"name":"...","address":"...","lat":0,"lng":0}]} con los lugares citados y sus coordenadas reales. Ese bloque es de uso interno: no lo menciones ni lo describas en el texto.`;
+
+export interface HiddenJsonResult {
+  /** Texto visible, sin los bloques JSON internos. */
+  visible: string;
+  /** Objetos JSON extraídos (uso interno). */
+  data: any[];
+}
+
+/** Separa los bloques JSON del texto para no mostrarlos en pantalla. */
+export function extractHiddenJson(raw: string): HiddenJsonResult {
+  const data: any[] = [];
+  const visible = raw
+    .replace(/```(?:json|JSON)?\s*([\s\S]*?)```/g, (match, body) => {
+      const trimmed = String(body).trim();
+      if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return match;
+      try {
+        data.push(JSON.parse(trimmed));
+        return "";
+      } catch {
+        return "";
+      }
+    })
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { visible, data };
+}
+
+export interface ExtractedPlace {
+  name: string;
+  address?: string;
+  lat: number;
+  lng: number;
+}
+
+/** Obtiene los lugares geolocalizados de los bloques JSON internos. */
+export function placesFromJson(data: any[]): ExtractedPlace[] {
+  const out: ExtractedPlace[] = [];
+  const push = (p: any) => {
+    const lat = Number(p?.lat ?? p?.latitude);
+    const lng = Number(p?.lng ?? p?.lon ?? p?.longitude);
+    const name = typeof p?.name === "string" ? p.name : typeof p?.title === "string" ? p.title : null;
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    out.push({ name, address: typeof p?.address === "string" ? p.address : undefined, lat, lng });
+  };
+  for (const entry of data) {
+    if (Array.isArray(entry)) entry.forEach(push);
+    else if (Array.isArray(entry?.places)) entry.places.forEach(push);
+    else if (Array.isArray(entry?.lugares)) entry.lugares.forEach(push);
+    else if (entry && typeof entry === "object") push(entry);
+  }
+  return out;
+}
