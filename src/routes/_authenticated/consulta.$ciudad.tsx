@@ -2,10 +2,19 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Loader2, Sparkles, Search } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
-import { CITY_QUERIES, fallbackPromptFor, type CityQuery } from "@/lib/city-explorer";
+import {
+  CITY_QUERIES,
+  fallbackPromptFor,
+  extractHiddenJson,
+  placesFromJson,
+  MAP_JSON_INSTRUCTION,
+  type CityQuery,
+} from "@/lib/city-explorer";
+import { ConsultaMap, type ConsultaPlace } from "@/components/ConsultaMap";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { BackButton } from "@/components/BackButton";
+
 
 export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
   head: () => ({
