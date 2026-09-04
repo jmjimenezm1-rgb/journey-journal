@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed } from "lucide-react";
+import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import {
   CITY_QUERIES,
@@ -14,6 +14,8 @@ import {
   type CityQuery,
 } from "@/lib/city-explorer";
 import { ConsultaMap, type ConsultaPlace } from "@/components/ConsultaMap";
+import { ConsultaAnswer } from "@/components/ConsultaAnswer";
+import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +72,11 @@ function ConsultaPage() {
   const [cuisine, setCuisine] = useState<string>(CUISINE_OPTIONS[0]);
   const [cuisineOther, setCuisineOther] = useState("");
 
+  // Origen y destino (consulta Transporte urbano)
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
+
   useEffect(() => {
     let cancelled = false;
     setZonesLoading(true);
@@ -95,7 +102,7 @@ function ConsultaPage() {
 
   const zoneLabel = zone === ALL_ZONES ? null : zone;
 
-  const run = async (q: CityQuery, cuisineChoice?: string) => {
+  const run = async (q: CityQuery, cuisineChoice?: string, route?: { origin: string; destination: string }) => {
     setActive(q);
     setRunning(true);
     setOutput(null);
@@ -108,6 +115,9 @@ function ConsultaPage() {
         `Consulta: ${q.title}`,
         q.description,
         cuisineChoice ? `Tipo de comida: ${cuisineChoice}` : null,
+        route ? `Origen: ${route.origin}` : null,
+        route ? `Destino: ${route.destination}` : null,
+        route ? "Indica las mejores opciones de transporte público entre ese origen y ese destino: líneas, paradas, transbordos, duración estimada, frecuencia y coste del billete." : null,
         extra.trim() ? `Detalles adicionales: ${extra.trim()}` : null,
         "",
         "Responde en español, de forma estructurada y práctica para un viajero.",
@@ -139,6 +149,11 @@ function ConsultaPage() {
       setCuisineOpen(true);
       return;
     }
+    if (q.needsRoute) {
+      setActive(q);
+      setRouteOpen(true);
+      return;
+    }
     void run(q);
   };
 
@@ -147,6 +162,15 @@ function ConsultaPage() {
     setCuisineOpen(false);
     const q = CITY_QUERIES.find((c) => c.needsCuisine) ?? active;
     if (q) void run(q, choice);
+  };
+
+  const confirmRoute = () => {
+    const o = origin.trim();
+    const d = destination.trim();
+    if (!o || !d) return;
+    setRouteOpen(false);
+    const q = CITY_QUERIES.find((c) => c.needsRoute) ?? active;
+    if (q) void run(q, undefined, { origin: o, destination: d });
   };
 
   return (
@@ -203,7 +227,7 @@ function ConsultaPage() {
             }`}
           >
             <div className="flex items-center gap-2">
-              {q.needsCuisine ? <UtensilsCrossed className="size-4 text-primary" /> : <Sparkles className="size-4 text-primary" />}
+              {q.needsCuisine ? <UtensilsCrossed className="size-4 text-primary" /> : q.needsRoute ? <RouteIcon className="size-4 text-primary" /> : <Sparkles className="size-4 text-primary" />}
               <span className="font-semibold">{q.title}</span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>
@@ -227,12 +251,37 @@ function ConsultaPage() {
         ) : output ? (
           <div className="space-y-4">
             {places.length > 0 && <ConsultaMap places={places} />}
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">{output}</p>
+            <ConsultaAnswer text={output} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Selecciona una consulta para ver la respuesta.</p>
         )}
       </section>
+
+      <Dialog open={routeOpen} onOpenChange={setRouteOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Transporte urbano</DialogTitle>
+            <DialogDescription>Indica el origen y el destino dentro de {cityName}.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto">
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="origen">Origen</label>
+              <Input id="origen" value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="Escribe el punto de partida" maxLength={200} />
+              <GooglePlacePicker label="Buscar origen en Google Maps" onSelect={(p) => setOrigin([p.name, p.address].filter(Boolean).join(", "))} />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="destino">Destino</label>
+              <Input id="destino" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Escribe el destino" maxLength={200} />
+              <GooglePlacePicker label="Buscar destino en Google Maps" onSelect={(p) => setDestination([p.name, p.address].filter(Boolean).join(", "))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRouteOpen(false)}>Cancelar</Button>
+            <Button onClick={confirmRoute} disabled={!origin.trim() || !destination.trim()}>Consultar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={cuisineOpen} onOpenChange={setCuisineOpen}>
         <DialogContent className="sm:max-w-md">
