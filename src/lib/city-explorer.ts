@@ -13,6 +13,51 @@ export interface CityQuery {
   module: string;
   title: string;
   description: string;
+  /** Requiere elegir tipo de comida antes de ejecutarse. */
+  needsCuisine?: boolean;
+}
+
+/** Módulo usado para obtener los barrios / zonas de la ciudad. */
+export const ZONES_MODULE = "city-explorer.barrios";
+
+export const CUISINE_OPTIONS = [
+  "Española",
+  "Italiana",
+  "China",
+  "Japonesa",
+  "Peruana",
+  "Pizzerías",
+  "Hamburgueserías",
+  "Kebab",
+  "Comida rápida",
+  "Carne",
+  "Pescado",
+  "Otros",
+] as const;
+
+/** Extrae una lista de nombres de barrios/zonas de la respuesta de la IA. */
+export function zonesFromResponse(raw: string): string[] {
+  const { visible, data } = extractHiddenJson(raw);
+  const out: string[] = [];
+  const pushName = (v: any) => {
+    const name = typeof v === "string" ? v : typeof v?.name === "string" ? v.name : typeof v?.nombre === "string" ? v.nombre : null;
+    if (name && name.trim()) out.push(name.trim());
+  };
+  for (const entry of data) {
+    if (Array.isArray(entry)) entry.forEach(pushName);
+    else if (Array.isArray(entry?.zonas)) entry.zonas.forEach(pushName);
+    else if (Array.isArray(entry?.barrios)) entry.barrios.forEach(pushName);
+    else if (Array.isArray(entry?.zones)) entry.zones.forEach(pushName);
+    else pushName(entry);
+  }
+  if (out.length === 0) {
+    visible
+      .split("\n")
+      .map((l) => l.replace(/^[\s*\-•\d.)]+/, "").trim())
+      .filter((l) => l.length > 1 && l.length < 60)
+      .forEach((l) => out.push(l));
+  }
+  return Array.from(new Set(out)).slice(0, 40);
 }
 
 export const CITY_QUERIES: CityQuery[] = [
