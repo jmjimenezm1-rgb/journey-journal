@@ -115,7 +115,7 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
 
       {city.description && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-semibold">Descripción</h2>
+         // <h2 className="mb-3 font-display text-2xl font-semibold">Descripción</h2>
           <p className="max-w-3xl leading-relaxed text-foreground/85">{city.description}</p>
         </section>
       )}
