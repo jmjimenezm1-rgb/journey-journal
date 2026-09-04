@@ -1,20 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Loader2, Sparkles, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import {
   CITY_QUERIES,
   fallbackPromptFor,
   extractHiddenJson,
   placesFromJson,
+  zonesFromResponse,
   MAP_JSON_INSTRUCTION,
+  ZONES_MODULE,
+  CUISINE_OPTIONS,
   type CityQuery,
 } from "@/lib/city-explorer";
 import { ConsultaMap, type ConsultaPlace } from "@/components/ConsultaMap";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
-
 
 export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
   head: () => ({
@@ -34,6 +46,8 @@ export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
   ),
 });
 
+const ALL_ZONES = "__all__";
+
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
   const cityName = decodeURIComponent(ciudad);
@@ -44,25 +58,95 @@ function ConsultaPage() {
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [places, setPlaces] = useState<ConsultaPlace[]>([]);
 
-  const run = async (q: CityQuery) => {
+  // Barrios / zonas
+  const [zones, setZones] = useState<string[]>([]);
+  const [zonesLoading, setZonesLoading] = useState(true);
+  const [zone, setZone] = useState<string>(ALL_ZONES);
+
+  // Tipo de comida (consulta Restaurantes)
+  const [cuisineOpen, setCuisineOpen] = useState(false);
+  const [cuisine, setCuisine] = useState<string>(CUISINE_OPTIONS[0]);
+  const [cuisineOther, setCuisineOther] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setZonesLoading(true);
+    setZones([]);
+    setZone(ALL_ZONES);
+    runModule({
+      module: ZONES_MODULE,
+      input: `Ciudad: ${cityName}\n\nDevuelve únicamente un bloque \`\`\`json con la forma {"zonas":["barrio 1","barrio 2"]} listando entre 8 y 25 barrios o zonas geográficas reales de esta ciudad, ordenados por relevancia turística. Sin texto adicional.`,
+      fallbackPrompt: `Barrios y zonas de ciudad\n\n{{input}}`,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.status !== "error") setZones(zonesFromResponse(res.response));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setZonesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cityName, runModule]);
+
+  const zoneLabel = zone === ALL_ZONES ? null : zone;
+
+  const run = async (q: CityQuery, cuisineChoice?: string) => {
     setActive(q);
     setRunning(true);
     setOutput(null);
     setError(null);
+    setPlaces([]);
     try {
+      const lines = [
+        `Ciudad: ${cityName}`,
+        zoneLabel ? `Zona o barrio: ${zoneLabel}. Restringe TODA la información y los lugares recomendados a esa zona de la ciudad.` : null,
+        `Consulta: ${q.title}`,
+        q.description,
+        cuisineChoice ? `Tipo de comida: ${cuisineChoice}` : null,
+        extra.trim() ? `Detalles adicionales: ${extra.trim()}` : null,
+        "",
+        "Responde en español, de forma estructurada y práctica para un viajero.",
+        MAP_JSON_INSTRUCTION,
+      ].filter(Boolean);
+
       const res = await runModule({
         module: q.module,
-        input: `Ciudad: ${cityName}\nConsulta: ${q.title}\n${q.description}${extra.trim() ? `\nDetalles adicionales: ${extra.trim()}` : ""}\n\nResponde en español, de forma estructurada y práctica para un viajero.`,
+        input: lines.join("\n"),
         fallbackPrompt: fallbackPromptFor(q),
       });
-      if (res.status === "error") setError(res.response);
-      else setOutput(res.response);
+      if (res.status === "error") {
+        setError(res.response);
+        return;
+      }
+      const hidden = extractHiddenJson(res.response);
+      setOutput(hidden.visible);
+      setPlaces(placesFromJson(hidden.data));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al ejecutar la consulta");
     } finally {
       setRunning(false);
     }
+  };
+
+  const handleQueryClick = (q: CityQuery) => {
+    if (q.needsCuisine) {
+      setActive(q);
+      setCuisineOpen(true);
+      return;
+    }
+    void run(q);
+  };
+
+  const confirmCuisine = () => {
+    const choice = cuisine === "Otros" ? cuisineOther.trim() || "Otros" : cuisine;
+    setCuisineOpen(false);
+    const q = CITY_QUERIES.find((c) => c.needsCuisine) ?? active;
+    if (q) void run(q, choice);
   };
 
   return (
@@ -73,10 +157,26 @@ function ConsultaPage() {
         <div className="grid size-11 place-items-center rounded-xl text-primary-foreground" style={{ background: "var(--gradient-primary)" }}>
           <Search className="size-5" />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">City Explorer AI</p>
           <h1 className="font-display text-3xl font-bold leading-tight break-words">{cityName}</h1>
           <p className="text-sm text-muted-foreground">Elige una consulta y la IA responderá con información específica de esta ciudad.</p>
+        </div>
+        <div className="ml-auto w-full sm:w-64">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <MapPin className="size-3.5" /> Barrio o zona
+          </label>
+          <Select value={zone} onValueChange={setZone} disabled={zonesLoading && zones.length === 0}>
+            <SelectTrigger>
+              <SelectValue placeholder={zonesLoading ? "Cargando zonas…" : "Toda la ciudad"} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_ZONES}>Toda la ciudad</SelectItem>
+              {zones.map((z) => (
+                <SelectItem key={z} value={z}>{z}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </header>
 
@@ -96,14 +196,14 @@ function ConsultaPage() {
         {CITY_QUERIES.map((q) => (
           <button
             key={q.id}
-            onClick={() => run(q)}
+            onClick={() => handleQueryClick(q)}
             disabled={running}
             className={`rounded-2xl border bg-card p-4 text-left shadow-soft transition hover:border-primary/50 disabled:opacity-60 ${
               active?.id === q.id ? "border-primary" : ""
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="size-4 text-primary" />
+              {q.needsCuisine ? <UtensilsCrossed className="size-4 text-primary" /> : <Sparkles className="size-4 text-primary" />}
               <span className="font-semibold">{q.title}</span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>
@@ -113,9 +213,11 @@ function ConsultaPage() {
 
       <section className="rounded-2xl border bg-card p-5 shadow-soft">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-semibold">{active ? `${active.title} · ${cityName}` : "Respuesta"}</h2>
+          <h2 className="font-display text-xl font-semibold">
+            {active ? `${active.title} · ${cityName}${zoneLabel ? ` · ${zoneLabel}` : ""}` : "Respuesta"}
+          </h2>
           {active && !running && (
-            <Button size="sm" variant="outline" onClick={() => run(active)}>Volver a consultar</Button>
+            <Button size="sm" variant="outline" onClick={() => handleQueryClick(active)}>Volver a consultar</Button>
           )}
         </div>
         {running ? (
@@ -123,11 +225,46 @@ function ConsultaPage() {
         ) : error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : output ? (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{output}</p>
+          <div className="space-y-4">
+            {places.length > 0 && <ConsultaMap places={places} />}
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{output}</p>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">Selecciona una consulta para ver la respuesta.</p>
         )}
       </section>
+
+      <Dialog open={cuisineOpen} onOpenChange={setCuisineOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tipo de comida</DialogTitle>
+            <DialogDescription>Elige qué cocina quieres que la IA considere en {cityName}.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Select value={cuisine} onValueChange={setCuisine}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecciona un tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                {CUISINE_OPTIONS.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {cuisine === "Otros" && (
+              <Input
+                value={cuisineOther}
+                onChange={(e) => setCuisineOther(e.target.value)}
+                placeholder="Escribe el tipo de comida (ej. tailandesa)"
+              />
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCuisineOpen(false)}>Cancelar</Button>
+            <Button onClick={confirmCuisine}>Consultar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
