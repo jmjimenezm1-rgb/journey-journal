@@ -15,6 +15,8 @@ export interface CityQuery {
   description: string;
   /** Requiere elegir tipo de comida antes de ejecutarse. */
   needsCuisine?: boolean;
+  /** Requiere indicar origen y destino antes de ejecutarse. */
+  needsRoute?: boolean;
 }
 
 /** Módulo usado para obtener los barrios / zonas de la ciudad. */
@@ -73,6 +75,7 @@ export const CITY_QUERIES: CityQuery[] = [
   { id: "curiosidades", module: "city-explorer.curiosidades", title: "Curiosidades", description: "Datos poco conocidos y anécdotas." },
   { id: "excursiones", module: "city-explorer.excursiones", title: "Excursiones cercanas", description: "Escapadas de un día desde la ciudad." },
   { id: "itinerario", module: "city-explorer.itinerario", title: "Itinerario sugerido", description: "Propuesta día a día equilibrada." },
+  { id: "transporte-urbano", module: "city-explorer.transporte-urbano", title: "Transporte urbano", description: "Cómo ir de un origen a un destino en transporte público.", needsRoute: true },
   { id: "restaurantes", module: "city-explorer.restaurantes", title: "Restaurantes", description: "Recomendaciones según el tipo de comida elegido.", needsCuisine: true },
 ];
 
