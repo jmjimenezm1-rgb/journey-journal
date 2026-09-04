@@ -93,24 +93,24 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
 
       {trip.description && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-semibold">Descripción</h2>
+          {/* <h2 className="mb-3 font-display text-2xl font-semibold">Descripción</h2>  */}
           <p className="max-w-3xl leading-relaxed text-foreground/85">{trip.description}</p>
         </section>
       )}
 
-      <section>
-        <h2 className="mb-4 font-display text-2xl font-semibold">Datos del viaje</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Box label="Estado" value={STATUS_LABEL[trip.status] ?? trip.status} />
-          <Box label="Fechas" icon={<Calendar className="h-3.5 w-3.5" />} value={`${trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"}${trip.end_date ? ` → ${new Date(trip.end_date).toLocaleDateString()}` : ""}`} />
-          <Box label="Presupuesto" icon={<Wallet className="h-3.5 w-3.5" />} value={trip.budget ? `${trip.budget} €` : "—"} />
-          <Box label="Ciudades" value={(cities ?? []).length} />
-          <Box label="Veces visitado" value={trip.veces_visitado ?? "—"} />
-          <Box label="Km en avión" value={trip.km_avion ? `${trip.km_avion} km` : "—"} />
-          <Box label="Etiquetas" value={trip.tags?.length ? trip.tags.join(", ") : "—"} />
-          <Box label="Países" value={trip.countries?.length ? trip.countries.join(", ") : "—"} />
-        </div>
-      </section>
+        <section> 
+      {/*  <h2 className="mb-4 font-display text-2xl font-semibold">Datos del viaje</h2> */}
+       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"> 
+       {/*   <Box label="Estado" value={STATUS_LABEL[trip.status] ?? trip.status} /> */}
+       {/*   <Box label="Fechas" icon={<Calendar className="h-3.5 w-3.5" />} value={`${trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"}${trip.end_date ? ` → ${new Date(trip.end_date).toLocaleDateString()}` : ""}`} /> */}
+       {/*   <Box label="Presupuesto" icon={<Wallet className="h-3.5 w-3.5" />} value={trip.budget ? `${trip.budget} €` : "—"} /> */}
+       {/*   <Box label="Ciudades" value={(cities ?? []).length} /> */}
+        {/*  <Box label="Veces visitado" value={trip.veces_visitado ?? "—"} /> */}
+       {/*   <Box label="Km en avión" value={trip.km_avion ? `${trip.km_avion} km` : "—"} /> */}
+       {/*   <Box label="Etiquetas" value={trip.tags?.length ? trip.tags.join(", ") : "—"} /> */}
+          <Box label="Países" value={trip.countries?.length ? trip.countries.join(", ") : "—"} /> 
+        </div> 
+      </section> 
 
       {(cities ?? []).length > 0 && (
         <section>
