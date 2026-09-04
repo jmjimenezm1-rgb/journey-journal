@@ -119,13 +119,14 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
           <p className="max-w-3xl leading-relaxed text-foreground/85">{city.description}</p>
         </section>
       )}
-
+      {\*
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {city.best_season && <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground"><Sun className="mr-1 inline h-3.5 w-3.5" />Mejor época</p><p className="mt-1 font-semibold">{city.best_season}</p></div>}
         {city.currency && <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground"><Coins className="mr-1 inline h-3.5 w-3.5" />Moneda</p><p className="mt-1 font-semibold">{city.currency}</p></div>}
         {city.language && <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground"><Languages className="mr-1 inline h-3.5 w-3.5" />Idioma</p><p className="mt-1 font-semibold">{city.language}</p></div>}
         {city.recommended_days && <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs uppercase tracking-wider text-muted-foreground"><Clock className="mr-1 inline h-3.5 w-3.5" />Días recomendados</p><p className="mt-1 font-semibold">{city.recommended_days}</p></div>}
       </div>
+      *\}
 
       {(routes ?? []).length > 0 && (
         <section className="space-y-6">
