@@ -73,6 +73,7 @@ export const CITY_QUERIES: CityQuery[] = [
   { id: "curiosidades", module: "city-explorer.curiosidades", title: "Curiosidades", description: "Datos poco conocidos y anécdotas." },
   { id: "excursiones", module: "city-explorer.excursiones", title: "Excursiones cercanas", description: "Escapadas de un día desde la ciudad." },
   { id: "itinerario", module: "city-explorer.itinerario", title: "Itinerario sugerido", description: "Propuesta día a día equilibrada." },
+  { id: "restaurantes", module: "city-explorer.restaurantes", title: "Restaurantes", description: "Recomendaciones según el tipo de comida elegido.", needsCuisine: true },
 ];
 
 /** Prompt de reserva usado si aún no existe registro en `ai_prompts`. */
