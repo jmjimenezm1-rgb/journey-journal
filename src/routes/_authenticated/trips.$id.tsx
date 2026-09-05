@@ -164,6 +164,11 @@ function TripDetail() {
   if (!trip) return <p>No encontrado. <Link to="/trips" className="text-primary">Volver</Link></p>;
   const canEdit = currentUserId === trip.user_id;
   const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
+  const visibleCountries = (trip.countries ?? []).map((country) => String(country).trim()).filter(Boolean);
+  const visibleTags = (trip.tags ?? []).map((tag) => String(tag).trim()).filter(Boolean);
+  const visibleDates = [trip.start_date, trip.end_date].filter(Boolean).map((date) => new Date(date as string).toLocaleDateString());
+  const visitedCount = Number((trip as any).veces_visitado ?? 0);
+  const airplaneKm = Number((trip as any).km_avion ?? 0);
 
   const actionSize = "h-8 w-full justify-center px-1 sm:h-9 sm:px-2.5";
   const headerActions = (
@@ -246,26 +251,28 @@ function TripDetail() {
           <div className="absolute bottom-0 left-0 p-8">
             <span className="rounded-full bg-cream/90 px-3 py-1 text-xs font-medium text-ink">{STATUS_LABEL[trip.status]}</span>
             <h1 className="mt-3 max-w-full break-words font-display text-xl font-bold leading-tight text-cream sm:text-2xl md:text-3xl">{trip.name}</h1>
-            {trip.countries?.length > 0 && (
-              <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
+            {visibleCountries.length > 0 && (
+              <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{visibleCountries.join(" · ")}</p>
             )}
           </div>
         </div>
         <div className="grid gap-6 p-8 md:grid-cols-4">
-          <div>
+          {visibleDates.length > 0 && <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Fechas</p>
-            <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"} {trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString()}` : ""}</p>
-            <p className="mt-3 text-xs uppercase tracking-wider text-muted-foreground">País</p>
-            <p className="mt-1 text-sm">Visitado {(trip as any).veces_visitado ?? 0} {((trip as any).veces_visitado ?? 0) === 1 ? "vez" : "veces"} · {Number((trip as any).km_avion ?? 0).toLocaleString()} km en avión</p>
-          </div>
-          <div>
+            <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{visibleDates.join(" → ")}</p>
+          </div>}
+          {(visitedCount > 1 || airplaneKm > 0) && <div>
+            {visitedCount > 1 && <><p className="text-xs uppercase tracking-wider text-muted-foreground">País</p><p className="mt-1 text-sm">Visitado {visitedCount} veces</p></>}
+            {airplaneKm > 0 && <><p className={visitedCount > 1 ? "mt-3 text-xs uppercase tracking-wider text-muted-foreground" : "text-xs uppercase tracking-wider text-muted-foreground"}>Km en avión</p><p className="mt-1 text-sm">{airplaneKm.toLocaleString()} km</p></>}
+          </div>}
+          {Number(trip.budget) > 0 && <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Presupuesto</p>
-            <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget ? `${trip.budget} €` : "—"}</p>
-          </div>
-          <div>
+            <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget} €</p>
+          </div>}
+          {visibleTags.length > 0 && <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
-            <p className="mt-1 font-medium">{trip.tags?.length ? trip.tags.join(", ") : "—"}</p>
-          </div>
+            <p className="mt-1 font-medium">{visibleTags.join(", ")}</p>
+          </div>}
           <div>
             <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Acciones</p>
             {headerActions}
