@@ -27,7 +27,8 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
         .from("trip_cities")
         .select("id, trip_id, city_id, position, cities(id, name, country)")
         .eq("trip_id", tripId)
-        .order("position", { ascending: true });
+        .order("position", { ascending: true })
+        .order("id", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as TripCityRow[];
     },
@@ -50,8 +51,23 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["trip-cities", tripId] });
 
+  const normalizePositions = async (currentRows: TripCityRow[]) => {
+    if (!currentRows.length) return;
+    const temporaryBase = Math.max(currentRows.length, ...currentRows.map((r) => r.position)) + currentRows.length + 1;
+
+    for (const [idx, row] of currentRows.entries()) {
+      const { error } = await supabase.from("trip_cities").update({ position: temporaryBase + idx }).eq("id", row.id);
+      if (error) throw error;
+    }
+    for (const [idx, row] of currentRows.entries()) {
+      const { error } = await supabase.from("trip_cities").update({ position: idx }).eq("id", row.id);
+      if (error) throw error;
+    }
+  };
+
   const addCity = async () => {
     if (!selected) return;
+    await normalizePositions(rows ?? []);
     const nextPos = (rows?.length ?? 0);
     const { error } = await supabase
       .from("trip_cities")
@@ -71,18 +87,8 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
     const { error } = await supabase.from("trip_cities").delete().eq("id", id);
     if (error) toast.error(error.message);
     else {
-      // Recompact positions in two phases so a unique (trip_id, position)
-      // constraint cannot reject simultaneous updates.
       const remaining = (rows ?? []).filter((r) => r.id !== id);
-      const temporaryBase = Math.max(remaining.length, ...(rows ?? []).map((r) => r.position)) + 1;
-      await Promise.all(
-        remaining.map((r, idx) =>
-          supabase.from("trip_cities").update({ position: temporaryBase + idx }).eq("id", r.id),
-        ),
-      );
-      await Promise.all(
-        remaining.map((r, idx) => supabase.from("trip_cities").update({ position: idx }).eq("id", r.id)),
-      );
+      await normalizePositions(remaining);
       invalidate();
     }
   };
@@ -93,11 +99,14 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
     const b = rows[indexB];
     if (!a || !b) return;
     setIsReordering(true);
-    const positionA = a.position;
-    const positionB = b.position;
-    const temporaryPosition = Math.max(...rows.map((r) => r.position), 0) + 1;
 
     try {
+      // Repair old data and make the displayed index the source of truth.
+      await normalizePositions(rows);
+      const positionA = indexA;
+      const positionB = indexB;
+      const temporaryPosition = rows.length + 1;
+
       // Move one row out of the way first. This is required when
       // trip_cities has a unique constraint on (trip_id, position).
       const first = await supabase.from("trip_cities").update({ position: temporaryPosition }).eq("id", a.id);
