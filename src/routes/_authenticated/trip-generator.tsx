@@ -330,7 +330,9 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         await supabase.from("trip_cities").insert({
           trip_id: tripId,
           city_id: cityId,
-          position: Number(c.orden ?? i + 1),
+          // The proposal array already contains the requested order.
+          // Keep positions zero-based and unique for manual reordering.
+          position: i,
           dias_estancia: c.dias ? Number(c.dias) : null,
           noches_pernocta: c.noches_pernocta ? Number(c.noches_pernocta) : (c.dias ? Number(c.dias) : null),
           fecha_llegada: (c.fecha_llegada as string) || null,
