@@ -169,10 +169,23 @@ function TripDetail() {
   const visibleDates = [trip.start_date, trip.end_date].filter(Boolean).map((date) => new Date(date as string).toLocaleDateString());
   const visitedCount = Number((trip as any).veces_visitado ?? 0);
   const airplaneKm = Number((trip as any).km_avion ?? 0);
+  const visibleSummaryCount = [
+    visibleDates.length > 0,
+    visitedCount > 1 || airplaneKm > 0,
+    Number(trip.budget) > 0,
+    visibleTags.length > 0,
+  ].filter(Boolean).length;
+  const actionColumnClass = visibleSummaryCount === 0
+    ? "md:col-span-4"
+    : visibleSummaryCount === 1
+      ? "md:col-span-3"
+      : visibleSummaryCount === 2
+        ? "md:col-span-2"
+        : "md:col-span-1";
 
   const actionSize = "h-8 w-full justify-center px-1 sm:h-9 sm:px-2.5";
   const headerActions = (
-    <div className="grid grid-cols-4 gap-1 sm:grid-cols-3 md:grid-cols-2 md:gap-1.5">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(3rem,1fr))] gap-1 md:gap-1.5">
       <Link to="/trip-generator" search={{ tripId: id } as any}>
         <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} labelFrom="never" className={actionSize} />
       </Link>
@@ -273,7 +286,7 @@ function TripDetail() {
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
             <p className="mt-1 font-medium">{visibleTags.join(", ")}</p>
           </div>}
-          <div>
+          <div className={actionColumnClass}>
             <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Acciones</p>
             {headerActions}
           </div>
