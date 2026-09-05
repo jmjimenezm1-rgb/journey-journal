@@ -13,7 +13,10 @@ export function PrintPdfButton({ title }: { title: string }) {
       const result = await shareOrDownloadPagePdf(title);
       toast.success(result === "shared" ? "PDF compartido" : "PDF descargado");
     } catch (error) {
-      if ((error as DOMException)?.name !== "AbortError") toast.error("No se pudo crear el PDF");
+      if ((error as DOMException)?.name !== "AbortError") {
+        console.error("No se pudo crear el PDF", error);
+        toast.error(error instanceof Error ? error.message : "No se pudo crear el PDF");
+      }
     } finally {
       setBusy(false);
     }
