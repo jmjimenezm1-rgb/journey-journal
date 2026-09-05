@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "@/lib/ai-manager/ai-gateway.server";
+import {
+  createDirectAiProvider,
+  createLovableAiGatewayProvider,
+  resolveDirectProviderKeys,
+  type DirectProviderId,
+} from "@/lib/ai-manager/ai-gateway.server";
 
 type ProviderId = "chatgpt" | "claude" | "gemini" | "copilot" | "firecrawl";
 
@@ -148,10 +153,7 @@ export const Route = createFileRoute("/api/ai/generate")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const gatewayKey = process.env.LOVABLE_API_KEY;
-        if (!gatewayKey) {
-          return new Response(JSON.stringify({ error: "Falta LOVABLE_API_KEY" }), { status: 500 });
-        }
+        const gatewayKey = process.env.LOVABLE_API_KEY?.trim();
 
         let payload: z.infer<typeof BodySchema>;
         try { payload = BodySchema.parse(await request.json()); }
@@ -160,7 +162,7 @@ export const Route = createFileRoute("/api/ai/generate")({
         }
 
         const firecrawlKeys = await resolveFirecrawlKeys();
-        const gateway = createLovableAiGatewayProvider(gatewayKey);
+        const lovableGateway = gatewayKey ? createLovableAiGatewayProvider(gatewayKey) : null;
         const today = new Date().toISOString().slice(0, 10);
         const fcExhausted = new Set<number>();
 
@@ -217,12 +219,6 @@ REGLAS:
             const providerChain = payload.providerChain.filter((p): p is LlmId =>
               (LLM_IDS as readonly string[]).includes(p));
 
-            if (providerChain.length === 0) {
-              send({ type: "error", message: "No hay proveedores LLM disponibles." });
-              controller.close();
-              return;
-            }
-
             const rotations: Array<Record<string, unknown>> = [];
             const errors: Array<{ provider: LlmId; keyIndex: number; error: string }> = [];
             let succeeded = false;
@@ -230,12 +226,68 @@ REGLAS:
             let usedProvider: LlmId | null = null;
             let usedKeyIndex = -1;
 
+            const directModels: Record<DirectProviderId, string> = {
+              chatgpt: "gpt-5-mini",
+              claude: "claude-sonnet-4-5",
+              gemini: "gemini-3-flash-preview",
+              copilot: process.env.COPILOT_MODEL?.trim() ?? "gpt-5",
+            };
+
+            if (lovableGateway) {
+              try {
+                const result = await generateText({
+                  model: lovableGateway(PROVIDER_MODEL[providerChain[0] ?? "chatgpt"]!),
+                  system,
+                  prompt: payload.prompt,
+                  stopWhen: stepCountIs(50),
+                  tools: buildTools(),
+                  abortSignal: request.signal,
+                });
+                finalText = result.text;
+                usedProvider = providerChain[0] ?? "chatgpt";
+                succeeded = true;
+              } catch (err: unknown) {
+                const e = err as { statusCode?: number; status?: number; message?: string; name?: string };
+                if (e.name === "AbortError" || request.signal.aborted) {
+                  send({ type: "error", message: "Cancelado por el usuario." });
+                  controller.close();
+                  return;
+                }
+                const status = e.statusCode ?? e.status ?? 0;
+                const msg = e.message ?? "error";
+                errors.push({
+                  provider: providerChain[0] ?? "chatgpt",
+                  keyIndex: -1,
+                  error: `Lovable ${status || ""} ${msg}`.trim(),
+                });
+                rotations.push({
+                  kind: "provider-rotate",
+                  fromProvider: providerChain[0] ?? "chatgpt",
+                  toProvider: providerChain[0] ?? "chatgpt",
+                  fromKeyIndex: -1,
+                  toKeyIndex: 0,
+                  reason: `Lovable falló (${status || "error"}). Usando una alternativa directa.`,
+                });
+                send({
+                  type: "rotation",
+                  event: {
+                    kind: "provider-rotate",
+                    fromProvider: providerChain[0] ?? "chatgpt",
+                    toProvider: providerChain[0] ?? "chatgpt",
+                    fromKeyIndex: -1,
+                    toKeyIndex: 0,
+                    reason: `Lovable falló (${status || "error"}). Usando una alternativa directa.`,
+                  },
+                });
+              }
+            }
+
             outer:
-            for (let pIdx = 0; pIdx < providerChain.length; pIdx++) {
+            for (let pIdx = succeeded ? providerChain.length : 0; pIdx < providerChain.length; pIdx++) {
               const pid = providerChain[pIdx];
-              const model = PROVIDER_MODEL[pid];
-              if (!model) continue;
-              const keyCount = Math.max(1, Math.min(10, payload.keyCounts?.[pid] ?? 1));
+              const keys = await resolveDirectProviderKeys(pid);
+              const keyCount = keys.length;
+              if (keyCount === 0) continue;
 
               for (let kIdx = 0; kIdx < keyCount; kIdx++) {
                 if (request.signal.aborted) {
@@ -245,7 +297,7 @@ REGLAS:
                 }
                 try {
                   const result = await generateText({
-                    model: gateway(model),
+                    model: createDirectAiProvider(pid, keys[kIdx])(directModels[pid]),
                     system,
                     prompt: payload.prompt,
                     stopWhen: stepCountIs(50),
@@ -268,7 +320,7 @@ REGLAS:
                   const msg = e.message ?? "error";
                   errors.push({ provider: pid, keyIndex: kIdx, error: `${status || ""} ${msg}`.trim() });
 
-                  if (isQuotaError(status, msg)) {
+                  if (true) {
                     // ¿Queda otra key en este mismo proveedor?
                     if (kIdx + 1 < keyCount) {
                       const ev = {
