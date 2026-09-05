@@ -18,6 +18,7 @@ type TripCityRow = {
 export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit: boolean }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string>("");
+  const [isReordering, setIsReordering] = useState(false);
 
   const { data: rows } = useQuery({
     queryKey: ["trip-cities", tripId],
@@ -70,29 +71,57 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
     const { error } = await supabase.from("trip_cities").delete().eq("id", id);
     if (error) toast.error(error.message);
     else {
-      // Recompact positions
+      // Recompact positions in two phases so a unique (trip_id, position)
+      // constraint cannot reject simultaneous updates.
       const remaining = (rows ?? []).filter((r) => r.id !== id);
+      const temporaryBase = Math.max(remaining.length, ...(rows ?? []).map((r) => r.position)) + 1;
       await Promise.all(
         remaining.map((r, idx) =>
-          r.position === idx
-            ? Promise.resolve()
-            : supabase.from("trip_cities").update({ position: idx }).eq("id", r.id),
+          supabase.from("trip_cities").update({ position: temporaryBase + idx }).eq("id", r.id),
         ),
+      );
+      await Promise.all(
+        remaining.map((r, idx) => supabase.from("trip_cities").update({ position: idx }).eq("id", r.id)),
       );
       invalidate();
     }
   };
 
   const swap = async (indexA: number, indexB: number) => {
-    if (!rows) return;
+    if (!rows || isReordering) return;
     const a = rows[indexA];
     const b = rows[indexB];
     if (!a || !b) return;
-    // Use a temporary position to avoid unique conflicts if added later
-    const { error: e1 } = await supabase.from("trip_cities").update({ position: b.position }).eq("id", a.id);
-    const { error: e2 } = await supabase.from("trip_cities").update({ position: a.position }).eq("id", b.id);
-    if (e1 || e2) toast.error((e1 ?? e2)!.message);
-    invalidate();
+    setIsReordering(true);
+    const positionA = a.position;
+    const positionB = b.position;
+    const temporaryPosition = Math.max(...rows.map((r) => r.position), 0) + 1;
+
+    try {
+      // Move one row out of the way first. This is required when
+      // trip_cities has a unique constraint on (trip_id, position).
+      const first = await supabase.from("trip_cities").update({ position: temporaryPosition }).eq("id", a.id);
+      if (first.error) throw first.error;
+
+      const second = await supabase.from("trip_cities").update({ position: positionA }).eq("id", b.id);
+      if (second.error) {
+        await supabase.from("trip_cities").update({ position: positionA }).eq("id", a.id);
+        throw second.error;
+      }
+
+      const third = await supabase.from("trip_cities").update({ position: positionB }).eq("id", a.id);
+      if (third.error) {
+        await supabase.from("trip_cities").update({ position: positionB }).eq("id", b.id);
+        await supabase.from("trip_cities").update({ position: positionA }).eq("id", a.id);
+        throw third.error;
+      }
+      invalidate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo reorganizar el itinerario");
+      invalidate();
+    } finally {
+      setIsReordering(false);
+    }
   };
 
   const usedIds = new Set((rows ?? []).map((r) => r.city_id));
@@ -132,10 +161,10 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
               </div>
               {canEdit && (
                 <div className="flex items-center gap-1">
-                  <Button size="icon" variant="ghost" disabled={idx === 0} onClick={() => swap(idx, idx - 1)} aria-label="Subir">
+                  <Button size="icon" variant="ghost" disabled={isReordering || idx === 0} onClick={() => swap(idx, idx - 1)} aria-label="Subir">
                     <ArrowUp className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" disabled={idx === rows.length - 1} onClick={() => swap(idx, idx + 1)} aria-label="Bajar">
+                  <Button size="icon" variant="ghost" disabled={isReordering || idx === rows.length - 1} onClick={() => swap(idx, idx + 1)} aria-label="Bajar">
                     <ArrowDown className="h-4 w-4" />
                   </Button>
                   <Button size="icon" variant="ghost" onClick={() => removeCity(r.id)} className="text-destructive" aria-label="Quitar">
