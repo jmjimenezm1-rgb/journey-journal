@@ -72,7 +72,7 @@ console.log("CITY ID =", cityId);
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
-      <Link to="/countries/$country" params={{ country }} search={{ tab: "cities" } as any} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/countries/$country" params={{ country }} search={{ countryTab: "cities" } as any} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> {country}
       </Link>
 

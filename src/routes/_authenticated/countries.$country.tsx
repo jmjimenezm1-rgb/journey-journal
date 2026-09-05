@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/countries/$country")({
   }),
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({
-    tab: s.tab === "cities" ? "cities" : "trips",
+    countryTab: s.countryTab === "cities" ? "cities" : "trips",
   }),
   component: CountryDetail,
 });
@@ -31,7 +31,7 @@ type City = { id: string; name: string; country: string | null; lat: number | nu
 
 function CountryDetail() {
   const { country } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { countryTab } = Route.useSearch();
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
@@ -105,7 +105,7 @@ const { data: cities } = useQuery({
     },
   });
 
-  const setTab = (next: "trips" | "cities") => navigate({ to: "/countries/$country", params: { country }, search: { tab: next } });
+  const setCountryTab = (next: "trips" | "cities") => navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -125,11 +125,11 @@ const { data: cities } = useQuery({
       </header>
 
       <div className="inline-flex rounded-md border border-input p-0.5">
-        <IconAction icon={Plane} label="Viajes" labelFrom="lg" variant="ghost" active={tab === "trips"} onClick={() => setTab("trips")} className={tab === "trips" ? "bg-secondary text-foreground" : ""} />
-        <IconAction icon={MapPin} label="Ciudades" labelFrom="lg" variant="ghost" active={tab === "cities"} onClick={() => setTab("cities")} className={tab === "cities" ? "bg-secondary text-foreground" : ""} />
+        <IconAction icon={Plane} label="Viajes" labelFrom="lg" variant="ghost" active={countryTab === "trips"} onClick={() => setCountryTab("trips")} className={countryTab === "trips" ? "bg-secondary text-foreground" : ""} />
+        <IconAction icon={MapPin} label="Ciudades" labelFrom="lg" variant="ghost" active={countryTab === "cities"} onClick={() => setCountryTab("cities")} className={countryTab === "cities" ? "bg-secondary text-foreground" : ""} />
       </div>
 
-      {tab === "cities" ? (
+      {countryTab === "cities" ? (
         view === "table"
           ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
           : <CitiesMap country={country} cities={cities ?? []} />

@@ -144,14 +144,14 @@ function CountriesPage() {
               {rows.map((r) => (
                 <tr key={r.country} className="border-t border-border/60 hover:bg-secondary/40">
                   <td className="p-3 font-medium">
-                    <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} className="hover:text-primary">{r.country}</Link>
+                    <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "trips" } as any} className="hover:text-primary">{r.country}</Link>
                   </td>
                   <td className="p-3">
                     <div className="inline-flex gap-2">
-                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "trips" } as any} title="Viajes" aria-label="Viajes" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+                      <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "trips" } as any} title="Viajes" aria-label="Viajes" className="rounded-md p-1.5 text-primary hover:bg-secondary">
                         <Plane className="h-4 w-4" />
                       </Link>
-                      <Link to="/countries/$country" params={{ country: r.country }} search={{ tab: "cities" } as any} title="Ciudades" aria-label="Ciudades" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+                      <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "cities" } as any} title="Ciudades" aria-label="Ciudades" className="rounded-md p-1.5 text-primary hover:bg-secondary">
                         <MapPin className="h-4 w-4" />
                       </Link>
                     </div>
@@ -197,7 +197,7 @@ function CountriesMap({ rows }: { rows: CountryRow[] }) {
             clickable: true,
           });
           const marker = new g.maps.Marker({ map, position: pos, title: `${r.country} · ${r.cities} ciudades` });
-          const go = () => navigate({ to: "/countries/$country", params: { country: r.country }, search: { tab: "trips" } as any });
+          const go = () => navigate({ to: "/countries/$country", params: { country: r.country }, search: { countryTab: "trips" } as any });
           circle.addListener("click", go);
           marker.addListener("click", go);
           bounds.extend(pos);
