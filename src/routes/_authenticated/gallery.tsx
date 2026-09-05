@@ -127,7 +127,9 @@ function GalleryPage() {
   const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
   const [cityFilter, setCityFilter] = useState<string>(search.city ?? "all");
   const [siteFilter, setSiteFilter] = useState<string>(search.site ?? "all");
-  const [filtersReady, setFiltersReady] = useState(false);
+  // Los valores de la URL ya están disponibles en el primer render. La consulta
+  // no debe esperar a un segundo render para aplicar el filtro recibido.
+  const [filtersReady, setFiltersReady] = useState(true);
   const [sort, setSort] = useState<"date_desc" | "date_asc" | "name_asc" | "favorites">("date_desc");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -272,8 +274,10 @@ function GalleryPage() {
   );
 
   useEffect(() => {
-    if (cityFilter !== "all" && !cityOptions.some((c) => c.id === cityFilter)) setCityFilter("all");
-  }, [cityOptions, cityFilter]);
+    // Mientras cities aún no ha terminado de cargarse, cityOptions está vacío y
+    // no debe borrar el cityId recibido desde countries.$country.index.tsx.
+    if (cityFilter !== "all" && cities !== undefined && !cityOptions.some((c) => c.id === cityFilter)) setCityFilter("all");
+  }, [cities, cityOptions, cityFilter]);
   useEffect(() => {
     const parsed = parseSiteKey(siteFilter);
     if (parsed && !siteOptions.some((s) => s.id === parsed.id && s.kind === parsed.kind)) setSiteFilter("all");
