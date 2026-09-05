@@ -106,7 +106,6 @@ function ConsultaPage() {
   const [cuisine, setCuisine] = useState<string>(CUISINE_OPTIONS[0]);
   const [cuisineOther, setCuisineOther] = useState("");
 
-  // Origen y destino (consulta Transporte urbano)
   const [routeOpen, setRouteOpen] = useState(false);
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
