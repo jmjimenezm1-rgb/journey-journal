@@ -19,12 +19,12 @@ function loadInstagramScript() {
   document.body.appendChild(s);
 }
 
-/** Los tres mejores posts de Instagram del viaje o la ciudad, en modo embed. */
+/** Todos los posts de Instagram del viaje o la ciudad, en modo embed. */
 export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: string }) {
   const { data: items } = useQuery({
     queryKey: ["top-instagram", tripId ?? null, cityId ?? null],
     queryFn: async () => {
-      let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false }).limit(3);
+      let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
       if (tripId) q = q.eq("trip_id", tripId);
       if (cityId) q = q.eq("city_id", cityId);
       const { data } = await q;

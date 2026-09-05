@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
+import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import { Calendar, Clock, Coins, Languages, MapPin, Plane, Sun, Wallet } from "lucide-react";
 
 const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
@@ -59,12 +60,15 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
 
   return (
     <div className="space-y-10">
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
-        <h1 className="mt-2 font-display text-4xl font-bold">{trip.name}</h1>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
+          <h1 className="mt-2 font-display text-4xl font-bold">{trip.name}</h1>
         {trip.countries?.length > 0 && (
           <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
-        )}
+          )}
+        </div>
+        <PrintPdfButton title={`Viaje ${trip.name}`} />
       </div>
 
       <div className="overflow-hidden rounded-3xl border border-border bg-secondary">

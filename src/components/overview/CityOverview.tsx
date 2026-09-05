@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
+import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import { fetchCityRoutes } from "@/lib/city-routes";
 import { RELEVANCE_ORDER, type Relevance } from "@/lib/relevance";
 import { Clock, Coins, Hotel as HotelIcon, Landmark, Languages, MapPin, Star, Sun, Utensils } from "lucide-react";
@@ -95,10 +96,13 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
 
   return (
     <div className="space-y-10">
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
-        <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{city.country}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
+          <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{city.country}</p>
+        </div>
+        <PrintPdfButton title={`Ciudad ${city.name}`} />
       </div>
 
       <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
