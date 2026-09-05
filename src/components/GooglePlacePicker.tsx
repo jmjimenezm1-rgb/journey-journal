@@ -11,9 +11,10 @@ type Props = {
   bias?: { lat: number; lng: number } | null;
   placeholder?: string;
   label?: string;
+  context?: string;
 };
 
-export function GooglePlacePicker({ onSelect, bias, placeholder = "Buscar en Google Maps…", label }: Props) {
+export function GooglePlacePicker({ onSelect, bias, placeholder = "Buscar en Google Maps…", label, context }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,8 @@ export function GooglePlacePicker({ onSelect, bias, placeholder = "Buscar en Goo
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const { results } = await doSearch({ data: { query: q, bias: bias ?? null } });
+        const searchQuery = [q, context?.trim()].filter(Boolean).join(", ");
+        const { results } = await doSearch({ data: { query: searchQuery, bias: bias ?? null } });
         setResults(results);
       } catch (err: any) {
         toast.error(err?.message ?? "Error buscando en Google");
@@ -37,7 +39,7 @@ export function GooglePlacePicker({ onSelect, bias, placeholder = "Buscar en Goo
       }
     }, 450);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [query, bias, doSearch]);
+  }, [query, bias, context, doSearch]);
 
   const choose = (p: PlaceSuggestion) => {
     setSelected(p);
