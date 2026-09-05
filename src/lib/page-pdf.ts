@@ -9,51 +9,46 @@ export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(root.scrollWidth, document.documentElement.scrollWidth, window.innerWidth);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
-  if (!width || !height) throw new Error("La página no tiene contenido para exportar");
-
-  // Limita la resolución para no superar el tamaño máximo de canvas del navegador.
-  const maxCanvasDimension = 16000;
-  const scale = Math.min(window.devicePixelRatio || 1, 2, maxCanvasDimension / width, maxCanvasDimension / height);
-  const canvas = await html2canvas(root, {
-    backgroundColor: "#ffffff",
-    scale: Math.max(0.5, scale),
-    useCORS: true,
-    allowTaint: false,
-    imageTimeout: 15000,
-    logging: false,
-    width,
-    height,
-    windowWidth: width,
-    windowHeight: height,
-    scrollX: 0,
-    scrollY: 0,
-    onclone: (clonedDocument: Document) => {
-      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
-        if (!(element instanceof HTMLElement)) return;
-        element.style.display = "none";
-      });
-    },
-  });
-  if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la página");
+  if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const sourcePageHeight = Math.max(1, Math.floor((pageHeight * canvas.width) / pageWidth));
+  const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
+  const pageCount = Math.ceil(height / pageCssHeight);
+  const captureScale = Math.min(window.devicePixelRatio || 1, 1.5, 4096 / width);
 
-  for (let sourceY = 0, page = 0; sourceY < canvas.height; sourceY += sourcePageHeight, page += 1) {
-    const sliceHeight = Math.min(sourcePageHeight, canvas.height - sourceY);
-    const slice = document.createElement("canvas");
-    slice.width = canvas.width;
-    slice.height = sliceHeight;
-    const context = slice.getContext("2d");
-    if (!context) throw new Error("No se pudo preparar la página del PDF");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, slice.width, slice.height);
-    context.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
-    const image = slice.toDataURL("image/jpeg", 0.9);
+  // Capture one A4-sized slice at a time to avoid oversized browser canvases.
+  for (let page = 0; page < pageCount; page += 1) {
+    const y = page * pageCssHeight;
+    const sliceHeight = Math.min(pageCssHeight, height - y);
+    const canvas = await html2canvas(root, {
+      backgroundColor: "#ffffff",
+      scale: Math.max(0.5, captureScale),
+      useCORS: true,
+      allowTaint: false,
+      imageTimeout: 15000,
+      logging: false,
+      width,
+      height: sliceHeight,
+      windowWidth: width,
+      windowHeight: sliceHeight,
+      x: 0,
+      y,
+      scrollX: 0,
+      scrollY: -y,
+      onclone: (clonedDocument: Document) => {
+        clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
+          if (element instanceof HTMLElement) element.style.display = "none";
+        });
+        clonedDocument.querySelectorAll("img").forEach((element: Element) => {
+          if (element instanceof HTMLImageElement) element.loading = "eager";
+        });
+      },
+    });
+    if (!canvas.width || !canvas.height) throw new Error(`No se pudo capturar la pagina ${page + 1}`);
     if (page > 0) pdf.addPage();
-    pdf.addImage(image, "JPEG", 0, 0, pageWidth, (sliceHeight * pageWidth) / canvas.width);
+    pdf.addImage(canvas, "JPEG", 0, 0, pageWidth, (canvas.height * pageWidth) / canvas.width);
   }
 
   const fileName = `${slug(title)}.pdf`;
