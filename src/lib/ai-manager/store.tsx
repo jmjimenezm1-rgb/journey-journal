@@ -412,7 +412,7 @@ export function AIManagerProvider({ children }: { children: ReactNode }) {
     }
     const { data, error } = await supabase
       .from("ai_prompts")
-      .insert({ title: p.title, module: p.module, body: p.body })
+      .upsert({ title: p.title, module: p.module, body: p.body }, { onConflict: "module" })
       .select()
       .single();
     if (error) throw error;
