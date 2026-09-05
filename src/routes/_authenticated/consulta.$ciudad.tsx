@@ -53,6 +53,13 @@ export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
 });
 
 const ALL_ZONES = "__all__";
+const CITY_QUERY_ORDER = [
+  "que-ver",
+  "restaurantes",
+  "alojamiento",
+  "historia",
+  "transporte-urbano",
+];
 
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
@@ -71,6 +78,10 @@ function ConsultaPage() {
   });
   const countryName = cityContext?.country?.trim() ?? routeCountry;
   const geographicContext = routeCountry ? cityName : [cityName, countryName].filter(Boolean).join(", ");
+  const orderedCityQueries = [
+    ...CITY_QUERY_ORDER.map((id) => CITY_QUERIES.find((query) => query.id === id)).filter(Boolean),
+    ...CITY_QUERIES.filter((query) => !CITY_QUERY_ORDER.includes(query.id)),
+  ] as CityQuery[];
 
   const [active, setActive] = useState<CityQuery | null>(null);
   const [extra, setExtra] = useState("");
@@ -317,7 +328,7 @@ function ConsultaPage() {
           type="button"
           onClick={() => { setPlaceInput(""); setSelectedPlace(null); setPlaceDialogOpen(true); }}
           disabled={running}
-          className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left shadow-soft transition hover:border-primary disabled:opacity-60"
+          className="rounded-2xl border bg-card p-4 text-left shadow-soft transition hover:border-primary/50 disabled:opacity-60"
         >
           <div className="flex items-center gap-2">
             <MapPin className="size-4 text-primary" />
@@ -325,7 +336,7 @@ function ConsultaPage() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Selecciona un lugar de Google Maps o escríbelo manualmente.</p>
         </button>
-        {CITY_QUERIES.map((q) => (
+        {orderedCityQueries.map((q) => (
           <button
             key={q.id}
             onClick={() => handleQueryClick(q)}
