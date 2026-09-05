@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
@@ -81,7 +82,8 @@ function PublicCityDetail() {
           {city.recommended_days && <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" />{city.recommended_days} días</span>}
         </div>
 
-        <div className="mb-10 flex justify-end">
+        <div className="mb-10 flex flex-wrap justify-end gap-3">
+          <CopyPublicButton kind="city" id={id} />
           <Link to="/explore/map" search={{ city: id } as any} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent">
             <Globe2 className="h-4 w-4" /> Ver lugares en el mapa
           </Link>

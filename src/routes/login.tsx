@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Compass } from "lucide-react";
 import { toast } from "sonner";
+import { executePendingPublicCopy, takePendingPublicCopy } from "@/lib/public-copy";
 
 const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
 
@@ -25,15 +26,34 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
+  const pendingHandled = useRef(false);
 
   useEffect(() => { setIsSignup(mode === "signup"); }, [mode]);
 
   useEffect(() => {
+    const finishAuthentication = async (user: { id: string }) => {
+      if (pendingHandled.current) return;
+      pendingHandled.current = true;
+      const pending = takePendingPublicCopy();
+      if (!pending) {
+        await navigate({ to: "/dashboard", replace: true });
+        return;
+      }
+      try {
+        const newId = await executePendingPublicCopy(pending, user.id);
+        toast.success(pending.kind === "city" ? "Ciudad copiada en tu perfil" : "Viaje copiado en tu perfil");
+        await navigate({ to: pending.kind === "city" ? "/cities/$id" : "/trips/$id", params: { id: newId } as any, replace: true });
+      } catch (error: any) {
+        toast.error(error?.message ?? "No se pudo copiar el contenido");
+        await navigate({ to: "/dashboard", replace: true });
+      }
+    };
+
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) navigate({ to: "/dashboard", replace: true });
+      if (data.session?.user) void finishAuthentication(data.session.user);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_IN" && s?.user) navigate({ to: "/dashboard", replace: true });
+      if (event === "SIGNED_IN" && s?.user) void finishAuthentication(s.user);
     });
     return () => subscription.unsubscribe();
   }, [navigate]);

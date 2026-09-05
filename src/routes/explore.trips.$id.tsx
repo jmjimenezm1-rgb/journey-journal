@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { ArrowLeft, Calendar, MapPin, Plane, Wallet, Globe2 } from "lucide-react";
 
 export const Route = createFileRoute("/explore/trips/$id")({
@@ -109,7 +110,8 @@ function PublicTripDetail() {
           )}
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <CopyPublicButton kind="trip" id={id} />
           <Link to="/explore/map" search={{ trip: id } as any} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent">
             <Globe2 className="h-4 w-4" /> Ver ciudades en el mapa
           </Link>
