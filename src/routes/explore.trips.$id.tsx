@@ -55,6 +55,9 @@ function PublicTripDetail() {
   );
 
   const favorite = (photos ?? []).find((p: any) => p.is_favorite) ?? null;
+  const visibleCountries = (trip.countries ?? []).map((country) => String(country).trim()).filter(Boolean);
+  const visibleTags = (trip.tags ?? []).map((tag) => String(tag).trim()).filter(Boolean);
+  const visibleDates = [trip.start_date, trip.end_date].filter(Boolean).map((date) => new Date(date as string).toLocaleDateString());
 
   return (
     <div className="min-h-screen bg-background">
@@ -80,24 +83,24 @@ function PublicTripDetail() {
             <div className="absolute bottom-0 left-0 p-8">
               <span className="rounded-full bg-cream/90 px-3 py-1 text-xs font-medium text-ink">{STATUS_LABEL[trip.status]}</span>
               <h1 className="mt-3 max-w-full break-words font-display text-xl font-bold leading-tight text-cream sm:text-2xl md:text-3xl">{trip.name}</h1>
-              {trip.countries?.length > 0 && (
-                <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
+              {visibleCountries.length > 0 && (
+                <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{visibleCountries.join(" · ")}</p>
               )}
             </div>
           </div>
           <div className="grid gap-6 p-8 md:grid-cols-3">
-            <div>
+            {visibleDates.length > 0 && <div>
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Fechas</p>
-              <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{trip.start_date ? new Date(trip.start_date).toLocaleDateString() : "—"} {trip.end_date ? `→ ${new Date(trip.end_date).toLocaleDateString()}` : ""}</p>
-            </div>
-            <div>
+              <p className="mt-1 flex items-center gap-1.5 font-medium"><Calendar className="h-4 w-4" />{visibleDates.join(" → ")}</p>
+            </div>}
+            {Number(trip.budget) > 0 && <div>
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Presupuesto</p>
-              <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget ? `${trip.budget} €` : "—"}</p>
-            </div>
-            <div>
+              <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget} €</p>
+            </div>}
+            {visibleTags.length > 0 && <div>
               <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
-              <p className="mt-1 font-medium">{trip.tags?.length ? trip.tags.join(", ") : "—"}</p>
-            </div>
+              <p className="mt-1 font-medium">{visibleTags.join(", ")}</p>
+            </div>}
           </div>
           {trip.description && (
             <div className="border-t border-border px-8 py-6">
