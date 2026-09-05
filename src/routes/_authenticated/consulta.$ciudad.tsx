@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon, ExternalLink, Phone, Globe } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import {
   CITY_QUERIES,
@@ -16,6 +19,7 @@ import {
 import { ConsultaMap, type ConsultaPlace } from "@/components/ConsultaMap";
 import { ConsultaAnswer } from "@/components/ConsultaAnswer";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
+import { getPlaceDetails, type PlaceSuggestion } from "@/lib/places.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,7 +57,20 @@ const ALL_ZONES = "__all__";
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
   const cityName = decodeURIComponent(ciudad);
+  const routeCountry = cityName.split(/\s*,\s*/, 2)[1]?.trim() ?? "";
   const { runModule } = useAIManager();
+  const doPlaceDetails = useServerFn(getPlaceDetails);
+  const { data: cityContext } = useQuery({
+    queryKey: ["consulta-city-context", cityName],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+      const { data } = await supabase.from("cities").select("name, country").eq("user_id", user.id).ilike("name", cityName).limit(1).maybeSingle();
+      return data;
+    },
+  });
+  const countryName = cityContext?.country?.trim() ?? routeCountry;
+  const geographicContext = routeCountry ? cityName : [cityName, countryName].filter(Boolean).join(", ");
 
   const [active, setActive] = useState<CityQuery | null>(null);
   const [extra, setExtra] = useState("");
@@ -61,6 +78,12 @@ function ConsultaPage() {
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [places, setPlaces] = useState<ConsultaPlace[]>([]);
+  const [placeSubject, setPlaceSubject] = useState<string | null>(null);
+  const [placeDialogOpen, setPlaceDialogOpen] = useState(false);
+  const [placeInput, setPlaceInput] = useState("");
+  const [selectedPlace, setSelectedPlace] = useState<PlaceSuggestion | null>(null);
+  const [placeDetails, setPlaceDetails] = useState<PlaceSuggestion | null>(null);
+  const [placeAccessUrl, setPlaceAccessUrl] = useState<string | null>(null);
 
   // Barrios / zonas
   const [zones, setZones] = useState<string[]>([]);
@@ -85,7 +108,7 @@ function ConsultaPage() {
     runModule({
       module: ZONES_MODULE,
       input: `Ciudad: ${cityName}\n\nDevuelve únicamente un bloque \`\`\`json con la forma {"zonas":["barrio 1","barrio 2"]} listando entre 8 y 25 barrios o zonas geográficas reales de esta ciudad, ordenados por relevancia turística. Sin texto adicional.`,
-      fallbackPrompt: `Barrios y zonas de ciudad\n\n{{input}}`,
+      fallbackPrompt: `Eres un experto en geografía urbana. Identifica exclusivamente barrios y zonas reales de la ciudad y país indicados en los datos de entrada. Si existe una ciudad homónima en otro país, ignórala. Devuelve únicamente un bloque JSON con la forma {"zonas":["barrio 1","barrio 2"]}, con entre 8 y 25 zonas ordenadas por relevancia turística.\n\n{{input}}`,
     })
       .then((res) => {
         if (cancelled) return;
@@ -104,13 +127,15 @@ function ConsultaPage() {
 
   const run = async (q: CityQuery, cuisineChoice?: string, route?: { origin: string; destination: string }) => {
     setActive(q);
+    setPlaceSubject(null);
+    setPlaceDetails(null);
     setRunning(true);
     setOutput(null);
     setError(null);
     setPlaces([]);
     try {
       const lines = [
-        `Ciudad: ${cityName}`,
+        `Ciudad y país: ${geographicContext}`,
         zoneLabel ? `Zona o barrio: ${zoneLabel}. Restringe TODA la información y los lugares recomendados a esa zona de la ciudad.` : null,
         `Consulta: ${q.title}`,
         q.description,
@@ -138,6 +163,77 @@ function ConsultaPage() {
       setPlaces(placesFromJson(hidden.data));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al ejecutar la consulta");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const runPlaceQuery = async () => {
+    const subject = placeInput.trim();
+    if (!subject) return;
+
+    setPlaceDialogOpen(false);
+    setActive(null);
+    setPlaceSubject(subject);
+    setRunning(true);
+    setOutput(null);
+    setError(null);
+    setPlaces([]);
+    setPlaceDetails(null);
+    setPlaceAccessUrl(null);
+
+    try {
+      let place = selectedPlace;
+      if (place?.id) {
+        try {
+          place = (await doPlaceDetails({ data: { placeId: place.id } })).place;
+        } catch {
+          // Continue with the validated suggestion if details are unavailable.
+        }
+      }
+
+      const placeContext = place
+        ? [
+            `Lugar validado en Google Maps: ${place.name}`,
+            place.address ? `Dirección: ${place.address}` : null,
+            place.lat != null && place.lng != null ? `Coordenadas: ${place.lat}, ${place.lng}` : null,
+            place.googleMapsUri ? `Enlace Google Maps: ${place.googleMapsUri}` : null,
+            place.phone ? `Teléfono: ${place.phone}` : null,
+            place.website ? `Web oficial: ${place.website}` : null,
+            place.rating != null ? `Valoración: ${place.rating}/5` : null,
+          ].filter(Boolean).join("\n")
+        : `Lugar escrito manualmente por el usuario: ${subject}. Si no puedes identificarlo con certeza, indícalo claramente y no inventes datos.`;
+
+      const input = [
+        `Ciudad y país: ${geographicContext}`,
+        zoneLabel ? `Zona o barrio: ${zoneLabel}` : null,
+        placeContext,
+        extra.trim() ? `Detalles adicionales: ${extra.trim()}` : null,
+        "",
+        "Háblame de este lugar en español, con información detallada y práctica: qué es, historia y contexto, qué se puede ver o hacer, duración recomendada, horarios y precios si son conocidos, cómo llegar, consejos, accesibilidad y advertencias relevantes.",
+        MAP_JSON_INSTRUCTION,
+      ].filter(Boolean).join("\n");
+
+      const res = await runModule({
+        module: "city-explorer.hablame-de",
+        input,
+        fallbackPrompt: "Háblame de un lugar\n\n{{input}}",
+      });
+      if (res.status === "error") {
+        setError(res.response);
+        return;
+      }
+
+      const hidden = extractHiddenJson(res.response);
+      setOutput(hidden.visible);
+      setPlaceDetails(place);
+      setPlaceAccessUrl(place?.googleMapsUri ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${subject}, ${cityName}`)}`);
+      const selectedPoint = place && place.lat != null && place.lng != null
+        ? [{ name: place.name, address: place.address ?? undefined, lat: place.lat, lng: place.lng }]
+        : [];
+      setPlaces(selectedPoint.length > 0 ? selectedPoint : placesFromJson(hidden.data));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error al consultar el lugar");
     } finally {
       setRunning(false);
     }
@@ -217,6 +313,18 @@ function ConsultaPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => { setPlaceInput(""); setSelectedPlace(null); setPlaceDialogOpen(true); }}
+          disabled={running}
+          className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left shadow-soft transition hover:border-primary disabled:opacity-60"
+        >
+          <div className="flex items-center gap-2">
+            <MapPin className="size-4 text-primary" />
+            <span className="font-semibold">Háblame de ...</span>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">Selecciona un lugar de Google Maps o escríbelo manualmente.</p>
+        </button>
         {CITY_QUERIES.map((q) => (
           <button
             key={q.id}
@@ -238,7 +346,7 @@ function ConsultaPage() {
       <section className="rounded-2xl border bg-card p-5 shadow-soft">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">
-            {active ? `${active.title} · ${cityName}${zoneLabel ? ` · ${zoneLabel}` : ""}` : "Respuesta"}
+            {placeSubject ? `Háblame de ${placeSubject}` : active ? `${active.title} · ${cityName}${zoneLabel ? ` · ${zoneLabel}` : ""}` : "Respuesta"}
           </h2>
           {active && !running && (
             <Button size="sm" variant="outline" onClick={() => handleQueryClick(active)}>Volver a consultar</Button>
@@ -250,6 +358,28 @@ function ConsultaPage() {
           <p className="text-sm text-destructive">{error}</p>
         ) : output ? (
           <div className="space-y-4">
+            {placeDetails && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">{placeDetails.name}</h3>
+                    {placeDetails.address && <p className="mt-1 text-sm text-muted-foreground">{placeDetails.address}</p>}
+                    {placeDetails.primaryType && <p className="mt-1 text-xs text-muted-foreground">{placeDetails.primaryType}</p>}
+                  </div>
+                  {placeDetails.rating != null && <span className="text-sm text-amber-accent">★ {placeDetails.rating.toFixed(1)}</span>}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-3 text-sm">
+                  {placeDetails.googleMapsUri && <a href={placeDetails.googleMapsUri} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><MapPin className="size-3.5" /> Google Maps <ExternalLink className="size-3" /></a>}
+                  {placeDetails.website && <a href={placeDetails.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><Globe className="size-3.5" /> Web oficial <ExternalLink className="size-3" /></a>}
+                  {placeDetails.phone && <a href={`tel:${placeDetails.phone}`} className="inline-flex items-center gap-1 text-primary hover:underline"><Phone className="size-3.5" /> {placeDetails.phone}</a>}
+                </div>
+              </div>
+            )}
+            {placeSubject && placeAccessUrl && !placeDetails && (
+              <a href={placeAccessUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                <MapPin className="size-3.5" /> Abrir este lugar en Google Maps <ExternalLink className="size-3" />
+              </a>
+            )}
             {places.length > 0 && <ConsultaMap places={places} />}
             <ConsultaAnswer text={output} />
           </div>
@@ -257,6 +387,37 @@ function ConsultaPage() {
           <p className="text-sm text-muted-foreground">Selecciona una consulta para ver la respuesta.</p>
         )}
       </section>
+
+      <Dialog open={placeDialogOpen} onOpenChange={setPlaceDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Háblame de ...</DialogTitle>
+            <DialogDescription>Busca y selecciona un lugar validado en Google Maps. Si no aparece, escríbelo manualmente.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <GooglePlacePicker
+              label="Seleccionar en Google Maps"
+              context={geographicContext}
+              onSelect={(place) => { setSelectedPlace(place); setPlaceInput(place.name); }}
+            />
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="place-subject">Lugar a consultar</label>
+              <Input
+                id="place-subject"
+                value={placeInput}
+                onChange={(e) => { setPlaceInput(e.target.value); setSelectedPlace(null); }}
+                placeholder={`Ej. Museo del Prado, ${cityName}`}
+                maxLength={200}
+              />
+              <p className="text-xs text-muted-foreground">La sugerencia seleccionada queda validada por Google Maps; también puedes escribir cualquier lugar.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlaceDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void runPlaceQuery()} disabled={!placeInput.trim() || running}>Consultar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={routeOpen} onOpenChange={setRouteOpen}>
         <DialogContent className="sm:max-w-md">
@@ -268,12 +429,12 @@ function ConsultaPage() {
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="origen">Origen</label>
               <Input id="origen" value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="Escribe el punto de partida" maxLength={200} />
-              <GooglePlacePicker label="Buscar origen en Google Maps" onSelect={(p) => setOrigin([p.name, p.address].filter(Boolean).join(", "))} />
+              <GooglePlacePicker label="Buscar origen en Google Maps" context={geographicContext} onSelect={(p) => setOrigin([p.name, p.address].filter(Boolean).join(", "))} />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="destino">Destino</label>
               <Input id="destino" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Escribe el destino" maxLength={200} />
-              <GooglePlacePicker label="Buscar destino en Google Maps" onSelect={(p) => setDestination([p.name, p.address].filter(Boolean).join(", "))} />
+              <GooglePlacePicker label="Buscar destino en Google Maps" context={geographicContext} onSelect={(p) => setDestination([p.name, p.address].filter(Boolean).join(", "))} />
             </div>
           </div>
           <DialogFooter>

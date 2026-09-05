@@ -158,7 +158,7 @@ function CityDetail() {
             <GoogleMeta item={city} />
           </div>
           <div className="flex flex-col gap-2">
-            <Button asChild variant="outline" size="sm"><Link to="/consulta/$ciudad" params={{ ciudad: city.name }}><Search className="h-4 w-4" /> Consultar IA</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to="/consulta/$ciudad" params={{ ciudad: `${city.name}, ${city.country}` }}><Search className="h-4 w-4" /> Consultar IA</Link></Button>
             <Button asChild variant="outline" size="sm"><Link to="/map" search={{ trip: undefined, city: id } as any}><Globe2 className="h-4 w-4" /> Ver en mapa</Link></Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" /> Editar</Button>
             <Button variant="outline" size="sm" onClick={toggleVisibility}>{city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />} {city.visibility === "public" ? "Pública" : "Privada"}</Button>
