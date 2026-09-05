@@ -184,7 +184,7 @@ const COUNTRY_CODES: Record<string, string> = {
   españa: "ES", espana: "ES", portugal: "PT", francia: "FR", italia: "IT", alemania: "DE",
   "reino unido": "GB", inglaterra: "GB", irlanda: "IE", "bélgica": "BE", belgica: "BE", "países bajos": "NL", "paises bajos": "NL",
   holanda: "NL", suiza: "CH", austria: "AT", grecia: "GR", turquía: "TR", turquia: "TR", marruecos: "MA",
-  egipto: "EG", estados unidos: "US", canadá: "CA", canada: "CA", méxico: "MX", mexico: "MX", brasil: "BR",
+  egipto: "EG", "estados unidos": "US", canadá: "CA", canada: "CA", méxico: "MX", mexico: "MX", brasil: "BR",
   argentina: "AR", chile: "CL", perú: "PE", peru: "PE", colombia: "CO", japón: "JP", japon: "JP",
   china: "CN", india: "IN", australia: "AU", tailandia: "TH", indonesia: "ID", vietnam: "VN", corea: "KR",
 };
