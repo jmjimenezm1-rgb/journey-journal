@@ -46,6 +46,27 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
     },
   });
 
+  const cityIds = (cities ?? []).map((city: any) => city.id).filter(Boolean);
+  const { data: cityCovers } = useQuery({
+    queryKey: ["overview-trip-city-covers", tripId, cityIds],
+    enabled: cityIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("photos")
+        .select("city_id, storage_path, created_at")
+        .in("city_id", cityIds)
+        .eq("is_cover", true)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as Array<{ city_id: string | null; storage_path: string; created_at: string }>;
+    },
+  });
+
+  const cityCoverById = new Map<string, { storage_path: string }>();
+  for (const photo of cityCovers ?? []) {
+    if (photo.city_id && !cityCoverById.has(photo.city_id)) cityCoverById.set(photo.city_id, photo);
+  }
+
   if (isLoading) return <p className="text-muted-foreground">Cargando…</p>;
   if (!trip) return <p className="text-muted-foreground">Este viaje no está disponible.</p>;
 
@@ -121,15 +142,23 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
           <h2 className="mb-4 font-display text-2xl font-semibold">Ciudades del viaje</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {(cities ?? []).map((c: any, i: number) => (
-              <Link key={c.id} {...cityHref(c.id)} className="rounded-2xl border border-border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Parada {i + 1}</p>
-                <h3 className="mt-1 font-display text-xl font-semibold">{c.name}</h3>
-                <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <Link key={c.id} {...cityHref(c.id)} className="relative min-h-64 overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm">
+                {cityCoverById.get(c.id)?.storage_path ? (
+                  <HeicImage storagePath={cityCoverById.get(c.id)!.storage_path} alt={c.name} className="absolute inset-0 h-full w-full object-cover" />
+                ) : c.cover_url ? (
+                  <img src={c.cover_url} alt={c.name} className="absolute inset-0 h-full w-full object-cover" />
+                ) : null}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/20" />
+                <div className="relative flex min-h-64 flex-col justify-end p-5 text-white">
+                <p className="text-xs uppercase tracking-wider text-white/80">Parada {i + 1}</p>
+                <h3 className="mt-1 font-display text-xl font-semibold drop-shadow-sm">{c.name}</h3>
+                <p className="mt-0.5 flex items-center gap-1 text-sm text-white/90"><MapPin className="h-3.5 w-3.5" />{c.country}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-white/85">
                   {c.best_season && <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>}
                   {c.currency && <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>}
                   {c.language && <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>}
                   {c.recommended_days && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>}
+                </div>
                 </div>
               </Link>
             ))}
