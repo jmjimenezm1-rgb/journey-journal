@@ -102,7 +102,7 @@ function ProfilePage() {
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-10">
+    <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-2 sm:px-4 lg:space-y-10">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
         <h1 className="mt-2 font-display text-4xl font-bold">Perfil</h1>
@@ -110,7 +110,7 @@ function ProfilePage() {
 
       <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
 
-      <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-8 shadow-soft">
+      <form onSubmit={save} className="w-full min-w-0 space-y-5 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
         <div className="flex items-center gap-5">
           <div className="h-20 w-20 overflow-hidden rounded-full bg-secondary">
             {form.avatar_url ? <img src={form.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-display text-2xl text-primary">{(form.display_name || email || "?")[0]?.toUpperCase()}</div>}
@@ -171,7 +171,7 @@ function CityField({ id, label, value, onChange }: { id: string; label: string; 
 
 function Card({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+    <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold">
         <Icon className="h-4 w-4 text-primary" /> {title}
       </h2>
@@ -180,12 +180,38 @@ function Card({ title, icon: Icon, children }: { title: string; icon: any; child
   );
 }
 
+const COUNTRY_CODES: Record<string, string> = {
+  españa: "ES", espana: "ES", portugal: "PT", francia: "FR", italia: "IT", alemania: "DE",
+  "reino unido": "GB", inglaterra: "GB", irlanda: "IE", "bélgica": "BE", belgica: "BE", "países bajos": "NL", "paises bajos": "NL",
+  holanda: "NL", suiza: "CH", austria: "AT", grecia: "GR", turquía: "TR", turquia: "TR", marruecos: "MA",
+  egipto: "EG", estados unidos: "US", canadá: "CA", canada: "CA", méxico: "MX", mexico: "MX", brasil: "BR",
+  argentina: "AR", chile: "CL", perú: "PE", peru: "PE", colombia: "CO", japón: "JP", japon: "JP",
+  china: "CN", india: "IN", australia: "AU", tailandia: "TH", indonesia: "ID", vietnam: "VN", corea: "KR",
+};
+
+function countryFlag(country?: string | null) {
+  const normalized = (country ?? "").trim().toLocaleLowerCase();
+  const code = COUNTRY_CODES[normalized];
+  if (!code) return "🌍";
+  return String.fromCodePoint(...code.split("").map((c) => 127397 + c.charCodeAt(0)));
+}
+
 function EmptyLine({ text = "Sin datos todavía." }) {
   return <p className="text-sm text-muted-foreground">{text}</p>;
 }
 
 function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{ key: string; km: number }> }) {
   const lived = daysLived(profile);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!profile.birth_date) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [profile.birth_date]);
+  const livedMilliseconds = profile.birth_date ? Math.max(0, now - new Date(profile.birth_date).getTime()) : 0;
+  const livedHours = Math.floor(livedMilliseconds / 3_600_000);
+  const livedMinutes = Math.floor((livedMilliseconds % 3_600_000) / 60_000);
+  const livedSeconds = Math.floor((livedMilliseconds % 60_000) / 1_000);
 
   const { data } = useQuery({
     queryKey: ["profile-dashboard"],
@@ -196,7 +222,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         supabase.from("cities").select("id,name,country,dias,relevance").eq("user_id", user.id),
         supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("user_id", user.id),
         supabase.from("user_favorites").select("target_type,target_id").eq("user_id", user.id),
-        supabase.from("places").select("id,name,city_id,relevance").eq("user_id", user.id),
+        supabase.from("places").select("id,name,city_id,relevance,rating,created_at").eq("user_id", user.id).order("created_at", { ascending: true }),
         supabase.from("restaurants").select("id,name,city_id,relevance").eq("user_id", user.id),
         supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
@@ -243,6 +269,15 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   }, [data, kms]);
 
   const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
+  const favoritePlaceByCity = useMemo(() => {
+    const result = new Map<string, any>();
+    for (const place of (data?.places ?? []) as any[]) {
+      if (place.relevance !== "imprescindible" || !place.city_id) continue;
+      const current = result.get(place.city_id);
+      if (!current || Number(place.rating ?? 0) > Number(current.rating ?? 0)) result.set(place.city_id, place);
+    }
+    return result;
+  }, [data]);
   const topTrips = ((data?.trips ?? []) as any[]).filter((t) => isTop("trip", t));
   const topCities = ((data?.cities ?? []) as any[]).filter((c) => isTop("city", c));
   const topPlaces = ((data?.places ?? []) as any[]).filter((p) => isTop("place", p)).slice(0, 5);
@@ -252,20 +287,20 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   const fmt = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 0 });
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <Card title="Tiempo vivido" icon={Hourglass}>
         {lived == null ? (
           <EmptyLine text="Registra tu fecha de nacimiento para ver este indicador." />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             {[
-              { icon: Clock, label: "Horas", value: fmt(lived * 24) },
+              { icon: Clock, label: "Horas", value: fmt(livedHours), live: true },
               { icon: CalendarDays, label: "Días", value: fmt(lived) },
               { icon: Hourglass, label: "Años", value: (lived / 365.25).toFixed(1) },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-border/60 bg-secondary/40 p-4">
+              <div key={s.label} className="min-w-0 rounded-xl border border-border/60 bg-secondary/40 p-3 sm:p-4">
                 <s.icon className="h-5 w-5 text-primary" />
-                <p className="mt-2 font-display text-2xl font-bold tabular-nums">{s.value}</p>
+                <p className="mt-2 break-words font-display text-xl font-bold tabular-nums sm:text-2xl">{s.value}{(s as { live?: boolean }).live && <span className="ml-2 text-base font-medium text-muted-foreground">{String(livedMinutes).padStart(2, "0")}:{String(livedSeconds).padStart(2, "0")}</span>}</p>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
               </div>
             ))}
@@ -273,13 +308,13 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-2">
         <Card title="Top 5 ciudades vividas" icon={MapPin}>
           {cityRanking.length ? (
             <ul className="space-y-1.5 text-sm">
               {cityRanking.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3">
-                  <Link to="/cities/$id" params={{ id: c.id }} className="truncate font-medium hover:text-primary">{c.name}</Link>
+                  <Link to="/cities/$id" params={{ id: c.id }} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span></Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{(c.days / 365.25).toFixed(1)} años · {fmt(c.days)} días</span>
                 </li>
               ))}
@@ -292,7 +327,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
             <ul className="space-y-1.5 text-sm">
               {countryRanking.map((c) => (
                 <li key={c.country} className="flex items-center justify-between gap-3">
-                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "cities" } as any} className="truncate font-medium hover:text-primary">{c.country}</Link>
+                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "cities" } as any} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.country}</span></Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{(c.days / 365.25).toFixed(1)} años · {fmt(c.days)} días</span>
                 </li>
               ))}
@@ -305,7 +340,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
             <ul className="space-y-1.5 text-sm">
               {mostTravelled.map((c) => (
                 <li key={c.country} className="flex items-center justify-between gap-3">
-                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "trips" } as any} className="truncate font-medium hover:text-primary">{c.country}</Link>
+                  <Link to="/countries/$country" params={{ country: c.country }} search={{ tab: "trips" } as any} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.country}</span></Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{c.times} veces</span>
                 </li>
               ))}
@@ -336,7 +371,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
           {topTrips.length ? (
             <ul className="space-y-1.5 text-sm">
               {topTrips.map((t) => (
-                <li key={t.id}><Link to="/trips/$id" params={{ id: t.id }} className="hover:text-primary">{t.name}</Link></li>
+                  <li key={t.id}><Link to="/trips/$id" params={{ id: t.id }} className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"><span aria-hidden="true">{countryFlag(t.countries?.[0])}</span><span className="truncate">{t.name}</span></Link></li>
               ))}
             </ul>
           ) : <EmptyLine />}
@@ -346,7 +381,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
           {topCities.length ? (
             <ul className="space-y-1.5 text-sm">
               {topCities.map((c) => (
-                <li key={c.id}><Link to="/cities/$id" params={{ id: c.id }} className="hover:text-primary">{c.name}</Link></li>
+                <li key={c.id}><Link to="/cities/$id" params={{ id: c.id }} className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span>{favoritePlaceByCity.get(c.id)?.name && <span className="truncate text-muted-foreground">- {favoritePlaceByCity.get(c.id).name}</span>}</Link></li>
               ))}
             </ul>
           ) : <EmptyLine />}
@@ -377,8 +412,8 @@ function SiteList({ rows, cityById }: { rows: any[]; cityById: Map<string, any> 
         return (
           <li key={r.id} className="flex items-center justify-between gap-3">
             {r.city_id ? (
-              <Link to="/cities/$id" params={{ id: r.city_id }} className="truncate font-medium hover:text-primary">{r.name}</Link>
-            ) : <span className="truncate font-medium">{r.name}</span>}
+              <Link to="/cities/$id" params={{ id: r.city_id }} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(city?.country)}</span><span className="truncate">{r.name}</span></Link>
+            ) : <span className="flex min-w-0 items-center gap-1.5 truncate font-medium"><span aria-hidden="true">{countryFlag(r.country)}</span><span className="truncate">{r.name}</span></span>}
             <span className="shrink-0 text-xs text-muted-foreground">{city?.name ?? ""}</span>
           </li>
         );
