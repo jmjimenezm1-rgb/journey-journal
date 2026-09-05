@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plane, MapPin, Camera, Globe2 } from "lucide-react";
+import { Plane, MapPin, Camera, Globe2, Map as MapIcon, Settings } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 import bgTrips from "@/assets/viajes.jpg";
@@ -72,7 +72,14 @@ function Dashboard() {
   const { data: recent } = useQuery({
     queryKey: ["recent-trips"],
     queryFn: async () => {
-      const { data } = await supabase.from("trips").select("*").order("created_at", { ascending: false }).limit(6);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      const { data } = await supabase
+        .from("trips")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(6);
       return data ?? [];
     },
   });
@@ -93,6 +100,24 @@ function Dashboard() {
           >
             <Plane className="h-4 w-4" />
           </Link>
+          <span className="ml-1 inline-flex items-center gap-1 md:hidden">
+            <Link
+              to="/map"
+              aria-label="Abrir mapa"
+              title="Abrir mapa"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"
+            >
+              <MapIcon className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/ai-hub"
+              aria-label="Abrir configuración de IA"
+              title="Abrir configuración de IA"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+          </span>
         </p>
       </div>
 
