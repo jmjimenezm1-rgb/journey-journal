@@ -41,14 +41,23 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
       <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold">
         <Instagram className="h-5 w-5" /> Lo mejor en Instagram
       </h2>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid auto-rows-max grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((it: any) => (
           <blockquote
             key={it.id}
-            className="instagram-media w-full"
+            className="instagram-media min-w-0 w-full overflow-hidden [&>iframe]:!m-0 [&>iframe]:!block [&>iframe]:!h-auto [&>iframe]:!min-w-0 [&>iframe]:!max-w-full [&>iframe]:!w-full"
             data-instgrm-permalink={it.url}
             data-instgrm-version="14"
-            style={{ background: "#FFF", border: 0, margin: 0, maxWidth: "100%", width: "100%" }}
+            style={{
+              background: "#FFF",
+              border: 0,
+              boxSizing: "border-box",
+              margin: 0,
+              maxWidth: "100%",
+              minHeight: 540,
+              overflow: "hidden",
+              width: "100%",
+            }}
           >
             <a href={it.url} target="_blank" rel="noopener noreferrer">{it.caption ?? "Ver en Instagram"}</a>
           </blockquote>
