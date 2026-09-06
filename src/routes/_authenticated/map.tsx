@@ -410,6 +410,7 @@ function MapPage() {
             navigate({
               to: "/cities/$id",
               params: { id: c.id },
+              search: { tab: undefined } as any,
             })
           );
 

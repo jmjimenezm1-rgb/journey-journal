@@ -103,7 +103,7 @@ function Dashboard() {
           <span className="ml-1 inline-flex items-center gap-1 md:hidden">
             <Link
               to="/map"
-              search={{ trip: undefined, city: undefined }}
+              search={{ trip: undefined, city: undefined } as any}
               aria-label="Abrir mapa"
               title="Abrir mapa"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"

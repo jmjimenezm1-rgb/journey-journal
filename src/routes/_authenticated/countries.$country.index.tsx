@@ -9,7 +9,7 @@ import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 
-export const Route = createFileRoute("/_authenticated/countries/$country/")({
+export const Route = createFileRoute("/_authenticated/countries/$country")({
   head: ({ params }) => ({
     meta: [
       { title: `${params.country} · Países · Atlas` },
@@ -31,7 +31,7 @@ type City = { id: string; name: string; country: string | null; lat: number | nu
 
 function CountryDetail() {
   const { country } = Route.useParams();
-  const { countryTab } = Route.useSearch();
+  const { countryTab } = Route.useSearch() as { countryTab?: "trips" | "cities" };
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
@@ -249,6 +249,7 @@ function CityRow({
           params: {
             id: cityId,
           },
+          search: { tab: undefined } as any,
         });
       }}
     >

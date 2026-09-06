@@ -370,7 +370,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
             <ul className="space-y-1.5 text-sm">
               {cityRanking.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3">
-                  <Link to="/cities/$id" params={{ id: c.id }} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span></Link>
+                  <Link to="/cities/$id" params={{ id: c.id }} search={{ tab: undefined } as any} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span></Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{(c.days / 365.25).toFixed(1)} años · {fmt(c.days)} días</span>
                 </li>
               ))}
@@ -437,7 +437,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
           {topCities.length ? (
             <ul className="space-y-1.5 text-sm">
               {topCities.map((c) => (
-                <li key={c.id}><Link to="/cities/$id" params={{ id: c.id }} className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span>{favoritePlaceByCity.get(c.id)?.name && <span className="truncate text-muted-foreground">- {favoritePlaceByCity.get(c.id).name}</span>}</Link></li>
+                <li key={c.id}><Link to="/cities/$id" params={{ id: c.id }} search={{ tab: undefined } as any} className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"><span aria-hidden="true">{countryFlag(c.country)}</span><span className="truncate">{c.name}</span>{favoritePlaceByCity.get(c.id)?.name && <span className="truncate text-muted-foreground">- {favoritePlaceByCity.get(c.id).name}</span>}</Link></li>
               ))}
             </ul>
           ) : <EmptyLine />}
@@ -468,7 +468,7 @@ function SiteList({ rows, cityById }: { rows: any[]; cityById: Map<string, any> 
         return (
           <li key={r.id} className="flex items-center justify-between gap-3">
             {r.city_id ? (
-              <Link to="/cities/$id" params={{ id: r.city_id }} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(city?.country)}</span><span className="truncate">{r.name}</span></Link>
+              <Link to="/cities/$id" params={{ id: r.city_id }} search={{ tab: undefined } as any} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(city?.country)}</span><span className="truncate">{r.name}</span></Link>
             ) : <span className="flex min-w-0 items-center gap-1.5 truncate font-medium"><span aria-hidden="true">{countryFlag(r.country)}</span><span className="truncate">{r.name}</span></span>}
             <span className="shrink-0 text-xs text-muted-foreground">{city?.name ?? ""}</span>
           </li>

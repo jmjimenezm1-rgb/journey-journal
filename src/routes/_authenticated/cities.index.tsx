@@ -591,6 +591,7 @@ function CitiesPage() {
                       key={c.id}
                       to="/cities/$id"
                       params={{ id: c.id }}
+                      search={{ tab: undefined } as any}
                       className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
                       {coverPath ? (
