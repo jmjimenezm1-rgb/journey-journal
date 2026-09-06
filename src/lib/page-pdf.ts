@@ -69,11 +69,34 @@ const PDF_SAFE_THEME = `
   }
 `;
 
+function replaceUnsupportedColors(value: string) {
+  return value
+    .replace(/color-mix\([^)]*(?:\([^)]*\)[^)]*)*\)/gi, "#a84d2c")
+    .replace(/oklch\([^)]*\)/gi, "#a84d2c")
+    .replace(/oklab\([^)]*\)/gi, "#a84d2c")
+    .replace(/color\([^)]*\)/gi, "#a84d2c");
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(root.scrollWidth, document.documentElement.scrollWidth, window.innerWidth);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
   if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
+
+  const stylesheetSources = await Promise.all(
+    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).map(async (link) => {
+      try {
+        const response = await fetch(link.href, { credentials: "same-origin" });
+        if (!response.ok) return null;
+        return { href: link.href, css: replaceUnsupportedColors(await response.text()) };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const inlineStylesheets = stylesheetSources.filter(
+    (source): source is { href: string; css: string } => source !== null,
+  );
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -102,15 +125,18 @@ export async function shareOrDownloadPagePdf(title: string) {
       scrollX: 0,
       scrollY: -y,
       onclone: (clonedDocument: Document) => {
+        inlineStylesheets.forEach(({ href, css }) => {
+          clonedDocument.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((link) => {
+            if (link.href === href) link.remove();
+          });
+          const stylesheet = clonedDocument.createElement("style");
+          stylesheet.textContent = css;
+          clonedDocument.head.appendChild(stylesheet);
+        });
+
         const safeTheme = clonedDocument.createElement("style");
         safeTheme.textContent = PDF_SAFE_THEME;
         clonedDocument.head.appendChild(safeTheme);
-
-        const replaceUnsupportedColors = (value: string) =>
-          value
-            .replace(/oklch\([^)]*\)/gi, "#a84d2c")
-            .replace(/oklab\([^)]*\)/gi, "#a84d2c")
-            .replace(/color\([^)]*\)/gi, "#a84d2c");
 
         clonedDocument.querySelectorAll("style").forEach((style) => {
           if (style.textContent) {
