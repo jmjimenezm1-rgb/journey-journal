@@ -88,6 +88,10 @@ export async function shareOrDownloadPagePdf(title: string) {
   const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
   if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
+  const detectedBackground = getComputedStyle(document.body).backgroundColor;
+  const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)"
+    ? replaceUnsupportedColors(detectedBackground)
+    : "#fffaf0";
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -98,7 +102,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const instagramLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
 
   const canvas = await html2canvas(root, {
-    backgroundColor: "#ffffff",
+    backgroundColor: pageBackground,
     scale: Math.max(0.75, captureScale),
     useCORS: true,
     allowTaint: false,
@@ -188,6 +192,11 @@ export async function shareOrDownloadPagePdf(title: string) {
           image.style.height = "460px";
           image.style.objectFit = "cover";
           image.style.background = "#f1e4d0";
+          const proxyUrl = `https://images.weserv.nl/?url=${encodeURIComponent(imageUrl)}`;
+          image.onerror = () => {
+            if (image.src !== proxyUrl) image.src = proxyUrl;
+            else image.style.display = "none";
+          };
           card.appendChild(image);
         }
 
@@ -201,6 +210,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         element.replaceWith(card);
 
         const rect = card.getBoundingClientRect();
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
         instagramLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       });
     },
@@ -231,7 +241,7 @@ export async function shareOrDownloadPagePdf(title: string) {
     pageCanvas.height = sourceHeight;
     const context = pageCanvas.getContext("2d");
     if (!context) throw new Error("No se pudo preparar la pagina para el PDF");
-    context.fillStyle = "#ffffff";
+    context.fillStyle = pageBackground;
     context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
     context.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight);
     if (page > 0) pdf.addPage();
