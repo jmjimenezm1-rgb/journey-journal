@@ -119,7 +119,7 @@ function SitesTable({ sites }: { sites: Site[] }) {
   const orderedSites = [...sites].sort((a, b) => SITE_KIND_ORDER[a.kind] - SITE_KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm [&>thead>tr>th:first-child]:hidden">
+      <table className="w-full text-sm [&>thead>tr>th:first-child]:w-10 [&>thead>tr>th:first-child]:p-1.5 [&>thead>tr>th:first-child]:text-transparent">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr><th className="p-3">Tipo</th><th className="p-3">Nombre</th><th className="p-3">Dirección</th></tr>
         </thead>
