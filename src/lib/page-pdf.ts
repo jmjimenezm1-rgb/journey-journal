@@ -5,6 +5,70 @@ function slug(value: string) {
   return (value || "pagina").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
+const PDF_SAFE_THEME = `
+  :root, .dark {
+    --cream: #fffaf0 !important;
+    --clay: #f1e4d0 !important;
+    --amber-accent: #d9942f !important;
+    --sienna: #a84d2c !important;
+    --ink: #3b241d !important;
+    --background: #fffaf0 !important;
+    --foreground: #3b241d !important;
+    --card: #ffffff !important;
+    --card-foreground: #3b241d !important;
+    --popover: #ffffff !important;
+    --popover-foreground: #3b241d !important;
+    --primary: #a84d2c !important;
+    --primary-foreground: #fffaf0 !important;
+    --secondary: #f1e4d0 !important;
+    --secondary-foreground: #633822 !important;
+    --muted: #f1e4d0 !important;
+    --muted-foreground: #806b5d !important;
+    --accent: #d9942f !important;
+    --accent-foreground: #3b241d !important;
+    --destructive: #b94a35 !important;
+    --destructive-foreground: #fffaf0 !important;
+    --border: #dfcdb6 !important;
+    --input: #e5d6c2 !important;
+    --ring: #c4773f !important;
+    --sidebar: #f5ead8 !important;
+    --sidebar-foreground: #3b241d !important;
+    --sidebar-primary: #a84d2c !important;
+    --sidebar-primary-foreground: #fffaf0 !important;
+    --sidebar-accent: #ead8bd !important;
+    --sidebar-accent-foreground: #633822 !important;
+    --sidebar-border: #dfcdb6 !important;
+    --sidebar-ring: #c4773f !important;
+    --surface: #f7eddd !important;
+    --success: #4d8d68 !important;
+    --warning: #d9942f !important;
+    --gradient-primary: linear-gradient(135deg, #c4773f, #a84d2c) !important;
+    --gradient-sunset: linear-gradient(135deg, #a84d2c, #c4773f, #d9942f) !important;
+    --gradient-warm: linear-gradient(180deg, #fffaf0, #f1e4d0) !important;
+    --shadow-warm: 0 10px 40px -12px rgba(168, 77, 44, 0.25) !important;
+    --shadow-soft: 0 2px 12px -4px rgba(168, 77, 44, 0.12) !important;
+  }
+  .dark {
+    --background: #2f211d !important;
+    --foreground: #f5ead8 !important;
+    --card: #3d2d27 !important;
+    --card-foreground: #f5ead8 !important;
+    --popover: #3d2d27 !important;
+    --popover-foreground: #f5ead8 !important;
+    --primary: #e0a34c !important;
+    --primary-foreground: #2f211d !important;
+    --secondary: #4a352c !important;
+    --secondary-foreground: #f5ead8 !important;
+    --muted: #4a352c !important;
+    --muted-foreground: #c8ad91 !important;
+    --accent: #b86b3e !important;
+    --accent-foreground: #f5ead8 !important;
+    --border: #665047 !important;
+    --input: #70584d !important;
+    --surface: #3a2a24 !important;
+  }
+`;
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(root.scrollWidth, document.documentElement.scrollWidth, window.innerWidth);
@@ -38,11 +102,38 @@ export async function shareOrDownloadPagePdf(title: string) {
       scrollX: 0,
       scrollY: -y,
       onclone: (clonedDocument: Document) => {
+        const safeTheme = clonedDocument.createElement("style");
+        safeTheme.textContent = PDF_SAFE_THEME;
+        clonedDocument.head.appendChild(safeTheme);
+
+        const replaceUnsupportedColors = (value: string) =>
+          value
+            .replace(/oklch\([^)]*\)/gi, "#a84d2c")
+            .replace(/oklab\([^)]*\)/gi, "#a84d2c")
+            .replace(/color\([^)]*\)/gi, "#a84d2c");
+
+        clonedDocument.querySelectorAll("style").forEach((style) => {
+          if (style.textContent) {
+            style.textContent = replaceUnsupportedColors(style.textContent);
+          }
+        });
+
+        clonedDocument.querySelectorAll("[style]").forEach((element) => {
+          const style = element.getAttribute("style");
+          if (style) element.setAttribute("style", replaceUnsupportedColors(style));
+        });
+
         clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
           if (element instanceof HTMLElement) element.style.display = "none";
         });
         clonedDocument.querySelectorAll("img").forEach((element: Element) => {
           if (element instanceof HTMLImageElement) element.loading = "eager";
+        });
+        clonedDocument.querySelectorAll("[fill], [stroke]").forEach((element: Element) => {
+          for (const attribute of ["fill", "stroke"] as const) {
+            const value = element.getAttribute(attribute);
+            if (value && /oklch|oklab|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
+          }
         });
       },
     });
