@@ -34,8 +34,8 @@ function extractJson(text: string): any | null {
 }
 
 export function CityRoutesSection({
-  cityId, cityName, country, canEdit,
-}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean }) {
+  cityId, cityName, country, canEdit, initialRouteId,
+}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; initialRouteId?: string | null }) {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -82,7 +82,7 @@ export function CityRoutesSection({
         <div className="space-y-4">
           {routes.map((r) => (
             <RouteCard key={r.id} route={r} cityId={cityId} cityName={cityName} country={country}
-              canEdit={canEdit} catalog={catalog ?? []} onChanged={invalidate} />
+              canEdit={canEdit} catalog={catalog ?? []} onChanged={invalidate} initialOpen={r.id === initialRouteId} />
           ))}
         </div>
       ) : (
@@ -102,12 +102,12 @@ export function CityRoutesSection({
 /* ---------------- Route card ---------------- */
 
 function RouteCard({
-  route, cityId, cityName, country, canEdit, catalog, onChanged,
+  route, cityId, cityName, country, canEdit, catalog, onChanged, initialOpen,
 }: {
   route: CityRoute; cityId: string; cityName: string; country?: string | null;
-  canEdit: boolean; catalog: CatalogItem[]; onChanged: () => void;
+  canEdit: boolean; catalog: CatalogItem[]; onChanged: () => void; initialOpen?: boolean;
 }) {
-  const [detail, setDetail] = useState(false);
+  const [detail, setDetail] = useState(Boolean(initialOpen));
   const [editing, setEditing] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const { runModule } = useAIManager();
