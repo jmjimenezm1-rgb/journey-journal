@@ -30,6 +30,7 @@ function ItemCard({ item, extra }: { item: any; extra?: React.ReactNode }) {
     <button
       type="button"
       onClick={() => openTarget(item)}
+      data-pdf-avoid-break="item"
       className="rounded-xl border border-border bg-card p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
     >
       <div className="flex items-start justify-between gap-2">
@@ -155,7 +156,7 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
         <PrintPdfButton title={`Ciudad ${city.name}`} />
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
+      <div data-pdf-avoid-break="cover" className="overflow-hidden rounded-3xl border border-border bg-secondary">
         <div className="aspect-[21/9]">
           {cover?.storage_path ? (
             <HeicImage storagePath={cover.storage_path} alt={city.name} className="h-full w-full object-cover" />

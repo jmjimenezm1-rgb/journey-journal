@@ -92,7 +92,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
         <PrintPdfButton title={`Viaje ${trip.name}`} />
       </div>
 
-      <div className="overflow-hidden rounded-3xl border border-border bg-secondary">
+      <div data-pdf-avoid-break="cover" className="overflow-hidden rounded-3xl border border-border bg-secondary">
         <div className="aspect-[21/9]">
           {cover?.storage_path ? (
             <HeicImage storagePath={cover.storage_path} alt={trip.name} className="h-full w-full object-cover" />
