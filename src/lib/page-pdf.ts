@@ -78,95 +78,107 @@ function replaceUnsupportedColors(value: string) {
     .replace(/color\([^)]*\)/gi, "#a84d2c");
 }
 
+function sanitizeCssRules(rules: CSSRuleList) {
+  Array.from(rules).forEach((rule) => {
+    if (rule instanceof CSSStyleRule) {
+      Array.from(rule.style).forEach((property) => {
+        const value = rule.style.getPropertyValue(property);
+        if (value && /color-mix|oklch|oklab|(?:^|[^a-z])lab\(|(?:^|[^a-z])lch\(|color\(/i.test(value)) {
+          rule.style.setProperty(property, replaceUnsupportedColors(value), rule.style.getPropertyPriority(property));
+        }
+      });
+    }
+
+    if ("cssRules" in rule) {
+      try {
+        sanitizeCssRules((rule as CSSMediaRule).cssRules);
+      } catch {
+        // Algunas hojas externas pueden no permitir el acceso a sus reglas.
+      }
+    }
+  });
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
-  const width = Math.max(root.scrollWidth, document.documentElement.scrollWidth, window.innerWidth);
+  const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
   if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
-
-  const stylesheetSources = await Promise.all(
-    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).map(async (link) => {
-      try {
-        const response = await fetch(link.href, { credentials: "same-origin" });
-        if (!response.ok) return null;
-        return { href: link.href, css: replaceUnsupportedColors(await response.text()) };
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const inlineStylesheets = stylesheetSources.filter(
-    (source): source is { href: string; css: string } => source !== null,
-  );
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
-  const pageCount = Math.ceil(height / pageCssHeight);
-  const captureScale = Math.min(window.devicePixelRatio || 1, 1.5, 4096 / width);
+  const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
 
-  // Capture one A4-sized slice at a time to avoid oversized browser canvases.
+  const canvas = await html2canvas(root, {
+    backgroundColor: "#ffffff",
+    scale: Math.max(0.75, captureScale),
+    useCORS: true,
+    allowTaint: false,
+    imageTimeout: 15000,
+    logging: false,
+    width,
+    height,
+    windowWidth: width,
+    windowHeight: height,
+    x: 0,
+    y: 0,
+    scrollX: 0,
+    scrollY: 0,
+    onclone: (clonedDocument: Document) => {
+      clonedDocument.querySelectorAll("style").forEach((style) => {
+        if (style.textContent) style.textContent = replaceUnsupportedColors(style.textContent);
+      });
+      clonedDocument.styleSheets.forEach((stylesheet) => {
+        try {
+          sanitizeCssRules(stylesheet.cssRules);
+        } catch {
+          // La hoja puede ser externa y no exponer sus reglas al documento clonado.
+        }
+      });
+
+      const safeTheme = clonedDocument.createElement("style");
+      safeTheme.textContent = PDF_SAFE_THEME;
+      clonedDocument.head.appendChild(safeTheme);
+
+      clonedDocument.querySelectorAll("[style]").forEach((element) => {
+        const style = element.getAttribute("style");
+        if (style) element.setAttribute("style", replaceUnsupportedColors(style));
+      });
+
+      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
+        if (element instanceof HTMLElement) element.style.display = "none";
+      });
+      clonedDocument.querySelectorAll("img").forEach((element: Element) => {
+        if (element instanceof HTMLImageElement) element.loading = "eager";
+      });
+      clonedDocument.querySelectorAll("[fill], [stroke]").forEach((element: Element) => {
+        for (const attribute of ["fill", "stroke"] as const) {
+          const value = element.getAttribute(attribute);
+          if (value && /oklch|oklab|lab\(|lch\(|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
+        }
+      });
+    },
+  });
+
+  if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
+
+  const pagePixelHeight = Math.max(1, Math.round((pageCssHeight / width) * canvas.width));
+  const pageCount = Math.ceil(canvas.height / pagePixelHeight);
   for (let page = 0; page < pageCount; page += 1) {
-    const y = page * pageCssHeight;
-    const sliceHeight = Math.min(pageCssHeight, height - y);
-    const canvas = await html2canvas(root, {
-      backgroundColor: "#ffffff",
-      scale: Math.max(0.5, captureScale),
-      useCORS: true,
-      allowTaint: false,
-      imageTimeout: 15000,
-      logging: false,
-      width,
-      height: sliceHeight,
-      windowWidth: width,
-      windowHeight: sliceHeight,
-      x: 0,
-      y,
-      scrollX: 0,
-      scrollY: -y,
-      onclone: (clonedDocument: Document) => {
-        inlineStylesheets.forEach(({ href, css }) => {
-          clonedDocument.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((link) => {
-            if (link.href === href) link.remove();
-          });
-          const stylesheet = clonedDocument.createElement("style");
-          stylesheet.textContent = css;
-          clonedDocument.head.appendChild(stylesheet);
-        });
-
-        const safeTheme = clonedDocument.createElement("style");
-        safeTheme.textContent = PDF_SAFE_THEME;
-        clonedDocument.head.appendChild(safeTheme);
-
-        clonedDocument.querySelectorAll("style").forEach((style) => {
-          if (style.textContent) {
-            style.textContent = replaceUnsupportedColors(style.textContent);
-          }
-        });
-
-        clonedDocument.querySelectorAll("[style]").forEach((element) => {
-          const style = element.getAttribute("style");
-          if (style) element.setAttribute("style", replaceUnsupportedColors(style));
-        });
-
-        clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
-          if (element instanceof HTMLElement) element.style.display = "none";
-        });
-        clonedDocument.querySelectorAll("img").forEach((element: Element) => {
-          if (element instanceof HTMLImageElement) element.loading = "eager";
-        });
-        clonedDocument.querySelectorAll("[fill], [stroke]").forEach((element: Element) => {
-          for (const attribute of ["fill", "stroke"] as const) {
-            const value = element.getAttribute(attribute);
-            if (value && /oklch|oklab|lab\(|lch\(|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
-          }
-        });
-      },
-    });
-    if (!canvas.width || !canvas.height) throw new Error(`No se pudo capturar la pagina ${page + 1}`);
+    const sourceY = page * pagePixelHeight;
+    const sourceHeight = Math.min(pagePixelHeight, canvas.height - sourceY);
+    const pageCanvas = document.createElement("canvas");
+    pageCanvas.width = canvas.width;
+    pageCanvas.height = sourceHeight;
+    const context = pageCanvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la pagina para el PDF");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+    context.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight);
     if (page > 0) pdf.addPage();
-    pdf.addImage(canvas, "JPEG", 0, 0, pageWidth, (canvas.height * pageWidth) / canvas.width);
+    pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
   }
 
   const fileName = `${slug(title)}.pdf`;
