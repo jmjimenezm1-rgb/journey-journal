@@ -78,6 +78,11 @@ function replaceUnsupportedColors(value: string) {
     .replace(/color\([^)]*\)/gi, "#a84d2c");
 }
 
+function instagramCoverUrl(value: string) {
+  const match = value.match(/instagram\.com\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  return match ? `https://www.instagram.com/${match[1]}/${match[2]}/media/?size=l` : null;
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
@@ -89,6 +94,8 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageHeight = pdf.internal.pageSize.getHeight();
   const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
   const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
+  const breakRegions: Array<{ top: number; bottom: number }> = [];
+  const instagramLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
 
   const canvas = await html2canvas(root, {
     backgroundColor: "#ffffff",
@@ -145,16 +152,80 @@ export async function shareOrDownloadPagePdf(title: string) {
           if (value && /oklch|oklab|lab\(|lch\(|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
         }
       });
+
+      clonedDocument.querySelectorAll("section").forEach((section) => {
+        const rect = section.getBoundingClientRect();
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
+      });
+
+      clonedDocument.querySelectorAll(".instagram-media").forEach((element) => {
+        const href = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
+        if (!href) return;
+        const card = clonedDocument.createElement("a");
+        card.href = href;
+        card.target = "_blank";
+        card.rel = "noopener noreferrer";
+        card.style.display = "block";
+        card.style.width = "100%";
+        card.style.minHeight = "540px";
+        card.style.padding = "0";
+        card.style.overflow = "hidden";
+        card.style.background = "#ffffff";
+        card.style.border = "1px solid #dfcdb6";
+        card.style.borderRadius = "12px";
+        card.style.color = "#3b241d";
+        card.style.textDecoration = "none";
+
+        const imageUrl = instagramCoverUrl(href);
+        if (imageUrl) {
+          const image = clonedDocument.createElement("img");
+          image.src = imageUrl;
+          image.crossOrigin = "anonymous";
+          image.alt = "Imagen de portada del post de Instagram";
+          image.loading = "eager";
+          image.style.display = "block";
+          image.style.width = "100%";
+          image.style.height = "460px";
+          image.style.objectFit = "cover";
+          image.style.background = "#f1e4d0";
+          card.appendChild(image);
+        }
+
+        const caption = clonedDocument.createElement("span");
+        caption.textContent = "Ver el post completo en Instagram";
+        caption.style.display = "block";
+        caption.style.padding = "14px 16px";
+        caption.style.fontSize = "14px";
+        caption.style.fontWeight = "600";
+        card.appendChild(caption);
+        element.replaceWith(card);
+
+        const rect = card.getBoundingClientRect();
+        instagramLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      });
     },
   });
 
   if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
 
-  const pagePixelHeight = Math.max(1, Math.round((pageCssHeight / width) * canvas.width));
-  const pageCount = Math.ceil(canvas.height / pagePixelHeight);
-  for (let page = 0; page < pageCount; page += 1) {
-    const sourceY = page * pagePixelHeight;
-    const sourceHeight = Math.min(pagePixelHeight, canvas.height - sourceY);
+  const pageCuts = [0];
+  while (pageCuts[pageCuts.length - 1] < height) {
+    const current = pageCuts[pageCuts.length - 1];
+    let next = Math.min(height, current + pageCssHeight);
+    if (next < height) {
+      const region = breakRegions
+        .filter((candidate) => candidate.top > current + 24 && candidate.top < next && candidate.bottom - candidate.top <= pageCssHeight)
+        .sort((a, b) => b.top - a.top)[0];
+      if (region && region.top - current > 80) next = region.top;
+    }
+    if (next <= current) next = Math.min(height, current + pageCssHeight);
+    pageCuts.push(next);
+  }
+
+  for (let page = 0; page < pageCuts.length - 1; page += 1) {
+    const sourceY = Math.round((pageCuts[page]! / width) * canvas.width);
+    const sourceBottom = Math.min(canvas.height, Math.round((pageCuts[page + 1]! / width) * canvas.width));
+    const sourceHeight = Math.max(1, sourceBottom - sourceY);
     const pageCanvas = document.createElement("canvas");
     pageCanvas.width = canvas.width;
     pageCanvas.height = sourceHeight;
@@ -165,6 +236,19 @@ export async function shareOrDownloadPagePdf(title: string) {
     context.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight);
     if (page > 0) pdf.addPage();
     pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
+
+    instagramLinks.forEach((link) => {
+      const linkTop = Math.max(link.top, pageCuts[page]!);
+      const linkBottom = Math.min(link.top + link.height, pageCuts[page + 1]!);
+      if (linkBottom <= linkTop) return;
+      pdf.link(
+        Math.max(0, (link.left * pageWidth) / width),
+        ((linkTop - pageCuts[page]!) * pageWidth) / width,
+        Math.min(pageWidth, (link.width * pageWidth) / width),
+        ((linkBottom - linkTop) * pageWidth) / width,
+        { url: link.href },
+      );
+    });
   }
 
   const fileName = `${slug(title)}.pdf`;
