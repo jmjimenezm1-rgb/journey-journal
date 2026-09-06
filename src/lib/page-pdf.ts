@@ -164,6 +164,10 @@ export async function shareOrDownloadPagePdf(title: string) {
         const rect = section.getBoundingClientRect();
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       });
+      clonedDocument.querySelectorAll("[data-pdf-avoid-break]").forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
+      });
 
       let postNumber = 0;
       clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
@@ -276,11 +280,15 @@ export async function shareOrDownloadPagePdf(title: string) {
       const linkTop = Math.max(link.top, pageCuts[page]!);
       const linkBottom = Math.min(link.top + link.height, pageCuts[page + 1]!);
       if (linkBottom <= linkTop) return;
+      const x = Math.max(0, Math.min(pageWidth - 12, (link.left * pageWidth) / width));
+      const y = Math.max(0, ((linkTop - pageCuts[page]!) * pageWidth) / width);
+      const linkWidth = Math.max(12, Math.min(pageWidth - x, (link.width * pageWidth) / width));
+      const linkHeight = Math.max(12, Math.min(pageHeight - y, ((linkBottom - linkTop) * pageWidth) / width));
       pdf.link(
-        Math.max(0, (link.left * pageWidth) / width),
-        ((linkTop - pageCuts[page]!) * pageWidth) / width,
-        Math.min(pageWidth, (link.width * pageWidth) / width),
-        ((linkBottom - linkTop) * pageWidth) / width,
+        x,
+        y,
+        linkWidth,
+        linkHeight,
         { url: link.href },
       );
     });
