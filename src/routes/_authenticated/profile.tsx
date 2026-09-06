@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Landmark, UtensilsCrossed, BedDouble, Star } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
+import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
   TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite,
@@ -42,6 +43,7 @@ type Form = Record<string, string>;
 function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [userDataOpen, setUserDataOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [form, setForm] = useState<Form>({
     display_name: "", bio: "", country: "", avatar_url: "",
@@ -113,7 +115,20 @@ function ProfilePage() {
 
       <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
 
-      <form onSubmit={save} className="w-full min-w-0 space-y-5 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
+      <form onSubmit={save} className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setUserDataOpen((open) => !open)}
+            aria-expanded={userDataOpen}
+            className="inline-flex min-w-0 flex-1 items-center gap-2 text-left font-display text-lg font-semibold hover:text-primary"
+          >
+            <span>Datos del usuario</span>
+            {userDataOpen ? <Minus className="h-5 w-5 shrink-0 text-primary" /> : <Plus className="h-5 w-5 shrink-0 text-primary" />}
+          </button>
+          <PrintPdfButton title="Donde me ha llevado la vida" />
+        </div>
+        {userDataOpen && <div className="space-y-5 pt-5">
         <div className="flex items-center gap-5">
           <div className="h-20 w-20 overflow-hidden rounded-full bg-secondary">
             {form.avatar_url ? <img src={form.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-display text-2xl text-primary">{(form.display_name || email || "?")[0]?.toUpperCase()}</div>}
@@ -147,6 +162,7 @@ function ProfilePage() {
           </div>
         </div>
         <Button type="submit" disabled={saving} className="w-full shadow-warm">{saving ? "Guardando…" : "Guardar cambios"}</Button>
+        </div>}
       </form>
     </div>
   );
