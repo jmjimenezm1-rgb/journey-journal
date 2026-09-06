@@ -109,6 +109,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
+  let contentHeight = height;
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
@@ -173,8 +174,8 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (element instanceof HTMLElement) element.style.visibility = "hidden";
       });
 
-      // Los iframes de Instagram no son capturables: se sustituye el contenido del bloque
-      // conservando su altura original para no desplazar el resto de la pagina.
+      // Los iframes de Instagram no son capturables: se sustituyen por tarjetas compactas
+      // cuyo alto depende exclusivamente del rotulo, el texto y el enlace.
       let postNumber = 0;
       clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
         if (!(element instanceof HTMLElement)) return;
@@ -183,8 +184,6 @@ export async function shareOrDownloadPagePdf(title: string) {
         const href = new URL(rawHref, window.location.href).href;
         postNumber += 1;
         const text = element.querySelector("a")?.textContent?.trim() || "";
-        const box = element.getBoundingClientRect();
-
         const card = clonedDocument.createElement("a");
         card.href = href;
         card.target = "_blank";
@@ -231,10 +230,11 @@ export async function shareOrDownloadPagePdf(title: string) {
 
         element.replaceChildren(card);
         element.style.minHeight = "0px";
-        element.style.height = `${Math.max(0, Math.round(box.height))}px`;
-        element.style.overflow = "hidden";
+        element.style.height = "auto";
+        element.style.overflow = "visible";
         element.style.background = "transparent";
         element.style.border = "0";
+        element.style.margin = "0";
       });
       clonedDocument.querySelectorAll('iframe[src*="instagram."]').forEach((element) => {
         if (element instanceof HTMLElement) element.style.visibility = "hidden";
@@ -262,22 +262,30 @@ export async function shareOrDownloadPagePdf(title: string) {
         const href = element.getAttribute("data-pdf-href");
         if (href) addLink(new URL(href, window.location.href).href, element);
       });
+
+      // La captura conserva el alto original, pero las tarjetas compactas pueden reducirlo.
+      // Usamos el final real del contenido para no convertir ese sobrante en paginas vacias.
+      const main = clonedDocument.querySelector("main");
+      if (main) {
+        const mainRect = documentRect(main, clonedDocument);
+        contentHeight = Math.max(1, Math.min(height, Math.ceil(mainRect.bottom)));
+      }
     },
   });
 
   if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
 
   const pageCuts = [0];
-  while (pageCuts[pageCuts.length - 1] < height) {
+  while (pageCuts[pageCuts.length - 1] < contentHeight) {
     const current = pageCuts[pageCuts.length - 1];
-    let next = Math.min(height, current + pageCssHeight);
-    if (next < height) {
+    let next = Math.min(contentHeight, current + pageCssHeight);
+    if (next < contentHeight) {
       const region = breakRegions
         .filter((candidate) => candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
         .sort((a, b) => a.top - b.top)[0];
       if (region) next = region.top;
     }
-    if (next <= current) next = Math.min(height, current + pageCssHeight);
+    if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
     pageCuts.push(next);
   }
 
