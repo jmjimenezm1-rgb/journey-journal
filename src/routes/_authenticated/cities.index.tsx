@@ -50,10 +50,22 @@ export const Route = createFileRoute("/_authenticated/cities/")({
   component: CitiesPage,
 });
 
+function normalizeCityName(value: unknown) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function CitiesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
+  const [duplicateCities, setDuplicateCities] = useState<any[]>([]);
+  const [pendingCityPayload, setPendingCityPayload] = useState<any | null>(null);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
   const runGeocode = useServerFn(geocodeCity);
   const excelRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -245,6 +257,33 @@ function CitiesPage() {
     return groupByRelevance(visible);
   }, [visible, sortBy, cityYears]);
 
+  const createCityAfterConfirmation = async (payload: any) => {
+    const { data: inserted, error } = await supabase
+      .from("cities")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) throw error;
+
+    if (inserted?.id) {
+      runGeocode({ data: { id: inserted.id } })
+        .then(() => qc.invalidateQueries({ queryKey: ["cities-map"] }))
+        .catch(() => {});
+    }
+
+    toast.success("Ciudad añadida");
+    qc.invalidateQueries({ queryKey: ["cities"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    qc.invalidateQueries({ queryKey: ["cities-map"] });
+    qc.invalidateQueries({ queryKey: ["cities-options"] });
+    setGPlace(null);
+    setOpen(false);
+    setDuplicatesOpen(false);
+    setPendingCityPayload(null);
+    setDuplicateCities([]);
+  };
+
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -284,6 +323,32 @@ function CitiesPage() {
           }
         : {}),
     };
+
+    const normalizedName = normalizeCityName(payload.name);
+    const { data: existingCities, error: lookupError } = await supabase
+      .from("cities")
+      .select("id, name, country")
+      .order("name");
+
+    if (lookupError) {
+      toast.error(lookupError.message);
+      return;
+    }
+
+    const matches = (existingCities ?? []).filter((existing: any) => {
+      const existingName = normalizeCityName(existing.name);
+      return Boolean(normalizedName && existingName && (
+        existingName.includes(normalizedName) || normalizedName.includes(existingName)
+      ));
+    });
+
+    if (matches.length > 0) {
+      setDuplicateCities(matches);
+      setPendingCityPayload(payload);
+      setOpen(false);
+      setDuplicatesOpen(true);
+      return;
+    }
 
     const { data: inserted, error } = await supabase
       .from("cities")
@@ -451,6 +516,42 @@ function CitiesPage() {
 
                 <Button type="submit" className="w-full">Añadir ciudad</Button>
               </form>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={duplicatesOpen} onOpenChange={setDuplicatesOpen}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Posibles ciudades duplicadas</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Ya existen ciudades con un nombre igual o parcialmente coincidente, sin distinguir acentos:
+                </p>
+                <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-border p-3">
+                  {duplicateCities.map((city) => (
+                    <div key={city.id} className="rounded-md bg-secondary/50 px-3 py-2 text-sm">
+                      <span className="font-medium">{city.name}</span>
+                      {city.country && <span className="text-muted-foreground"> · {city.country}</span>}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  ¿Quieres registrar de todos modos la nueva ciudad?
+                </p>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button type="button" variant="outline" onClick={() => {
+                    setDuplicatesOpen(false);
+                    setPendingCityPayload(null);
+                    setDuplicateCities([]);
+                  }}>
+                    Cancelar
+                  </Button>
+                  <Button type="button" onClick={() => pendingCityPayload && void createCityAfterConfirmation(pendingCityPayload)}>
+                    Registrar nueva ciudad
+                  </Button>
+                </div>
+              </div>
             </DialogContent>
           </Dialog>
         </div>
