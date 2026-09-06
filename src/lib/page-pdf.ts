@@ -188,7 +188,12 @@ export async function shareOrDownloadPagePdf(title: string) {
         card.style.textDecoration = "none";
 
         const number = clonedDocument.createElement("strong");
-        number.style.display = "none";
+        number.textContent = `Post ${postNumber}`;
+        number.style.display = "block";
+        number.style.marginBottom = "4px";
+        number.style.fontSize = "15px";
+        number.style.color = "#a84d2c";
+        card.appendChild(number);
         number.textContent = `Post ${postNumber} · Abrir en Instagram`;
         number.style.display = "block";
         number.style.marginBottom = "4px";
@@ -222,6 +227,14 @@ export async function shareOrDownloadPagePdf(title: string) {
       // Los iframes de Instagram no son capturables y dejan huecos blancos en el PDF.
       clonedDocument.querySelectorAll('iframe[src*="instagram.com"], iframe[src*="instagram."]').forEach((element) => element.remove());
       clonedDocument.querySelectorAll(".instagram-media").forEach((element) => element.remove());
+
+      // La cabecera de navegación pertenece a la aplicación, no al contenido imprimible.
+      clonedDocument.querySelectorAll("header, nav, [role=\"navigation\"]").forEach((element) => {
+        if (element instanceof HTMLElement) element.style.display = "none";
+      });
+      clonedDocument.querySelectorAll("main").forEach((element) => {
+        if (element instanceof HTMLElement) element.style.paddingTop = "24px";
+      });
     },
   });
 
@@ -270,9 +283,6 @@ export async function shareOrDownloadPagePdf(title: string) {
         ((linkBottom - linkTop) * pageWidth) / width,
         { url: link.href },
       );
-      pdf.setFontSize(8);
-      pdf.setTextColor(168, 77, 44);
-      pdf.textWithLink(link.label, Math.max(4, (link.left * pageWidth) / width + 4), ((linkTop - pageCuts[page]!) * pageWidth) / width + 10, { url: link.href });
     });
   }
 
