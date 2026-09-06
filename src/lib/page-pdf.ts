@@ -166,9 +166,10 @@ export async function shareOrDownloadPagePdf(title: string) {
       });
 
       let postNumber = 0;
-      clonedDocument.querySelectorAll(".instagram-media").forEach((element) => {
-        const href = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
-        if (!href) return;
+      clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
+        const rawHref = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
+        if (!rawHref) return;
+        const href = new URL(rawHref, window.location.href).href;
         postNumber += 1;
         const text = element.querySelector("a")?.textContent?.trim() || "";
         const card = clonedDocument.createElement("a");
