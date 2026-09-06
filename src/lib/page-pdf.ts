@@ -108,7 +108,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
   const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
-  const instagramLinks: Array<{ label: string; href: string; left: number; top: number; width: number; height: number }> = [];
+  const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
@@ -231,7 +231,6 @@ export async function shareOrDownloadPagePdf(title: string) {
 
         const rect = documentRect(card, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
-        instagramLinks.push({ label: `Post ${postNumber}`, href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       });
 
       // Los iframes de Instagram no son capturables y dejan huecos blancos en el PDF.
@@ -245,6 +244,14 @@ export async function shareOrDownloadPagePdf(title: string) {
       clonedDocument.querySelectorAll("main").forEach((element) => {
         if (element instanceof HTMLElement) element.style.paddingTop = "24px";
       });
+
+      clonedDocument.querySelectorAll("a[href]").forEach((element) => {
+        if (!(element instanceof HTMLAnchorElement)) return;
+        const href = element.href;
+        if (!href || href.startsWith("javascript:") || getComputedStyle(element).display === "none") return;
+        const rect = documentRect(element, clonedDocument);
+        if (rect.width > 0 && rect.height > 0) clickableLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      });
     },
   });
 
@@ -256,9 +263,9 @@ export async function shareOrDownloadPagePdf(title: string) {
     let next = Math.min(height, current + pageCssHeight);
     if (next < height) {
       const region = breakRegions
-        .filter((candidate) => candidate.top > current + 24 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
-        .sort((a, b) => b.top - a.top)[0];
-      if (region && region.top - current > 80) next = region.top;
+        .filter((candidate) => candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
+        .sort((a, b) => a.top - b.top)[0];
+      if (region) next = region.top;
     }
     if (next <= current) next = Math.min(height, current + pageCssHeight);
     pageCuts.push(next);
@@ -282,7 +289,7 @@ export async function shareOrDownloadPagePdf(title: string) {
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
     pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
 
-    instagramLinks.forEach((link) => {
+    clickableLinks.forEach((link) => {
       const linkTop = Math.max(link.top, pageCuts[page]!);
       const linkBottom = Math.min(link.top + link.height, pageCuts[page + 1]!);
       if (linkBottom <= linkTop) return;
