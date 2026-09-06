@@ -123,6 +123,7 @@ function ConsultaPage() {
   const [zones, setZones] = useState<string[]>([]);
   const [zonesLoading, setZonesLoading] = useState(true);
   const [zone, setZone] = useState<string>(ALL_ZONES);
+  const [manualZone, setManualZone] = useState("");
 
   // Tipo de comida (consulta Restaurantes)
   const [cuisineOpen, setCuisineOpen] = useState(false);
@@ -138,14 +139,32 @@ function ConsultaPage() {
     setZonesLoading(true);
     setZones([]);
     setZone(ALL_ZONES);
+    setManualZone("");
+    const cacheKey = `city-explorer-zones:${cityName.toLocaleLowerCase()}`;
+    if (typeof window !== "undefined") {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) ?? "null");
+        if (Array.isArray(cached)) {
+          setZones(cached);
+          setZonesLoading(false);
+          return () => { cancelled = true; };
+        }
+      } catch {
+        // La consulta se volverá a ejecutar si la caché no es válida.
+      }
+    }
     runModule({
       module: ZONES_MODULE,
-      input: `Ciudad: ${cityName}\n\nDevuelve únicamente un bloque \`\`\`json con la forma {"zonas":["barrio 1","barrio 2"]} listando entre 8 y 25 barrios o zonas geográficas reales de esta ciudad, ordenados por relevancia turística. Sin texto adicional.`,
-      fallbackPrompt: `Eres un experto en geografía urbana. Identifica exclusivamente barrios y zonas reales de la ciudad y país indicados en los datos de entrada. Si existe una ciudad homónima en otro país, ignórala. Devuelve únicamente un bloque JSON con la forma {"zonas":["barrio 1","barrio 2"]}, con entre 8 y 25 zonas ordenadas por relevancia turística.\n\n{{input}}`,
+      input: `Ciudad y país: ${geographicContext}\n\nDevuelve únicamente un bloque \`\`\`json con la forma {"zonas":["barrio 1","barrio 2"]} listando entre 6 y 15 barrios o zonas geográficas reales de esta ciudad, ordenados por relevancia turística. Sin texto adicional.`,
+      fallbackPrompt: `Eres un experto en geografía urbana. Identifica exclusivamente barrios y zonas reales de la ciudad y país indicados en los datos de entrada. Si existe una ciudad homónima en otro país, ignórala. Devuelve únicamente un bloque JSON con la forma {"zonas":["barrio 1","barrio 2"]}, con entre 6 y 15 zonas ordenadas por relevancia turística.\n\n{{input}}`,
     })
       .then((res) => {
         if (cancelled) return;
-        if (res.status !== "error") setZones(zonesFromResponse(res.response));
+        if (res.status !== "error") {
+          const nextZones = zonesFromResponse(res.response);
+          setZones(nextZones);
+          if (nextZones.length > 0 && typeof window !== "undefined") sessionStorage.setItem(cacheKey, JSON.stringify(nextZones));
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -154,9 +173,9 @@ function ConsultaPage() {
     return () => {
       cancelled = true;
     };
-  }, [cityName, runModule]);
+  }, [cityName, geographicContext, runModule]);
 
-  const zoneLabel = zone === ALL_ZONES ? null : zone;
+  const zoneLabel = zone === ALL_ZONES ? (manualZone.trim() || null) : zone;
 
   const run = async (q: CityQuery, cuisineChoice?: string, route?: { origin: string; destination: string }) => {
     setActive(q);
@@ -394,7 +413,7 @@ function ConsultaPage() {
           <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <MapPin className="size-3.5" /> Barrio o zona
           </label>
-          <Select value={zone} onValueChange={setZone} disabled={zonesLoading && zones.length === 0}>
+          <Select value={zone} onValueChange={(next) => { setZone(next); setManualZone(""); }} disabled={zonesLoading && zones.length === 0}>
             <SelectTrigger>
               <SelectValue placeholder={zonesLoading ? "Cargando zonas…" : "Toda la ciudad"} />
             </SelectTrigger>
@@ -405,6 +424,14 @@ function ConsultaPage() {
               ))}
             </SelectContent>
           </Select>
+          <Input
+            value={manualZone}
+            onChange={(e) => { setManualZone(e.target.value); setZone(ALL_ZONES); }}
+            placeholder="O escribe una zona manualmente"
+            className="mt-2"
+            aria-label="Zona manual"
+          />
+          {zones.length === 0 && !zonesLoading && <p className="mt-1 text-xs text-muted-foreground">No se encontraron zonas. La zona escrita se usará directamente, sin validación.</p>}
         </div>
       </header>
 
