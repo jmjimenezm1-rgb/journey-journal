@@ -155,6 +155,7 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
                   <Link
                     to="/cities/$id"
                     params={{ id: r.cities.id }}
+                    search={{ tab: undefined } as any}
                     className="block truncate font-medium hover:text-primary"
                   >
                     {r.cities.name}
