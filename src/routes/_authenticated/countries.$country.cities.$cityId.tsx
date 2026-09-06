@@ -119,17 +119,14 @@ function SitesTable({ sites }: { sites: Site[] }) {
   const orderedSites = [...sites].sort((a, b) => SITE_KIND_ORDER[a.kind] - SITE_KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&>thead>tr>th:first-child]:hidden">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr><th className="p-3">Tipo</th><th className="p-3">Nombre</th><th className="p-3">Dirección</th></tr>
         </thead>
         <tbody>
           {orderedSites.map((s) => (
             <tr key={`${s.kind}:${s.id}`} className="border-t border-border/60 hover:bg-secondary/40">
-              <td className="p-3 text-muted-foreground">{SITE_KIND_LABEL[s.kind]}</td>
-              <td className="p-3 font-medium">{s.name}</td>
-              <td className="p-3 text-muted-foreground">{s.address ?? "-"}</td>
-              <td className="p-3 text-right">
+              <td className="w-10 p-1.5 text-right">
                 <a
                   href={s.google_maps_url ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name)}`}
                   target="_blank"
@@ -141,6 +138,8 @@ function SitesTable({ sites }: { sites: Site[] }) {
                   {s.kind === "place" ? <Landmark className="h-4 w-4" /> : s.kind === "hotel" ? <Hotel className="h-4 w-4" /> : <UtensilsCrossed className="h-4 w-4" />}
                 </a>
               </td>
+              <td className="p-3 font-medium">{s.name}</td>
+              <td className="p-3 text-muted-foreground">{s.address ?? "-"}</td>
             </tr>
           ))}
         </tbody>
@@ -153,7 +152,7 @@ function MediaTable({ media }: { media: any[] }) {
   if (!media.length) return <Empty text="No hay imágenes ni publicaciones en esta ciudad." />;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&>thead>tr>th:nth-child(2)]:hidden">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr><th className="p-3">Vista previa</th><th className="p-3">Tipo</th><th className="p-3">Descripción</th><th className="p-3">Ubicación</th><th className="p-3">Fecha</th></tr>
         </thead>
@@ -171,8 +170,7 @@ function MediaTable({ media }: { media: any[] }) {
                   </a>
                 )}
               </td>
-              <td className="p-3 text-muted-foreground">{m.kind === "photo" ? "Foto" : "Instagram"}</td>
-              <td className="p-3">{m.caption ?? "—"}</td>
+              <td className="p-3">{m.caption ?? "-"}</td>
               <td className="p-3 text-muted-foreground">{[m.site_name, m.city_name].filter(Boolean).join(" · ") || "—"}</td>
               <td className="p-3 text-muted-foreground">{m.taken_at ? new Date(m.taken_at).toLocaleDateString() : "—"}</td>
             </tr>
