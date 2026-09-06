@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon, ExternalLink, Phone, Globe } from "lucide-react";
+import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon, ExternalLink, Phone, Globe, BookmarkPlus } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import {
   CITY_QUERIES,
@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
   head: () => ({
@@ -61,18 +62,37 @@ const CITY_QUERY_ORDER = [
   "transporte-urbano",
 ];
 
+type RegistrationKind = "place" | "restaurant" | "hotel";
+type RegistrationCandidate = {
+  place: ConsultaPlace;
+  kind: RegistrationKind;
+  matches: { name: string; kind: RegistrationKind }[];
+  register: boolean;
+};
+
+function normalizePlaceName(value: unknown) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
   const cityName = decodeURIComponent(ciudad);
+  const cityOnlyName = cityName.split(/\s*,\s*/, 1)[0]?.trim() ?? cityName;
   const routeCountry = cityName.split(/\s*,\s*/, 2)[1]?.trim() ?? "";
   const { runModule } = useAIManager();
+  const qc = useQueryClient();
   const doPlaceDetails = useServerFn(getPlaceDetails);
   const { data: cityContext } = useQuery({
     queryKey: ["consulta-city-context", cityName],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
-      const { data } = await supabase.from("cities").select("name, country").eq("user_id", user.id).ilike("name", cityName).limit(1).maybeSingle();
+      const { data } = await supabase.from("cities").select("id, name, country").eq("user_id", user.id).ilike("name", cityOnlyName).limit(1).maybeSingle();
       return data;
     },
   });
@@ -95,6 +115,9 @@ function ConsultaPage() {
   const [selectedPlace, setSelectedPlace] = useState<PlaceSuggestion | null>(null);
   const [placeDetails, setPlaceDetails] = useState<PlaceSuggestion | null>(null);
   const [placeAccessUrl, setPlaceAccessUrl] = useState<string | null>(null);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationCandidates, setRegistrationCandidates] = useState<RegistrationCandidate[]>([]);
 
   // Barrios / zonas
   const [zones, setZones] = useState<string[]>([]);
@@ -249,6 +272,81 @@ function ConsultaPage() {
     }
   };
 
+  const getRegistrationKind = (): RegistrationKind => {
+    if (placeSubject) return "place";
+    if (active?.id === "restaurantes") return "restaurant";
+    if (active?.id === "alojamiento") return "hotel";
+    return "place";
+  };
+
+  const openRegistration = async () => {
+    if (!cityContext?.id || places.length === 0) {
+      toast.error("No se ha podido identificar la ciudad o no hay lugares que registrar");
+      return;
+    }
+    setRegistrationLoading(true);
+    try {
+      const kind = getRegistrationKind();
+      const [placesResult, restaurantsResult, hotelsResult] = await Promise.all([
+        supabase.from("places").select("name").eq("city_id", cityContext.id),
+        supabase.from("restaurants").select("name").eq("city_id", cityContext.id),
+        supabase.from("hotels").select("name").eq("city_id", cityContext.id),
+      ]);
+      const existing = [
+        ...(placesResult.data ?? []).map((item: any) => ({ name: item.name, kind: "place" as const })),
+        ...(restaurantsResult.data ?? []).map((item: any) => ({ name: item.name, kind: "restaurant" as const })),
+        ...(hotelsResult.data ?? []).map((item: any) => ({ name: item.name, kind: "hotel" as const })),
+      ];
+      const candidates = places.map((place) => {
+        const name = normalizePlaceName(place.name);
+        const matches = existing.filter((item) => {
+          const existingName = normalizePlaceName(item.name);
+          return Boolean(name && existingName && (existingName.includes(name) || name.includes(existingName)));
+        });
+        return { place, kind, matches, register: matches.length === 0 };
+      });
+      setRegistrationCandidates(candidates);
+      setRegistrationOpen(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudieron comprobar los lugares");
+    } finally {
+      setRegistrationLoading(false);
+    }
+  };
+
+  const registerSelectedPlaces = async () => {
+    if (!cityContext?.id) return;
+    setRegistrationLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Debes iniciar sesión para registrar lugares");
+      const selected = registrationCandidates.filter((candidate) => candidate.register);
+      for (const candidate of selected) {
+        const row = {
+          user_id: user.id,
+          city_id: cityContext.id,
+          name: candidate.place.name,
+          address: candidate.place.address ?? null,
+          lat: candidate.place.lat,
+          lng: candidate.place.lng,
+        };
+        const table = candidate.kind === "restaurant" ? "restaurants" : candidate.kind === "hotel" ? "hotels" : "places";
+        const payload = candidate.kind === "place" ? { ...row, category: "other" } : row;
+        const { error } = await supabase.from(table).insert(payload as any);
+        if (error) throw error;
+      }
+      toast.success(selected.length ? `${selected.length} lugar(es) registrado(s)` : "No se han registrado lugares");
+      setRegistrationOpen(false);
+      qc.invalidateQueries({ queryKey: ["places", cityContext.id] });
+      qc.invalidateQueries({ queryKey: ["restaurants", cityContext.id] });
+      qc.invalidateQueries({ queryKey: ["hotels", cityContext.id] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudieron registrar los lugares");
+    } finally {
+      setRegistrationLoading(false);
+    }
+  };
+
   const handleQueryClick = (q: CityQuery) => {
     if (q.needsCuisine) {
       setActive(q);
@@ -391,6 +489,11 @@ function ConsultaPage() {
               </a>
             )}
             {places.length > 0 && <ConsultaMap places={places} />}
+            {(placeSubject || ["que-ver", "restaurantes", "alojamiento"].includes(active?.id ?? "")) && places.length > 0 && (
+              <Button variant="outline" onClick={() => void openRegistration()} disabled={registrationLoading}>
+                <BookmarkPlus className="size-4" /> Registrar lugares recuperados
+              </Button>
+            )}
             <ConsultaAnswer text={output} />
           </div>
         ) : (
@@ -425,6 +528,47 @@ function ConsultaPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setPlaceDialogOpen(false)}>Cancelar</Button>
             <Button onClick={() => void runPlaceQuery()} disabled={!placeInput.trim() || running}>Consultar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={registrationOpen} onOpenChange={setRegistrationOpen}>
+        <DialogContent className="max-h-[85vh] sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Registrar lugares recuperados</DialogTitle>
+            <DialogDescription>
+              Se han comprobado los nombres sin distinguir acentos. Marca los elementos que quieras registrar como nuevos.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+            {registrationCandidates.map((candidate, index) => (
+              <label key={`${candidate.place.name}-${index}`} className="flex cursor-pointer gap-3 rounded-xl border border-border p-3 hover:bg-secondary/40">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 accent-primary"
+                  checked={candidate.register}
+                  onChange={(event) => setRegistrationCandidates((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, register: event.target.checked } : item))}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{candidate.place.name}</span>
+                  {candidate.place.address && <span className="block text-sm text-muted-foreground">{candidate.place.address}</span>}
+                  {candidate.matches.length > 0 ? (
+                    <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">
+                      Coincide con: {candidate.matches.map((match) => `${match.name} (${match.kind})`).join(", ")}. Por defecto no se registra.
+                    </span>
+                  ) : (
+                    <span className="mt-1 block text-xs text-muted-foreground">No se encontraron coincidencias.</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRegistrationOpen(false)} disabled={registrationLoading}>Cancelar</Button>
+            <Button onClick={() => void registerSelectedPlaces()} disabled={registrationLoading}>
+              {registrationLoading && <Loader2 className="size-4 animate-spin" />}
+              Confirmar selección
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
