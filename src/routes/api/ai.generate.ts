@@ -13,7 +13,7 @@ type ProviderId = "chatgpt" | "claude" | "gemini" | "copilot" | "firecrawl";
 const PROVIDER_MODEL: Record<ProviderId, string | null> = {
   chatgpt: "openai/gpt-5-mini",
   claude: "anthropic/claude-sonnet-4-5",
-  gemini: "google/gemini-3-flash-preview",
+  gemini: "google/gemini-3.1-flash-lite",
   copilot: "openai/gpt-5",
   firecrawl: null,
 };
@@ -65,6 +65,39 @@ function isQuotaError(status: number, message: string): boolean {
 class FirecrawlHttpError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
+}
+
+const GENERATION_TIMEOUT_MS = 45_000;
+
+class GenerationTimeoutError extends Error {
+  constructor() {
+    super(`Tiempo de espera agotado (${GENERATION_TIMEOUT_MS / 1000}s)`);
+    this.name = "GenerationTimeoutError";
+  }
+}
+
+async function generateWithTimeout<T>(
+  parentSignal: AbortSignal,
+  fn: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, GENERATION_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  if (parentSignal.aborted) controller.abort();
+  else parentSignal.addEventListener("abort", abort, { once: true });
+  try {
+    return await fn(controller.signal);
+  } catch (error) {
+    if (timedOut && !parentSignal.aborted) throw new GenerationTimeoutError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    parentSignal.removeEventListener("abort", abort);
+  }
 }
 
 async function rawFirecrawlSearch(
@@ -229,20 +262,21 @@ REGLAS:
             const directModels: Record<DirectProviderId, string> = {
               chatgpt: "gpt-5-mini",
               claude: "claude-sonnet-4-5",
-              gemini: "gemini-3-flash-preview",
+              gemini: "gemini-3.1-flash-lite",
               copilot: process.env.COPILOT_MODEL?.trim() ?? "gpt-5",
             };
 
             if (lovableGateway) {
               try {
-                const result = await generateText({
+                const result = await generateWithTimeout(request.signal, (signal) => generateText({
                   model: lovableGateway(PROVIDER_MODEL[providerChain[0] ?? "chatgpt"]!),
                   system,
                   prompt: payload.prompt,
                   stopWhen: stepCountIs(50),
                   tools: buildTools(),
-                  abortSignal: request.signal,
-                });
+                  abortSignal: signal,
+                }));
+                if (!result.text?.trim()) throw new Error("Respuesta vacía");
                 finalText = result.text;
                 usedProvider = providerChain[0] ?? "chatgpt";
                 succeeded = true;
@@ -296,14 +330,15 @@ REGLAS:
                   return;
                 }
                 try {
-                  const result = await generateText({
+                  const result = await generateWithTimeout(request.signal, (signal) => generateText({
                     model: createDirectAiProvider(pid, keys[kIdx])(directModels[pid]),
                     system,
                     prompt: payload.prompt,
                     stopWhen: stepCountIs(50),
                     tools: buildTools(),
-                    abortSignal: request.signal,
-                  });
+                    abortSignal: signal,
+                  }));
+                  if (!result.text?.trim()) throw new Error("Respuesta vacía");
                   finalText = result.text;
                   usedProvider = pid;
                   usedKeyIndex = kIdx;
