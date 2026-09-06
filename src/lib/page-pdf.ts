@@ -74,6 +74,7 @@ function replaceUnsupportedColors(value: string) {
     .replace(/color-mix\([^)]*(?:\([^)]*\)[^)]*)*\)/gi, "#a84d2c")
     .replace(/oklch\([^)]*\)/gi, "#a84d2c")
     .replace(/oklab\([^)]*\)/gi, "#a84d2c")
+    .replace(/(?:lab|lch)\([^)]*\)/gi, "#a84d2c")
     .replace(/color\([^)]*\)/gi, "#a84d2c");
 }
 
@@ -158,7 +159,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         clonedDocument.querySelectorAll("[fill], [stroke]").forEach((element: Element) => {
           for (const attribute of ["fill", "stroke"] as const) {
             const value = element.getAttribute(attribute);
-            if (value && /oklch|oklab|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
+            if (value && /oklch|oklab|lab\(|lch\(|color\(/i.test(value)) element.setAttribute(attribute, "#a84d2c");
           }
         });
       },
