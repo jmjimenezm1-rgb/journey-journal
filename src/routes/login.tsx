@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Compass } from "lucide-react";
 import { toast } from "sonner";
-import { executePendingPublicCopy, takePendingPublicCopy } from "@/lib/public-copy";
+import { executePendingPublicCopy, findPublicCopyMatches, takePendingPublicCopy, type PendingPublicCopy, type PublicCopyMatch } from "@/lib/public-copy";
+import { PublicCopyReviewDialog } from "@/components/PublicCopyReviewDialog";
 
 const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
 
@@ -26,6 +27,10 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingCopy, setPendingCopy] = useState<PendingPublicCopy | null>(null);
+  const [pendingMatches, setPendingMatches] = useState<PublicCopyMatch[]>([]);
+  const [pendingUserId, setPendingUserId] = useState<string | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const pendingHandled = useRef(false);
 
   useEffect(() => { setIsSignup(mode === "signup"); }, [mode]);
@@ -40,6 +45,13 @@ function LoginPage() {
         return;
       }
       try {
+        const matches = await findPublicCopyMatches(pending, user.id);
+        if (matches.length > 0) {
+          setPendingCopy(pending);
+          setPendingMatches(matches);
+          setPendingUserId(user.id);
+          return;
+        }
         const newId = await executePendingPublicCopy(pending, user.id);
         toast.success(pending.kind === "city" ? "Ciudad copiada en tu perfil" : "Viaje copiado en tu perfil");
         await navigate({ to: pending.kind === "city" ? "/cities/$id" : "/trips/$id", params: { id: newId } as any, replace: true });
@@ -57,6 +69,21 @@ function LoginPage() {
     });
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  const confirmPendingCopy = async (newSourceIds: string[]) => {
+    if (!pendingCopy || !pendingUserId) return;
+    setReviewLoading(true);
+    try {
+      const newId = await executePendingPublicCopy(pendingCopy, pendingUserId, { newSourceIds });
+      toast.success(pendingCopy.kind === "city" ? "Ciudad copiada en tu perfil" : "Viaje copiado en tu perfil");
+      await navigate({ to: pendingCopy.kind === "city" ? "/cities/$id" : "/trips/$id", params: { id: newId } as any, replace: true });
+    } catch (error: any) {
+      toast.error(error?.message ?? "No se pudo copiar el contenido");
+    } finally {
+      setReviewLoading(false);
+      setPendingCopy(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +162,14 @@ function LoginPage() {
               </Button>
             </form>
 
+            <PublicCopyReviewDialog
+              kind={pendingCopy?.kind ?? "city"}
+              matches={pendingMatches}
+              open={Boolean(pendingCopy)}
+              loading={reviewLoading}
+              onOpenChange={(open) => { if (!open && !reviewLoading) setPendingCopy(null); }}
+              onConfirm={confirmPendingCopy}
+            />
             <button onClick={() => setIsSignup(!isSignup)} className="mt-6 w-full text-center text-sm text-muted-foreground hover:text-foreground">
               {isSignup ? "¿Ya tienes cuenta? Inicia sesión" : "¿Nuevo aquí? Crea una cuenta"}
             </button>
