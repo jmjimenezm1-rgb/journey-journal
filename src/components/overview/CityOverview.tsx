@@ -58,6 +58,50 @@ function Group({ title, icon, items, extra }: { title: string; icon: React.React
   );
 }
 
+const OVERVIEW_SITE_ORDER: Record<string, number> = { place: 0, hotel: 1, restaurant: 2 };
+
+function OverviewSitesTable({ sites, city }: { sites: any[]; city: any }) {
+  if (!sites.length) return null;
+  const orderedSites = [...sites].sort((a, b) => OVERVIEW_SITE_ORDER[a.kind] - OVERVIEW_SITE_ORDER[b.kind] || String(a.name).localeCompare(String(b.name)));
+
+  return (
+    <section data-pdf-avoid-break="sites">
+      <h2 className="mb-4 font-display text-2xl font-semibold">Sitios de la ciudad</h2>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="w-10 p-1.5" aria-label="Abrir en Google Maps"></th>
+              <th className="p-3">Nombre</th>
+              <th className="p-3">Direcci�n</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orderedSites.map((site) => (
+              <tr key={`${site.kind}:${site.id}`} className="border-t border-border/60 hover:bg-secondary/40">
+                <td className="w-10 p-1.5 text-right">
+                  <a
+                    href={site.google_maps_url ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([site.name, city.name, city.country].filter(Boolean).join(", "))}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Abrir en Google Maps"
+                    aria-label={`Abrir ${site.name} en Google Maps`}
+                    className="inline-flex items-center justify-center rounded-md p-1.5 text-primary transition hover:bg-secondary"
+                  >
+                    {site.kind === "place" ? <Landmark className="h-4 w-4" /> : site.kind === "hotel" ? <HotelIcon className="h-4 w-4" /> : <Utensils className="h-4 w-4" />}
+                  </a>
+                </td>
+                <td className="p-3 font-medium">{site.name}</td>
+                <td className="p-3 text-muted-foreground">{site.address ?? "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function CityOverview({ cityId, publicMode = false }: { cityId: string; publicMode?: boolean }) {
   const { data: city, isLoading } = useQuery({
     queryKey: ["overview-city", cityId, publicMode],
@@ -93,6 +137,12 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
 
   if (isLoading) return <p className="text-muted-foreground">Cargando…</p>;
   if (!city) return <p className="text-muted-foreground">Esta ciudad no está disponible.</p>;
+
+  const overviewSites = [
+    ...(places ?? []).map((item: any) => ({ ...item, kind: "place" as const })),
+    ...(restaurants ?? []).map((item: any) => ({ ...item, kind: "restaurant" as const })),
+    ...(hotels ?? []).map((item: any) => ({ ...item, kind: "hotel" as const })),
+  ];
 
   return (
     <div className="space-y-10">
@@ -177,6 +227,8 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
         items={pick(hotels ?? [], 2).slice(0, 2)}
         extra={(h) => (h.notes ? <p className="mt-2 text-sm text-foreground/80 line-clamp-2">{h.notes}</p> : null)}
       />
+
+      <OverviewSitesTable sites={overviewSites} city={city} />
 
       <TopInstagram cityId={cityId} />
     </div>
