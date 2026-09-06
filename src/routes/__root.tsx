@@ -132,6 +132,9 @@ function RootComponent() {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
         router.invalidate();
       }
+      if (event === "SIGNED_IN" && typeof window !== "undefined" && window.location.pathname === "/") {
+        void router.navigate({ to: "/dashboard", replace: true });
+      }
     });
     return () => subscription.unsubscribe();
   }, [router]);

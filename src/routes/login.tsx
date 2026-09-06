@@ -100,6 +100,7 @@ function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Bienvenido de vuelta");
+        await navigate({ to: "/dashboard", replace: true });
       }
     } catch (err: any) {
       toast.error(err.message || "Algo ha ido mal");
@@ -111,7 +112,7 @@ function LoginPage() {
   const handleGoogle = async () => {
     setLoading(true);
     const res = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: `${window.location.origin}/login`,
       extraParams: { prompt: "select_account" },
     });
     if (res.error) {
