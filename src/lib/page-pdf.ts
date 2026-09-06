@@ -86,6 +86,12 @@ function pdfRgb(value: string): [number, number, number] {
   return [255, 250, 240];
 }
 
+function documentRect(element: Element, document: Document) {
+  const rect = element.getBoundingClientRect();
+  const scrollTop = document.documentElement.scrollTop || document.body.scrollTop || 0;
+  return { top: rect.top + scrollTop, bottom: rect.bottom + scrollTop, left: rect.left, width: rect.width, height: rect.height };
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
@@ -161,11 +167,11 @@ export async function shareOrDownloadPagePdf(title: string) {
       });
 
       clonedDocument.querySelectorAll("section").forEach((section) => {
-        const rect = section.getBoundingClientRect();
+        const rect = documentRect(section, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       });
       clonedDocument.querySelectorAll("[data-pdf-avoid-break]").forEach((element) => {
-        const rect = element.getBoundingClientRect();
+        const rect = documentRect(element, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       });
 
@@ -223,7 +229,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         card.appendChild(caption);
         element.replaceWith(card);
 
-        const rect = card.getBoundingClientRect();
+        const rect = documentRect(card, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
         instagramLinks.push({ label: `Post ${postNumber}`, href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       });
