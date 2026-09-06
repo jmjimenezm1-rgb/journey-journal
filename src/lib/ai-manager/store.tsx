@@ -23,7 +23,7 @@ export const AI_PROVIDERS: AIProvider[] = [
 export const PROVIDER_MODEL: Record<AIProviderId, string | null> = {
   chatgpt: "openai/gpt-5-mini",
   claude: "anthropic/claude-sonnet-4-5",
-  gemini: "google/gemini-3-flash-preview",
+  gemini: "google/gemini-3.1-flash-lite",
   copilot: "openai/gpt-5",
   firecrawl: null,
 };
