@@ -142,7 +142,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
           <h2 className="mb-4 font-display text-2xl font-semibold">Ciudades del viaje</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {(cities ?? []).map((c: any, i: number) => (
-              <div key={c.id} className={`min-w-0 ${c.description ? "grid gap-3 md:grid-cols-[minmax(0,1.35fr)_minmax(12rem,0.85fr)] md:items-center" : ""}`}>
+              <div key={c.id} data-pdf-avoid-break="city" className={`min-w-0 ${c.description ? "grid gap-3 md:grid-cols-[minmax(0,1.35fr)_minmax(12rem,0.85fr)] md:items-center" : ""}`}>
               <Link {...cityHref(c.id)} className="relative block min-h-64 overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm">
                 {cityCoverById.get(c.id)?.storage_path ? (
                   <HeicImage storagePath={cityCoverById.get(c.id)!.storage_path} alt={c.name} className="absolute inset-0 h-full w-full object-cover" />
