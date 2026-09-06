@@ -25,40 +25,89 @@ type CityRow = {
   lng: number | string;
 };
 
+const EXPORT_PAGE_SIZE = 1000;
+
+/**
+ * Supabase/Lovable puede limitar cada respuesta a 1.000 filas aunque se
+ * solicite un rango mayor. Recorremos todas las páginas hasta completar la
+ * extracción.
+ */
+async function fetchAllRows<T>(
+  createQuery: (from: number, to: number) => any
+): Promise<T[]> {
+  const result: T[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await createQuery(
+      from,
+      from + EXPORT_PAGE_SIZE - 1
+    );
+
+    if (error) throw error;
+
+    const page = (data ?? []) as T[];
+    result.push(...page);
+
+    if (page.length < EXPORT_PAGE_SIZE) break;
+    from += EXPORT_PAGE_SIZE;
+  }
+
+  return result;
+}
+
 export async function exportCitiesToExcel() {
-  const { data: cities } = await supabase
-    .from("cities")
-    .select("*")
-    .order("name");
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
-  if (!cities?.length) throw new Error("No hay ciudades que exportar");
+  if (userError) throw userError;
+  if (!user) throw new Error("Debes iniciar sesión para exportar tus ciudades");
 
-  const cityIds = cities.map((c: any) => c.id);
+  const cities = await fetchAllRows<any>((from, to) =>
+    supabase
+      .from("cities")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("name")
+      .range(from, to)
+  );
 
-  const [{ data: places }, { data: rests }, { data: hotels }] =
-    await Promise.all([
+  if (!cities.length) throw new Error("No hay ciudades que exportar");
+
+  // Se filtra por usuario en la consulta y por city_id al construir las
+  // filas. Así evitamos el límite de longitud de una consulta .in(...) con
+  // cientos de UUID y no se mezclan registros de otros usuarios.
+  const [places, rests, hotels] = await Promise.all([
+    fetchAllRows<any>((from, to) =>
       supabase
         .from("places")
         .select(
           "city_id,name,category,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website,lat,lng"
         )
-        .in("city_id", cityIds)
-        .range(0, 3000),
-
+        .eq("user_id", user.id)
+        .range(from, to)
+    ),
+    fetchAllRows<any>((from, to) =>
       supabase
         .from("restaurants")
         .select(
-          "city_id,name,cuisine,address,google_maps_url,description,visited,visibility,relevance,google_rating,phone,website,lat,lng"
+          "city_id,name,cuisine,address,google_maps_url,description,notes,visited,visibility,relevance,google_rating,phone,website,lat,lng"
         )
-        .in("city_id", cityIds),
-
+        .eq("user_id", user.id)
+        .range(from, to)
+    ),
+    fetchAllRows<any>((from, to) =>
       supabase
         .from("hotels")
         .select(
           "city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website,lat,lng"
         )
-        .in("city_id", cityIds),
-    ]);
+        .eq("user_id", user.id)
+        .range(from, to)
+    ),
+  ]);
 
   const rows: CityRow[] = [];
 
@@ -70,7 +119,7 @@ export async function exportCitiesToExcel() {
     sitio_web: "",
   };
 
-  for (const c of cities as any[]) {
+  for (const c of cities) {
     rows.push({
       tipo: "ciudad",
       ciudad: c.name ?? "",
@@ -82,7 +131,7 @@ export async function exportCitiesToExcel() {
       moneda: c.currency ?? "",
       dias: c.dias ?? "",
       nombre_item: c.name ?? "",
-      direccion: c.adress ?? c.address ?? "",
+      direccion: c.address ?? "",
       url_google_maps: c.google_maps_url ?? "",
       visibilidad: c.visibility ?? "",
       relevancia: c.relevance ?? "",
@@ -101,10 +150,9 @@ export async function exportCitiesToExcel() {
       dias: "",
     };
 
-    for (const p of (places ?? []).filter(
-    //  (x: any) => x.city_id === c.id
-       (x: any) => String(x.city_id) === String(c.id)
-    ) as any[]) {
+    for (const p of places.filter(
+      (x: any) => String(x.city_id) === String(c.id)
+    )) {
       rows.push({
         tipo: "lugar",
         ...base,
@@ -124,15 +172,13 @@ export async function exportCitiesToExcel() {
       });
     }
 
-    for (const r of (rests ?? []).filter(
-    //  (x: any) => x.city_id === c.id
+    for (const r of rests.filter(
       (x: any) => String(x.city_id) === String(c.id)
-    ) as any[]) {
+    )) {
       rows.push({
         tipo: "restaurante",
         ...base,
-        //descripcion: r.description ?? "",
-        descripcion: r.notes ?? "",
+        descripcion: r.description ?? r.notes ?? "",
         nombre_item: r.name ?? "",
         categoria: r.cuisine ?? "",
         direccion: r.address ?? "",
@@ -148,10 +194,9 @@ export async function exportCitiesToExcel() {
       });
     }
 
-    for (const h of (hotels ?? []).filter(
-     // (x: any) => x.city_id === c.id
-       (x: any) => String(x.city_id) === String(c.id)
-    ) as any[]) {
+    for (const h of hotels.filter(
+      (x: any) => String(x.city_id) === String(c.id)
+    )) {
       rows.push({
         tipo: "hotel",
         ...base,
