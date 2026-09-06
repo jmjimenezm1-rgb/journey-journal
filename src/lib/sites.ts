@@ -11,6 +11,7 @@ export type Site = {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  google_maps_url: string | null;
 };
 
 export const SITE_KIND_LABEL: Record<SiteKind, string> = {
@@ -35,7 +36,7 @@ console.log("cityIds =", cityIds);
 
     console.log("Consultando tabla:", TABLES[kind]);
     
-    let q = supabase.from(TABLES[kind] as any).select("id,name,city_id,trip_id,address,lat,lng");
+    let q = supabase.from(TABLES[kind] as any).select("id,name,city_id,trip_id,address,lat,lng,google_maps_url");
     if (cityIds && cityIds.length) q = q.in("city_id", cityIds);
     const { data, error } = await q;
 
@@ -53,6 +54,7 @@ console.log("cityIds =", cityIds);
         address: r.address ?? null,
         lat: r.lat != null ? Number(r.lat) : null,
         lng: r.lng != null ? Number(r.lng) : null,
+        google_maps_url: r.google_maps_url ?? null,
       });
     }
   }
