@@ -79,6 +79,29 @@ function normalizePlaceName(value: unknown) {
     .trim();
 }
 
+const PLACE_NAME_STOPWORDS = new Set([
+  "a", "al", "de", "del", "el", "en", "la", "las", "los", "por", "para", "y",
+  "bar", "cafe", "hotel", "motel", "museo", "parque", "plaza", "restaurante",
+  "restaurant", "iglesia", "palacio", "torre",
+]);
+
+function placeNameWords(value: unknown) {
+  return new Set(
+    normalizePlaceName(value)
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length >= 3 && !PLACE_NAME_STOPWORDS.has(word)),
+  );
+}
+
+function arePossibleSamePlaceName(first: unknown, second: unknown) {
+  const left = normalizePlaceName(first);
+  const right = normalizePlaceName(second);
+  if (!left || !right) return false;
+  if (left.includes(right) || right.includes(left)) return true;
+  const rightWords = placeNameWords(right);
+  return Array.from(placeNameWords(left)).some((word) => rightWords.has(word));
+}
+
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
   const cityName = decodeURIComponent(ciudad);
@@ -317,10 +340,8 @@ function ConsultaPage() {
         ...(hotelsResult.data ?? []).map((item: any) => ({ name: item.name, kind: "hotel" as const })),
       ];
       const candidates = places.map((place) => {
-        const name = normalizePlaceName(place.name);
         const matches = existing.filter((item) => {
-          const existingName = normalizePlaceName(item.name);
-          return Boolean(name && existingName && (existingName.includes(name) || name.includes(existingName)));
+          return arePossibleSamePlaceName(place.name, item.name);
         });
         return { place, kind, matches, register: matches.length === 0 };
       });
