@@ -177,28 +177,28 @@ export async function shareOrDownloadPagePdf(title: string) {
         card.rel = "noopener noreferrer";
         card.style.display = "block";
         card.style.width = "100%";
-        card.style.minHeight = "150px";
-        card.style.padding = "18px";
-        card.style.overflow = "hidden";
-        card.style.background = "#ffffff";
-        card.style.border = "1px solid #dfcdb6";
-        card.style.borderRadius = "12px";
+        card.style.minHeight = "48px";
+        card.style.padding = "4px 0";
+        card.style.overflow = "visible";
+        card.style.background = "transparent";
+        card.style.border = "0";
+        card.style.borderRadius = "0";
         card.style.color = "#3b241d";
         card.style.textDecoration = "none";
 
         const number = clonedDocument.createElement("strong");
-        number.textContent = `Post ${postNumber}`;
+        number.textContent = `Post ${postNumber} · Abrir en Instagram`;
         number.style.display = "block";
-        number.style.marginBottom = "10px";
-        number.style.fontSize = "18px";
+        number.style.marginBottom = "4px";
+        number.style.fontSize = "15px";
         number.style.color = "#a84d2c";
         card.appendChild(number);
         if (text) {
           const caption = clonedDocument.createElement("span");
           caption.textContent = text;
           caption.style.display = "block";
-          caption.style.marginBottom = "10px";
-          caption.style.fontSize = "14px";
+          caption.style.marginBottom = "4px";
+          caption.style.fontSize = "12px";
           caption.style.color = "#3b241d";
           card.appendChild(caption);
         }
