@@ -78,31 +78,6 @@ function replaceUnsupportedColors(value: string) {
     .replace(/color\([^)]*\)/gi, "#a84d2c");
 }
 
-function instagramCoverUrl(value: string) {
-  const match = value.match(/instagram\.com\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
-  return match ? `https://www.instagram.com/${match[1]}/${match[2]}/media/?size=l` : null;
-}
-
-function instagramProxyUrl(value: string) {
-  return `https://images.weserv.nl/?url=${encodeURIComponent(value)}`;
-}
-
-async function imageAsDataUrl(url: string) {
-  try {
-    const response = await fetch(instagramProxyUrl(url), { mode: "cors" });
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    return await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
-
 function pdfRgb(value: string): [number, number, number] {
   const hex = value.match(/^#([0-9a-f]{6})$/i);
   if (hex) return [parseInt(hex[1].slice(0, 2), 16), parseInt(hex[1].slice(2, 4), 16), parseInt(hex[1].slice(4, 6), 16)];
@@ -120,16 +95,6 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)"
     ? replaceUnsupportedColors(detectedBackground)
     : "#fffaf0";
-  const instagramCoverData = new Map<string, string>();
-  const instagramUrls = Array.from(document.querySelectorAll<HTMLElement>(".instagram-media"))
-    .map((element) => element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.href)
-    .filter((value): value is string => Boolean(value));
-  await Promise.all(instagramUrls.map(async (url) => {
-    const cover = instagramCoverUrl(url);
-    if (!cover) return;
-    const dataUrl = await imageAsDataUrl(cover);
-    if (dataUrl) instagramCoverData.set(url, dataUrl);
-  }));
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -137,7 +102,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
   const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
-  const instagramLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
+  const instagramLinks: Array<{ label: string; href: string; left: number; top: number; width: number; height: number }> = [];
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
@@ -200,17 +165,20 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       });
 
+      let postNumber = 0;
       clonedDocument.querySelectorAll(".instagram-media").forEach((element) => {
         const href = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
         if (!href) return;
+        postNumber += 1;
+        const text = element.querySelector("a")?.textContent?.trim() || "";
         const card = clonedDocument.createElement("a");
         card.href = href;
         card.target = "_blank";
         card.rel = "noopener noreferrer";
         card.style.display = "block";
         card.style.width = "100%";
-        card.style.minHeight = "540px";
-        card.style.padding = "0";
+        card.style.minHeight = "150px";
+        card.style.padding = "18px";
         card.style.overflow = "hidden";
         card.style.background = "#ffffff";
         card.style.border = "1px solid #dfcdb6";
@@ -218,38 +186,35 @@ export async function shareOrDownloadPagePdf(title: string) {
         card.style.color = "#3b241d";
         card.style.textDecoration = "none";
 
-        const imageUrl = instagramCoverUrl(href);
-        if (imageUrl) {
-          const image = clonedDocument.createElement("img");
-          image.src = instagramCoverData.get(href) ?? imageUrl;
-          image.crossOrigin = "anonymous";
-          image.alt = "Imagen de portada del post de Instagram";
-          image.loading = "eager";
-          image.style.display = "block";
-          image.style.width = "100%";
-          image.style.height = "460px";
-          image.style.objectFit = "cover";
-          image.style.background = "#f1e4d0";
-          const proxyUrl = instagramProxyUrl(imageUrl);
-          image.onerror = () => {
-            if (!instagramCoverData.has(href) && image.src !== proxyUrl) image.src = proxyUrl;
-            else image.style.display = "none";
-          };
-          card.appendChild(image);
+        const number = clonedDocument.createElement("strong");
+        number.textContent = `Post ${postNumber}`;
+        number.style.display = "block";
+        number.style.marginBottom = "10px";
+        number.style.fontSize = "18px";
+        number.style.color = "#a84d2c";
+        card.appendChild(number);
+        if (text) {
+          const caption = clonedDocument.createElement("span");
+          caption.textContent = text;
+          caption.style.display = "block";
+          caption.style.marginBottom = "10px";
+          caption.style.fontSize = "14px";
+          caption.style.color = "#3b241d";
+          card.appendChild(caption);
         }
-
         const caption = clonedDocument.createElement("span");
-        caption.textContent = "Ver el post completo en Instagram";
+        caption.textContent = href;
         caption.style.display = "block";
-        caption.style.padding = "14px 16px";
-        caption.style.fontSize = "14px";
-        caption.style.fontWeight = "600";
+        caption.style.fontSize = "12px";
+        caption.style.lineHeight = "1.4";
+        caption.style.overflowWrap = "anywhere";
+        caption.style.color = "#a84d2c";
         card.appendChild(caption);
         element.replaceWith(card);
 
         const rect = card.getBoundingClientRect();
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
-        instagramLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        instagramLinks.push({ label: `Post ${postNumber}`, href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       });
     },
   });
@@ -299,6 +264,9 @@ export async function shareOrDownloadPagePdf(title: string) {
         ((linkBottom - linkTop) * pageWidth) / width,
         { url: link.href },
       );
+      pdf.setFontSize(8);
+      pdf.setTextColor(168, 77, 44);
+      pdf.textWithLink(link.label, Math.max(4, (link.left * pageWidth) / width + 4), ((linkTop - pageCuts[page]!) * pageWidth) / width + 10, { url: link.href });
     });
   }
 
