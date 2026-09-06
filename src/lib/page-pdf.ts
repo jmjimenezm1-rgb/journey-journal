@@ -188,6 +188,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         card.style.textDecoration = "none";
 
         const number = clonedDocument.createElement("strong");
+        number.style.display = "none";
         number.textContent = `Post ${postNumber} · Abrir en Instagram`;
         number.style.display = "block";
         number.style.marginBottom = "4px";
@@ -217,6 +218,10 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
         instagramLinks.push({ label: `Post ${postNumber}`, href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       });
+
+      // Los iframes de Instagram no son capturables y dejan huecos blancos en el PDF.
+      clonedDocument.querySelectorAll('iframe[src*="instagram.com"], iframe[src*="instagram."]').forEach((element) => element.remove());
+      clonedDocument.querySelectorAll(".instagram-media").forEach((element) => element.remove());
     },
   });
 
