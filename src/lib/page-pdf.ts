@@ -153,8 +153,10 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (style) element.setAttribute("style", replaceUnsupportedColors(style));
       });
 
+      // 1) Mutaciones que NO deben alterar la altura del documento clonado:
+      //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
       clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
-        if (element instanceof HTMLElement) element.style.display = "none";
+        if (element instanceof HTMLElement) element.style.visibility = "hidden";
       });
       clonedDocument.querySelectorAll("img").forEach((element: Element) => {
         if (element instanceof HTMLImageElement) element.loading = "eager";
@@ -166,91 +168,99 @@ export async function shareOrDownloadPagePdf(title: string) {
         }
       });
 
-      clonedDocument.querySelectorAll("section").forEach((section) => {
-        const rect = documentRect(section, clonedDocument);
-        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
-      });
-      clonedDocument.querySelectorAll("[data-pdf-avoid-break]").forEach((element) => {
-        const rect = documentRect(element, clonedDocument);
-        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
+      // La cabecera de navegacion pertenece a la aplicacion: se oculta sin colapsar su espacio.
+      clonedDocument.querySelectorAll('header, nav, [role="navigation"]').forEach((element) => {
+        if (element instanceof HTMLElement) element.style.visibility = "hidden";
       });
 
+      // Los iframes de Instagram no son capturables: se sustituye el contenido del bloque
+      // conservando su altura original para no desplazar el resto de la pagina.
       let postNumber = 0;
       clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
+        if (!(element instanceof HTMLElement)) return;
         const rawHref = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
         if (!rawHref) return;
         const href = new URL(rawHref, window.location.href).href;
         postNumber += 1;
         const text = element.querySelector("a")?.textContent?.trim() || "";
+        const box = element.getBoundingClientRect();
+
         const card = clonedDocument.createElement("a");
         card.href = href;
         card.target = "_blank";
         card.rel = "noopener noreferrer";
+        card.setAttribute("data-pdf-avoid-break", "post");
         card.style.display = "block";
         card.style.width = "100%";
-        card.style.minHeight = "48px";
-        card.style.padding = "4px 0";
-        card.style.overflow = "visible";
-        card.style.background = "transparent";
-        card.style.border = "0";
-        card.style.borderRadius = "0";
+        card.style.boxSizing = "border-box";
+        card.style.padding = "12px";
+        card.style.background = "#ffffff";
+        card.style.border = "1px solid #dfcdb6";
+        card.style.borderRadius = "12px";
         card.style.color = "#3b241d";
         card.style.textDecoration = "none";
 
         const number = clonedDocument.createElement("strong");
-        number.textContent = `Post ${postNumber}`;
-        number.style.display = "block";
-        number.style.marginBottom = "4px";
-        number.style.fontSize = "15px";
-        number.style.color = "#a84d2c";
-        card.appendChild(number);
         number.textContent = `Post ${postNumber} · Abrir en Instagram`;
         number.style.display = "block";
         number.style.marginBottom = "4px";
         number.style.fontSize = "15px";
         number.style.color = "#a84d2c";
         card.appendChild(number);
+
         if (text) {
           const caption = clonedDocument.createElement("span");
           caption.textContent = text;
           caption.style.display = "block";
           caption.style.marginBottom = "4px";
           caption.style.fontSize = "12px";
+          caption.style.lineHeight = "1.4";
+          caption.style.overflowWrap = "anywhere";
           caption.style.color = "#3b241d";
           card.appendChild(caption);
         }
-        const caption = clonedDocument.createElement("span");
-        caption.textContent = href;
-        caption.style.display = "block";
-        caption.style.fontSize = "12px";
-        caption.style.lineHeight = "1.4";
-        caption.style.overflowWrap = "anywhere";
-        caption.style.color = "#a84d2c";
-        card.appendChild(caption);
-        element.replaceWith(card);
 
-        const rect = documentRect(card, clonedDocument);
+        const link = clonedDocument.createElement("span");
+        link.textContent = href;
+        link.style.display = "block";
+        link.style.fontSize = "12px";
+        link.style.lineHeight = "1.4";
+        link.style.overflowWrap = "anywhere";
+        link.style.color = "#a84d2c";
+        card.appendChild(link);
+
+        element.replaceChildren(card);
+        element.style.minHeight = "0px";
+        element.style.height = `${Math.max(0, Math.round(box.height))}px`;
+        element.style.overflow = "hidden";
+        element.style.background = "transparent";
+        element.style.border = "0";
+      });
+      clonedDocument.querySelectorAll('iframe[src*="instagram."]').forEach((element) => {
+        if (element instanceof HTMLElement) element.style.visibility = "hidden";
+      });
+
+      // 2) Medicion posterior a las mutaciones: cortes de pagina y enlaces.
+      const addRegion = (element: Element) => {
+        const rect = documentRect(element, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
-      });
+      };
+      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], table, thead, tr").forEach(addRegion);
 
-      // Los iframes de Instagram no son capturables y dejan huecos blancos en el PDF.
-      clonedDocument.querySelectorAll('iframe[src*="instagram.com"], iframe[src*="instagram."]').forEach((element) => element.remove());
-      clonedDocument.querySelectorAll(".instagram-media").forEach((element) => element.remove());
-
-      // La cabecera de navegación pertenece a la aplicación, no al contenido imprimible.
-      clonedDocument.querySelectorAll("header, nav, [role=\"navigation\"]").forEach((element) => {
-        if (element instanceof HTMLElement) element.style.display = "none";
-      });
-      clonedDocument.querySelectorAll("main").forEach((element) => {
-        if (element instanceof HTMLElement) element.style.paddingTop = "24px";
-      });
-
+      const addLink = (href: string, element: Element) => {
+        const rect = documentRect(element, clonedDocument);
+        if (rect.width > 0 && rect.height > 0) clickableLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      };
       clonedDocument.querySelectorAll("a[href]").forEach((element) => {
         if (!(element instanceof HTMLAnchorElement)) return;
         const href = element.href;
-        if (!href || href.startsWith("javascript:") || getComputedStyle(element).display === "none") return;
-        const rect = documentRect(element, clonedDocument);
-        if (rect.width > 0 && rect.height > 0) clickableLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        if (!href || href.startsWith("javascript:") || getComputedStyle(element).visibility === "hidden" || getComputedStyle(element).display === "none") return;
+        addLink(href, element);
+      });
+      // Tarjetas que abren un destino por JavaScript (no son anclas en el DOM).
+      clonedDocument.querySelectorAll("[data-pdf-href]").forEach((element) => {
+        const href = element.getAttribute("data-pdf-href");
+        if (href) addLink(new URL(href, window.location.href).href, element);
       });
     },
   });
