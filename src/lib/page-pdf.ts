@@ -130,7 +130,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       clonedDocument.querySelectorAll("style").forEach((style) => {
         if (style.textContent) style.textContent = replaceUnsupportedColors(style.textContent);
       });
-      clonedDocument.styleSheets.forEach((stylesheet) => {
+      Array.from(clonedDocument.styleSheets).forEach((stylesheet) => {
         try {
           sanitizeCssRules(stylesheet.cssRules);
         } catch {
