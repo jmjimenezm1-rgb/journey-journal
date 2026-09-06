@@ -26,11 +26,14 @@ function openTarget(t: any) {
 }
 
 function ItemCard({ item, extra }: { item: any; extra?: React.ReactNode }) {
+  const href = item?.google_maps_url || item?.website
+    || (item?.name ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(String(item.name))}` : undefined);
   return (
     <button
       type="button"
       onClick={() => openTarget(item)}
       data-pdf-avoid-break="item"
+      data-pdf-href={href}
       className="rounded-xl border border-border bg-card p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
     >
       <div className="flex items-start justify-between gap-2">
