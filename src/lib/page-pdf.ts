@@ -78,27 +78,6 @@ function replaceUnsupportedColors(value: string) {
     .replace(/color\([^)]*\)/gi, "#a84d2c");
 }
 
-function sanitizeCssRules(rules: CSSRuleList) {
-  Array.from(rules).forEach((rule) => {
-    if (rule instanceof CSSStyleRule) {
-      Array.from(rule.style).forEach((property) => {
-        const value = rule.style.getPropertyValue(property);
-        if (value && /color-mix|oklch|oklab|(?:^|[^a-z])lab\(|(?:^|[^a-z])lch\(|color\(/i.test(value)) {
-          rule.style.setProperty(property, replaceUnsupportedColors(value), rule.style.getPropertyPriority(property));
-        }
-      });
-    }
-
-    if ("cssRules" in rule) {
-      try {
-        sanitizeCssRules((rule as CSSMediaRule).cssRules);
-      } catch {
-        // Algunas hojas externas pueden no permitir el acceso a sus reglas.
-      }
-    }
-  });
-}
-
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
@@ -132,7 +111,14 @@ export async function shareOrDownloadPagePdf(title: string) {
       });
       Array.from(clonedDocument.styleSheets).forEach((stylesheet) => {
         try {
-          sanitizeCssRules(stylesheet.cssRules);
+          const cssText = Array.from(stylesheet.cssRules)
+            .map((rule) => rule.cssText)
+            .join("\n");
+          if (!cssText) return;
+
+          const safeStylesheet = clonedDocument.createElement("style");
+          safeStylesheet.textContent = replaceUnsupportedColors(cssText);
+          stylesheet.ownerNode?.parentNode?.replaceChild(safeStylesheet, stylesheet.ownerNode);
         } catch {
           // La hoja puede ser externa y no exponer sus reglas al documento clonado.
         }
