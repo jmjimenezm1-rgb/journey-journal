@@ -83,6 +83,34 @@ function instagramCoverUrl(value: string) {
   return match ? `https://www.instagram.com/${match[1]}/${match[2]}/media/?size=l` : null;
 }
 
+function instagramProxyUrl(value: string) {
+  return `https://images.weserv.nl/?url=${encodeURIComponent(value)}`;
+}
+
+async function imageAsDataUrl(url: string) {
+  try {
+    const response = await fetch(instagramProxyUrl(url), { mode: "cors" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function pdfRgb(value: string): [number, number, number] {
+  const hex = value.match(/^#([0-9a-f]{6})$/i);
+  if (hex) return [parseInt(hex[1].slice(0, 2), 16), parseInt(hex[1].slice(2, 4), 16), parseInt(hex[1].slice(4, 6), 16)];
+  const rgb = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  return [255, 250, 240];
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
@@ -92,6 +120,16 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)"
     ? replaceUnsupportedColors(detectedBackground)
     : "#fffaf0";
+  const instagramCoverData = new Map<string, string>();
+  const instagramUrls = Array.from(document.querySelectorAll<HTMLElement>(".instagram-media"))
+    .map((element) => element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.href)
+    .filter((value): value is string => Boolean(value));
+  await Promise.all(instagramUrls.map(async (url) => {
+    const cover = instagramCoverUrl(url);
+    if (!cover) return;
+    const dataUrl = await imageAsDataUrl(cover);
+    if (dataUrl) instagramCoverData.set(url, dataUrl);
+  }));
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -183,7 +221,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         const imageUrl = instagramCoverUrl(href);
         if (imageUrl) {
           const image = clonedDocument.createElement("img");
-          image.src = imageUrl;
+          image.src = instagramCoverData.get(href) ?? imageUrl;
           image.crossOrigin = "anonymous";
           image.alt = "Imagen de portada del post de Instagram";
           image.loading = "eager";
@@ -192,9 +230,9 @@ export async function shareOrDownloadPagePdf(title: string) {
           image.style.height = "460px";
           image.style.objectFit = "cover";
           image.style.background = "#f1e4d0";
-          const proxyUrl = `https://images.weserv.nl/?url=${encodeURIComponent(imageUrl)}`;
+          const proxyUrl = instagramProxyUrl(imageUrl);
           image.onerror = () => {
-            if (image.src !== proxyUrl) image.src = proxyUrl;
+            if (!instagramCoverData.has(href) && image.src !== proxyUrl) image.src = proxyUrl;
             else image.style.display = "none";
           };
           card.appendChild(image);
@@ -224,7 +262,7 @@ export async function shareOrDownloadPagePdf(title: string) {
     let next = Math.min(height, current + pageCssHeight);
     if (next < height) {
       const region = breakRegions
-        .filter((candidate) => candidate.top > current + 24 && candidate.top < next && candidate.bottom - candidate.top <= pageCssHeight)
+        .filter((candidate) => candidate.top > current + 24 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
         .sort((a, b) => b.top - a.top)[0];
       if (region && region.top - current > 80) next = region.top;
     }
@@ -245,6 +283,9 @@ export async function shareOrDownloadPagePdf(title: string) {
     context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
     context.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight);
     if (page > 0) pdf.addPage();
+    const [red, green, blue] = pdfRgb(pageBackground);
+    pdf.setFillColor(red, green, blue);
+    pdf.rect(0, 0, pageWidth, pageHeight, "F");
     pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
 
     instagramLinks.forEach((link) => {
