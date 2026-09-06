@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Landmark, UtensilsCrossed, BedDouble, Star } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Landmark, UtensilsCrossed, BedDouble, Star } from "lucide-react";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
   TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite,
@@ -105,7 +105,10 @@ function ProfilePage() {
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-2 sm:px-4 lg:space-y-10">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
-        <h1 className="mt-2 font-display text-4xl font-bold">Perfil</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <h1 className="font-display text-3xl font-bold sm:text-4xl">Donde me ha llevado la vida</h1>
+          <ProfileCounters />
+        </div>
       </div>
 
       <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
@@ -177,6 +180,59 @@ function Card({ title, icon: Icon, children }: { title: string; icon: any; child
       </h2>
       {children}
     </section>
+  );
+}
+
+function ProfileCounters() {
+  const [active, setActive] = useState<string | null>(null);
+  const { data } = useQuery({
+    queryKey: ["profile-header-counters"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { trips: 0, cities: 0, countries: 0, photos: 0 };
+      const [trips, cities, photos] = await Promise.all([
+        supabase.from("trips").select("id,countries", { count: "exact" }).eq("user_id", user.id),
+        supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+      ]);
+      const countries = new Set<string>();
+      (trips.data ?? []).forEach((trip: any) => (trip.countries ?? []).forEach((country: string) => {
+        if (country?.trim()) countries.add(country.trim().toLocaleLowerCase());
+      }));
+      return {
+        trips: trips.count ?? 0,
+        cities: cities.count ?? 0,
+        countries: countries.size,
+        photos: photos.count ?? 0,
+      };
+    },
+  });
+
+  const counters = [
+    { id: "trips", label: "Viajes", value: data?.trips ?? 0, icon: Plane },
+    { id: "cities", label: "Ciudades", value: data?.cities ?? 0, icon: MapPin },
+    { id: "countries", label: "Países", value: data?.countries ?? 0, icon: Globe2 },
+    { id: "photos", label: "Fotografías", value: data?.photos ?? 0, icon: Camera },
+  ];
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="Resumen de viajes">
+      {counters.map(({ id, label, value, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          title={label}
+          aria-label={`${label}: ${value}`}
+          aria-expanded={active === id}
+          onClick={() => setActive((current) => current === id ? null : id)}
+          className="group inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        >
+          <Icon className="h-4 w-4 text-primary" />
+          <span className="tabular-nums font-semibold text-foreground">{value}</span>
+          <span className={`${active === id ? "inline" : "hidden sm:group-hover:inline"} text-xs`}>{label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
