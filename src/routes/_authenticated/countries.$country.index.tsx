@@ -9,7 +9,7 @@ import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 
-export const Route = createFileRoute("/_authenticated/countries/$country")({
+export const Route = createFileRoute("/_authenticated/countries/$country/")({
   head: ({ params }) => ({
     meta: [
       { title: `${params.country} · Países · Atlas` },
