@@ -22,6 +22,7 @@ import { Route as RouteIcon } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({ tab: s.tab === "routes" ? "routes" : "places" }),
   component: CityDetail,
 });
 
@@ -58,6 +59,8 @@ function GoogleMeta({ item }: { item: any }) {
 
 function CityDetail() {
   const { id } = Route.useParams();
+  const { tab } = Route.useSearch();
+  const initialRouteId = useMemo(() => window.location.hash.startsWith("#route-") ? window.location.hash.slice(7) : null, []);
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -201,7 +204,7 @@ function CityDetail() {
         </DialogContent>
       </Dialog>
 
-      <Tabs defaultValue="places">
+      <Tabs defaultValue={tab}>
         <TabsList className="w-full justify-start gap-0.5 overflow-x-auto px-1">
           <TabsTrigger value="places" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Landmark className="h-4 w-4 shrink-0" /> Lugares</TabsTrigger>
           <TabsTrigger value="restaurants" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Utensils className="h-4 w-4 shrink-0" /> Restaurantes</TabsTrigger>
@@ -213,7 +216,7 @@ function CityDetail() {
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="routes" className="mt-6">
           <AIManagerProvider>
-            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} />
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} initialRouteId={initialRouteId} />
           </AIManagerProvider>
         </TabsContent>
       </Tabs>
