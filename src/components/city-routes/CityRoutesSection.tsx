@@ -17,6 +17,7 @@ import {
 } from "@/lib/city-routes";
 import { useAIManager } from "@/lib/ai-manager/store";
 import { ROUTES_PROMPT } from "@/lib/city-routes-prompt";
+import { PointsMap } from "@/components/overview/PointsMap";
 
 interface CatalogItem { id: string; name: string; kind: StopKind; category?: string | null }
 
@@ -252,6 +253,15 @@ function RouteEditorDialog({
   open, onOpenChange, route, catalog, onDone,
 }: { open: boolean; onOpenChange: (v: boolean) => void; route: CityRoute; catalog: CatalogItem[]; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const mapPoints = useMemo(
+    () => route.days.flatMap((day) => day.stops).flatMap((stop) => {
+      const lat = Number(stop.target?.lat);
+      const lng = Number(stop.target?.lng);
+      if (!stop.target || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+      return [{ id: stop.id, name: stop.target.name, lat, lng }];
+    }),
+    [route],
+  );
 
   const move = async (dayId: string, index: number, dir: -1 | 1) => {
     const day = route.days.find((d) => d.id === dayId);
@@ -334,6 +344,9 @@ function RouteEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>Editar ruta · {route.title}</DialogTitle></DialogHeader>
+        <div className="mb-5">
+          <PointsMap points={mapPoints} className="h-64 w-full rounded-xl border border-border" />
+        </div>
         <div className="space-y-5">
           {route.days.map((d) => (
             <div key={d.id} className="rounded-xl border border-border p-4">
