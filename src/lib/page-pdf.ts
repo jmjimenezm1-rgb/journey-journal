@@ -262,7 +262,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         const rect = documentRect(element, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       };
-      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], table, thead, tr").forEach(addRegion);
+      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], h1, h2, h3, table, thead, tr").forEach(addRegion);
 
       const addLink = (href: string, element: Element) => {
         const rect = documentRect(element, clonedDocument);
