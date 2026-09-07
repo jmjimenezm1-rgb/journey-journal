@@ -280,7 +280,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       const main = clonedDocument.querySelector("main");
       if (main) {
         const mainRect = documentRect(main, clonedDocument);
-        contentHeight = Math.max(1, Math.min(height, Math.ceil(mainRect.bottom)));
+        contentHeight = Math.max(1, Math.min(captureHeight, Math.ceil(mainRect.bottom) + 16));
       }
     },
   });
