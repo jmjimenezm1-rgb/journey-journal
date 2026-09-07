@@ -39,11 +39,26 @@ function useUserId() {
   return data;
 }
 
-function Rating({ value }: { value: number | null }) {
-  if (!value) return null;
+function Rating({ value, onChange }: { value: number | null; onChange?: (value: number) => void }) {
+  const rating = Math.max(0, Math.min(5, Number(value) || 0));
   return (
     <span className="flex items-center gap-0.5 text-amber-accent">
-      {Array.from({ length: value }).map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-current" />)}
+      {Array.from({ length: 5 }).map((_, i) => {
+        const star = i + 1;
+        const icon = <Star className={`h-4 w-4 ${star <= rating ? "fill-current" : ""}`} />;
+        return onChange ? (
+          <button
+            key={star}
+            type="button"
+            onClick={() => onChange(star)}
+            aria-label={`Valorar con ${star} ${star === 1 ? "estrella" : "estrellas"}`}
+            title={`${star} ${star === 1 ? "estrella" : "estrellas"}`}
+            className="rounded-sm p-0.5 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            {icon}
+          </button>
+        ) : <span key={star}>{icon}</span>;
+      })}
     </span>
   );
 }
@@ -210,7 +225,7 @@ function CityDetail() {
         <TabsList className="w-full justify-start gap-0.5 overflow-x-auto px-1">
           <TabsTrigger value="places" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Landmark className="h-4 w-4 shrink-0" /> Lugares</TabsTrigger>
           <TabsTrigger value="restaurants" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Utensils className="h-4 w-4 shrink-0" /> Restaurantes</TabsTrigger>
-          <TabsTrigger value="hotels" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><HotelIcon className="h-4 w-4 shrink-0" /> Hoteles</TabsTrigger>
+          <TabsTrigger value="hotels" aria-label="Hoteles" title="Hoteles" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><HotelIcon className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Hoteles</span></TabsTrigger>
           <TabsTrigger value="routes" aria-label="Rutas" title="Rutas" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Rutas</span></TabsTrigger>
           <TabsTrigger value="trips" aria-label="Viajes" title="Viajes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Plane className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Viajes</span></TabsTrigger>
         </TabsList>
@@ -334,6 +349,11 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
 
   const del = async (pid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("places").delete().eq("id", pid); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
   const toggleVisited = async (p: any) => { await supabase.from("places").update({ visited: !p.visited }).eq("id", p.id); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
+  const updateRating = async (place: any, rating: number) => {
+    const { error } = await supabase.from("places").update({ rating }).eq("id", place.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["places", cityId] });
+  };
 
   return (
     <div className="space-y-4">
@@ -359,7 +379,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
                         <h3 className="font-display text-lg font-semibold">{p.name}</h3>
                         <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
                       </div>
-                      <Rating value={p.rating} />
+                      <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
                     </div>
                     {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
                     {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
@@ -467,6 +487,11 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
     queryKey: ["restaurants", cityId],
     queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
   });
+  const updateRating = async (restaurant: any, rating: number) => {
+    const { error } = await supabase.from("restaurants").update({ rating }).eq("id", restaurant.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["restaurants", cityId] });
+  };
   const del = async (rid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("restaurants").delete().eq("id", rid); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); };
 
   return (
@@ -491,7 +516,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                         <h3 className="font-display text-lg font-semibold">{r.name}</h3>
                         <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
                       </div>
-                      <Rating value={r.rating} />
+                      <Rating value={r.rating} onChange={(rating) => void updateRating(r, rating)} />
                     </div>
                     {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
                     {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
@@ -583,6 +608,11 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
     queryKey: ["hotels", cityId],
     queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
   });
+  const updateRating = async (hotel: any, rating: number) => {
+    const { error } = await supabase.from("hotels").update({ rating }).eq("id", hotel.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["hotels", cityId] });
+  };
   const del = async (hid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("hotels").delete().eq("id", hid); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); };
 
   return (
@@ -607,7 +637,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                         <h3 className="font-display text-lg font-semibold">{h.name}</h3>
                         {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
                       </div>
-                      <Rating value={h.rating} />
+                      <Rating value={h.rating} onChange={(rating) => void updateRating(h, rating)} />
                     </div>
                     {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
                     {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
