@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
@@ -22,7 +22,9 @@ import { Route as RouteIcon } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
-  validateSearch: (s: Record<string, unknown>) => ({ tab: s.tab === "routes" ? "routes" : "places" }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    tab: s.tab === "restaurants" || s.tab === "hotels" || s.tab === "routes" || s.tab === "trips" ? s.tab : "places",
+  }),
   component: CityDetail,
 });
 
@@ -210,6 +212,7 @@ function CityDetail() {
           <TabsTrigger value="restaurants" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Utensils className="h-4 w-4 shrink-0" /> Restaurantes</TabsTrigger>
           <TabsTrigger value="hotels" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><HotelIcon className="h-4 w-4 shrink-0" /> Hoteles</TabsTrigger>
           <TabsTrigger value="routes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /> Rutas</TabsTrigger>
+          <TabsTrigger value="trips" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /> Viajes</TabsTrigger>
         </TabsList>
         <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
@@ -219,6 +222,7 @@ function CityDetail() {
             <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} initialRouteId={initialRouteId} />
           </AIManagerProvider>
         </TabsContent>
+        <TabsContent value="trips" className="mt-6"><CityTripsSection cityId={id} /></TabsContent>
       </Tabs>
 
       <section>
@@ -244,6 +248,62 @@ function CityDetail() {
       </section>
 
       <InstagramEmbeds cityId={id} canEdit={true} />
+    </div>
+  );
+}
+
+function CityTripsSection({ cityId }: { cityId: string }) {
+  const { data: trips, isLoading } = useQuery({
+    queryKey: ["city-trips", cityId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trip_cities")
+        .select("trip_id, trips:trip_id(id,name,start_date,end_date,description)")
+        .eq("city_id", cityId)
+        .order("position", { ascending: true });
+
+      if (error) throw error;
+      return (data ?? [])
+        .map((row: any) => row.trips)
+        .filter(Boolean) as Array<{
+          id: string;
+          name: string;
+          start_date: string | null;
+          end_date: string | null;
+          description: string | null;
+        }>;
+    },
+  });
+
+  if (isLoading) return <p className="text-sm text-muted-foreground">Cargando viajes.</p>;
+  if (!trips?.length) return <EmptyState text="Esta ciudad aún no está incluida en ningún viaje." />;
+
+  const formatYear = (startDate: string | null, endDate: string | null) => {
+    const date = startDate || endDate;
+    if (!date) return null;
+    const year = new Date(date).getFullYear();
+    return Number.isNaN(year) ? null : year;
+  };
+
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {trips.map((trip) => {
+        const year = formatYear(trip.start_date, trip.end_date);
+        return (
+          <article key={trip.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+            <div className="flex items-start gap-3">
+              <RouteIcon className="mt-1 h-5 w-5 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <Link to="/trips/$id" params={{ id: trip.id }} className="font-display text-lg font-semibold hover:text-primary hover:underline">
+                  {trip.name}
+                </Link>
+                {year && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{year}</p>}
+                {trip.description && <p className="mt-3 text-sm text-foreground/80">{trip.description}</p>}
+              </div>
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }
