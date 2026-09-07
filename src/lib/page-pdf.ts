@@ -200,7 +200,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         const href = new URL(rawHref, window.location.href).href;
 
         postNumber += 1;
-        const text = element.querySelector("a")?.textContent?.trim() || "";
+        const text = (element.getAttribute("data-ig-caption") || element.querySelector("a")?.textContent || "").trim();
         const card = clonedDocument.createElement("a");
         card.href = href;
         card.target = "_blank";
