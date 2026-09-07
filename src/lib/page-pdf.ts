@@ -94,22 +94,31 @@ function documentRect(element: Element, document: Document) {
 
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
-  const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
+  const viewportWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
+  // Se captura con un ancho fijo mas estrecho que el escritorio: al llevarlo a A4
+  // el texto resultante es notablemente mas legible.
+  const width = Math.min(Math.max(viewportWidth, 360), 960);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
   if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
   const detectedBackground = getComputedStyle(document.body).backgroundColor;
-  const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)"
-    ? replaceUnsupportedColors(detectedBackground)
+  const isPlainColor = /^(#[0-9a-f]{3,8}|rgba?\()/i.test(detectedBackground || "");
+  const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)" && isPlainColor
+    ? detectedBackground
     : "#fffaf0";
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
-  const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
+  const margin = 24;
+  const contentWidth = pageWidth - margin * 2;
+  const contentPageHeight = pageHeight - margin * 2;
+  const scaleToPdf = contentWidth / width;
+  const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
+  const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
   let contentHeight = height;
+
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
