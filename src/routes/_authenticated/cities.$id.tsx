@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search, CalendarDays } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search, CalendarDays, Plane } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
@@ -211,8 +211,8 @@ function CityDetail() {
           <TabsTrigger value="places" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Landmark className="h-4 w-4 shrink-0" /> Lugares</TabsTrigger>
           <TabsTrigger value="restaurants" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Utensils className="h-4 w-4 shrink-0" /> Restaurantes</TabsTrigger>
           <TabsTrigger value="hotels" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><HotelIcon className="h-4 w-4 shrink-0" /> Hoteles</TabsTrigger>
-          <TabsTrigger value="routes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /> Rutas</TabsTrigger>
-          <TabsTrigger value="trips" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /> Viajes</TabsTrigger>
+          <TabsTrigger value="routes" aria-label="Rutas" title="Rutas" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Rutas</span></TabsTrigger>
+          <TabsTrigger value="trips" aria-label="Viajes" title="Viajes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Plane className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Viajes</span></TabsTrigger>
         </TabsList>
         <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
