@@ -117,24 +117,27 @@ export async function shareOrDownloadPagePdf(title: string) {
   const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
-  let contentHeight = height;
-
+  // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
+  // se reserva margen suficiente y despues se recorta al final real del contenido.
+  const captureHeight = Math.ceil(height * Math.max(1, viewportWidth / width) + 1600);
+  let contentHeight = captureHeight;
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
-    scale: Math.max(0.75, captureScale),
+    scale: captureScale,
     useCORS: true,
     allowTaint: false,
     imageTimeout: 15000,
     logging: false,
     width,
-    height,
+    height: captureHeight,
     windowWidth: width,
-    windowHeight: height,
+    windowHeight: captureHeight,
     x: 0,
     y: 0,
     scrollX: 0,
     scrollY: 0,
+
     onclone: (clonedDocument: Document) => {
       clonedDocument.querySelectorAll("style").forEach((style) => {
         if (style.textContent) style.textContent = replaceUnsupportedColors(style.textContent);
