@@ -314,16 +314,16 @@ export async function shareOrDownloadPagePdf(title: string) {
     const [red, green, blue] = pdfRgb(pageBackground);
     pdf.setFillColor(red, green, blue);
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
-    pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
+    pdf.addImage(pageCanvas, "JPEG", margin, margin, contentWidth, (sourceHeight * contentWidth) / canvas.width);
 
     clickableLinks.forEach((link) => {
       const linkTop = Math.max(link.top, pageCuts[page]!);
       const linkBottom = Math.min(link.top + link.height, pageCuts[page + 1]!);
       if (linkBottom <= linkTop) return;
-      const x = Math.max(0, Math.min(pageWidth - 12, (link.left * pageWidth) / width));
-      const y = Math.max(0, ((linkTop - pageCuts[page]!) * pageWidth) / width);
-      const linkWidth = Math.max(12, Math.min(pageWidth - x, (link.width * pageWidth) / width));
-      const linkHeight = Math.max(12, Math.min(pageHeight - y, ((linkBottom - linkTop) * pageWidth) / width));
+      const x = margin + Math.max(0, Math.min(contentWidth - 10, link.left * scaleToPdf));
+      const y = margin + Math.max(0, (linkTop - pageCuts[page]!) * scaleToPdf);
+      const linkWidth = Math.max(10, Math.min(pageWidth - margin - x, link.width * scaleToPdf));
+      const linkHeight = Math.max(10, Math.min(pageHeight - margin - y, (linkBottom - linkTop) * scaleToPdf));
       pdf.link(
         x,
         y,
@@ -332,6 +332,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         { url: link.href },
       );
     });
+
   }
 
   const fileName = `${slug(title)}.pdf`;
