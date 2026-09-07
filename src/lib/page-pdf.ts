@@ -94,38 +94,50 @@ function documentRect(element: Element, document: Document) {
 
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
-  const width = Math.max(document.documentElement.clientWidth, window.innerWidth);
+  const viewportWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
+  // Se captura con un ancho fijo mas estrecho que el escritorio: al llevarlo a A4
+  // el texto resultante es notablemente mas legible.
+  const width = Math.min(Math.max(viewportWidth, 360), 960);
   const height = Math.max(root.scrollHeight, document.documentElement.scrollHeight, window.innerHeight);
   if (!width || !height) throw new Error("La pagina no tiene contenido para exportar");
   const detectedBackground = getComputedStyle(document.body).backgroundColor;
-  const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)"
-    ? replaceUnsupportedColors(detectedBackground)
+  const isPlainColor = /^(#[0-9a-f]{3,8}|rgba?\()/i.test(detectedBackground || "");
+  const pageBackground = detectedBackground && detectedBackground !== "rgba(0, 0, 0, 0)" && isPlainColor
+    ? detectedBackground
     : "#fffaf0";
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const pageCssHeight = Math.max(1, (pageHeight * width) / pageWidth);
-  const captureScale = Math.min(window.devicePixelRatio || 1, 1.25, 2400 / width);
+  const margin = 24;
+  const contentWidth = pageWidth - margin * 2;
+  const contentPageHeight = pageHeight - margin * 2;
+  const scaleToPdf = contentWidth / width;
+  const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
+  const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
-  let contentHeight = height;
+  // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
+  // se reserva margen suficiente y despues se recorta al final real del contenido.
+  const captureHeight = Math.ceil(height * Math.max(1, viewportWidth / width) + 1600);
+  let contentHeight = captureHeight;
 
   const canvas = await html2canvas(root, {
     backgroundColor: pageBackground,
-    scale: Math.max(0.75, captureScale),
+    scale: captureScale,
     useCORS: true,
     allowTaint: false,
     imageTimeout: 15000,
     logging: false,
     width,
-    height,
+    height: captureHeight,
     windowWidth: width,
-    windowHeight: height,
+    windowHeight: captureHeight,
     x: 0,
     y: 0,
     scrollX: 0,
     scrollY: 0,
+
     onclone: (clonedDocument: Document) => {
       clonedDocument.querySelectorAll("style").forEach((style) => {
         if (style.textContent) style.textContent = replaceUnsupportedColors(style.textContent);
@@ -177,13 +189,18 @@ export async function shareOrDownloadPagePdf(title: string) {
       // Los iframes de Instagram no son capturables: se sustituyen por tarjetas compactas
       // cuyo alto depende exclusivamente del rotulo, el texto y el enlace.
       let postNumber = 0;
-      clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
+      clonedDocument.querySelectorAll("[data-ig-url], .instagram-media, [data-instgrm-permalink]").forEach((element) => {
         if (!(element instanceof HTMLElement)) return;
-        const rawHref = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
+        if (element.closest("[data-ig-url]") !== element && element.closest("[data-ig-url]")) return;
+        const rawHref =
+          element.getAttribute("data-ig-url") ||
+          element.getAttribute("data-instgrm-permalink") ||
+          element.querySelector("a")?.getAttribute("href");
         if (!rawHref) return;
         const href = new URL(rawHref, window.location.href).href;
+
         postNumber += 1;
-        const text = element.querySelector("a")?.textContent?.trim() || "";
+        const text = (element.getAttribute("data-ig-caption") || element.querySelector("a")?.textContent || "").trim();
         const card = clonedDocument.createElement("a");
         card.href = href;
         card.target = "_blank";
@@ -245,7 +262,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         const rect = documentRect(element, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       };
-      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], table, thead, tr").forEach(addRegion);
+      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], h1, h2, h3, table, thead, tr").forEach(addRegion);
 
       const addLink = (href: string, element: Element) => {
         const rect = documentRect(element, clonedDocument);
@@ -268,7 +285,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       const main = clonedDocument.querySelector("main");
       if (main) {
         const mainRect = documentRect(main, clonedDocument);
-        contentHeight = Math.max(1, Math.min(height, Math.ceil(mainRect.bottom)));
+        contentHeight = Math.max(1, Math.min(captureHeight, Math.ceil(mainRect.bottom) + 16));
       }
     },
   });
@@ -305,16 +322,16 @@ export async function shareOrDownloadPagePdf(title: string) {
     const [red, green, blue] = pdfRgb(pageBackground);
     pdf.setFillColor(red, green, blue);
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
-    pdf.addImage(pageCanvas, "JPEG", 0, 0, pageWidth, (sourceHeight * pageWidth) / canvas.width);
+    pdf.addImage(pageCanvas, "JPEG", margin, margin, contentWidth, (sourceHeight * contentWidth) / canvas.width);
 
     clickableLinks.forEach((link) => {
       const linkTop = Math.max(link.top, pageCuts[page]!);
       const linkBottom = Math.min(link.top + link.height, pageCuts[page + 1]!);
       if (linkBottom <= linkTop) return;
-      const x = Math.max(0, Math.min(pageWidth - 12, (link.left * pageWidth) / width));
-      const y = Math.max(0, ((linkTop - pageCuts[page]!) * pageWidth) / width);
-      const linkWidth = Math.max(12, Math.min(pageWidth - x, (link.width * pageWidth) / width));
-      const linkHeight = Math.max(12, Math.min(pageHeight - y, ((linkBottom - linkTop) * pageWidth) / width));
+      const x = margin + Math.max(0, Math.min(contentWidth - 10, link.left * scaleToPdf));
+      const y = margin + Math.max(0, (linkTop - pageCuts[page]!) * scaleToPdf);
+      const linkWidth = Math.max(10, Math.min(pageWidth - margin - x, link.width * scaleToPdf));
+      const linkHeight = Math.max(10, Math.min(pageHeight - margin - y, (linkBottom - linkTop) * scaleToPdf));
       pdf.link(
         x,
         y,
@@ -323,6 +340,7 @@ export async function shareOrDownloadPagePdf(title: string) {
         { url: link.href },
       );
     });
+
   }
 
   const fileName = `${slug(title)}.pdf`;

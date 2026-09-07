@@ -43,6 +43,7 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
       </h2>
       <div className="grid auto-rows-max grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((it: any) => (
+          <div key={`wrap-${it.id}`} data-ig-url={it.url} data-ig-caption={it.caption ?? ""} className="min-w-0">
           <blockquote
             key={it.id}
             className="instagram-media min-w-0 w-full overflow-hidden [&>iframe]:!m-0 [&>iframe]:!block [&>iframe]:!h-auto [&>iframe]:!min-w-0 [&>iframe]:!max-w-full [&>iframe]:!w-full"
@@ -61,6 +62,7 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
           >
             <a href={it.url} target="_blank" rel="noopener noreferrer">{it.caption ?? "Ver en Instagram"}</a>
           </blockquote>
+          </div>
         ))}
       </div>
     </section>
