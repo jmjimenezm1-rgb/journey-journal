@@ -189,11 +189,16 @@ export async function shareOrDownloadPagePdf(title: string) {
       // Los iframes de Instagram no son capturables: se sustituyen por tarjetas compactas
       // cuyo alto depende exclusivamente del rotulo, el texto y el enlace.
       let postNumber = 0;
-      clonedDocument.querySelectorAll(".instagram-media, [data-instgrm-permalink]").forEach((element) => {
+      clonedDocument.querySelectorAll("[data-ig-url], .instagram-media, [data-instgrm-permalink]").forEach((element) => {
         if (!(element instanceof HTMLElement)) return;
-        const rawHref = element.getAttribute("data-instgrm-permalink") || element.querySelector("a")?.getAttribute("href");
+        if (element.closest("[data-ig-url]") !== element && element.closest("[data-ig-url]")) return;
+        const rawHref =
+          element.getAttribute("data-ig-url") ||
+          element.getAttribute("data-instgrm-permalink") ||
+          element.querySelector("a")?.getAttribute("href");
         if (!rawHref) return;
         const href = new URL(rawHref, window.location.href).href;
+
         postNumber += 1;
         const text = element.querySelector("a")?.textContent?.trim() || "";
         const card = clonedDocument.createElement("a");
