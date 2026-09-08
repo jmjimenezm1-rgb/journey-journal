@@ -50,6 +50,31 @@ function loadInstagramScript() {
   document.body.appendChild(s);
 }
 
+const INSTAGRAM_PAGE_SIZE = 1000;
+
+async function fetchAllInstagramEmbeds(userId: string) {
+  const result: any[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("instagram_embeds")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(from, from + INSTAGRAM_PAGE_SIZE - 1);
+
+    if (error) throw error;
+
+    const page = data ?? [];
+    result.push(...page);
+    if (page.length < INSTAGRAM_PAGE_SIZE) break;
+    from += INSTAGRAM_PAGE_SIZE;
+  }
+
+  return result;
+}
+
 type Visibility = "private" | "public";
 type PhotoCategory = "beach" | "experience" | "food" | "monument" | "museum" | "nature" | "other";
 type TripOption = { id: string; name: string };
@@ -213,13 +238,12 @@ function GalleryPage() {
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      const { data, error } = await supabase
-        .from("instagram_embeds")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-      if (error) { console.error(error); return []; }
-      return data ?? [];
+      try {
+        return await fetchAllInstagramEmbeds(user.id);
+      } catch (error) {
+        console.error(error);
+        return [];
+      }
     },
   });
 
