@@ -127,7 +127,7 @@ function Dashboard() {
         <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" bg={bgTrips} />
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" bg={bgCities} />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/countries" bg={bgMap} />
-        <Stat icon={Camera} label="Fotografías" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
+        <Stat icon={Camera} label="Mis imágenes" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
         <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />
       </div>
 
