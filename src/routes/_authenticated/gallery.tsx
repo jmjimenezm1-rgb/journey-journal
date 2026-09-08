@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/gallery")({
     trip: typeof s.trip === "string" ? s.trip : undefined,
     city: typeof s.city === "string" ? s.city : undefined,
     site: typeof s.site === "string" ? s.site : undefined,
+    upload: s.upload === true || s.upload === "true",
   }),
   component: GalleryPage,
 });
@@ -186,12 +187,19 @@ function GalleryPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [uploading, setUploading] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(search.upload === true);
   const [uploadCaption, setUploadCaption] = useState("");
-  const [uploadTripId, setUploadTripId] = useState<string>("none");
-  const [uploadCityId, setUploadCityId] = useState<string>("none");
+  const [uploadTripId, setUploadTripId] = useState<string>(search.trip ?? "none");
+  const [uploadCityId, setUploadCityId] = useState<string>(search.city ?? "none");
   const [uploadSite, setUploadSite] = useState<string>("none");
   const [uploadVisibility, setUploadVisibility] = useState<Visibility>("private");
+
+  useEffect(() => {
+    if (!search.upload) return;
+    setUploadOpen(true);
+    if (search.trip) setUploadTripId(search.trip);
+    if (search.city) setUploadCityId(search.city);
+  }, [search.upload, search.trip, search.city]);
 
   const [lightbox, setLightbox] = useState<Item | null>(null);
   const [editingCaption, setEditingCaption] = useState("");

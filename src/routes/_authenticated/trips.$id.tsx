@@ -404,7 +404,12 @@ function TripDetail() {
       <InstagramEmbeds tripId={id} canEdit={canEdit} />
 
       <section>
-        <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-semibold">Fotografías del viaje</h2>
+          <Link to="/gallery" search={{ trip: id, city: undefined, site: undefined, upload: true } as any} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
+            <ImageIcon className="h-4 w-4" /> Añadir fotos
+          </Link>
+        </div>
         {(() => {
           const gridPhotos = (photos ?? []).filter((p: any) => !p.is_favorite);
           return gridPhotos.length > 0 ? (
@@ -430,7 +435,7 @@ function TripDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{ trip: id, city: undefined, site: undefined, upload: true } as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>

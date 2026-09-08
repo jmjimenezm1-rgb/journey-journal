@@ -241,7 +241,12 @@ function CityDetail() {
       </Tabs>
 
       <section>
-        <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-semibold">Fotografías</h2>
+          <Link to="/gallery" search={{ trip: undefined, city: id, site: undefined, upload: true }} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
+            <CameraIcon className="h-4 w-4" /> Añadir fotos
+          </Link>
+        </div>
         {(() => {
           const gridPhotos = (photos ?? []).filter((p: any) => !p.is_cover);
           return gridPhotos.length > 0 ? (
@@ -257,7 +262,7 @@ function CityDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{ trip: undefined, city: id, site: undefined, upload: true } as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>
@@ -355,6 +360,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["places", cityId] });
   };
+  const groups = groupByRelevance((items ?? []) as any[]);
 
   return (
     <div className="space-y-4">
@@ -369,22 +375,24 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
       </ItemDialog>
       {items && items.length > 0 ? (
         <div className="space-y-6">
-          {groupByRelevance(items as any[]).map((group) => (
+          {groups.map((group) => {
+            const groupOpen = openGroups[group.key] ?? group.key === groups[0]?.key;
+            return (
             <div key={group.key}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
                 <button
                   type="button"
                   onClick={() => setOpenGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
-                  aria-expanded={openGroups[group.key] === true}
-                  aria-label={`${openGroups[group.key] === true ? "Ocultar" : "Mostrar"} lugares de ${group.label}`}
-                  title={openGroups[group.key] === true ? "Ocultar lugares" : "Mostrar lugares"}
+                  aria-expanded={groupOpen}
+                  aria-label={`${groupOpen ? "Ocultar" : "Mostrar"} lugares de ${group.label}`}
+                  title={groupOpen ? "Ocultar lugares" : "Mostrar lugares"}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-input bg-card text-lg leading-none text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  <Plus className={`h-4 w-4 transition-transform ${openGroups[group.key] === true ? "rotate-45" : ""}`} />
+                  <Plus className={`h-4 w-4 transition-transform ${groupOpen ? "rotate-45" : ""}`} />
                 </button>
               </div>
-              {openGroups[group.key] === true && (
+              {groupOpen && (
                 <div className="mt-2 grid gap-3 md:grid-cols-2">
                   {group.items.map((p: any) => (
                     <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
@@ -399,7 +407,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
                       {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
                       <GoogleMeta item={p} />
                       <div className="mt-3 flex items-center justify-between">
-                        <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}</Button>
+                        <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Pendiente"}</Button>
                         <div className="flex gap-1">
                           <SitePhotosLink cityId={cityId} kind="place" id={p.id} />
                           <Button size="sm" variant="ghost" onClick={() => setEditItem(p)}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -411,7 +419,8 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : <EmptyState text="Aún no hay lugares para esta ciudad." />}
     </div>
@@ -543,7 +552,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     <GoogleMeta item={r} />
                     <div className="mt-3 flex items-center justify-between gap-1">
                       <Button size="sm" variant={r.visited ? "secondary" : "outline"} onClick={() => void toggleVisited(r)}>
-                        <Utensils className="h-3.5 w-3.5" /> {r.visited ? "Aquí comimos" : "Marcar aquí comimos"}
+                        <Utensils className="h-3.5 w-3.5" /> {r.visited ? "Aquí comimos" : "No visitados"}
                       </Button>
                       <div className="flex gap-1">
                       <SitePhotosLink cityId={cityId} kind="restaurant" id={r.id} />
@@ -677,7 +686,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                       {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
                       <div className="flex gap-1">
                         <Button size="sm" variant={h.visited ? "secondary" : "outline"} onClick={() => void toggleVisited(h)}>
-                          <HotelIcon className="h-3.5 w-3.5" /> {h.visited ? "Aquí nos alojamos" : "Marcar aquí nos alojamos"}
+                          <HotelIcon className="h-3.5 w-3.5" /> {h.visited ? "Aquí nos alojamos" : "No visitados"}
                         </Button>
                         <SitePhotosLink cityId={cityId} kind="hotel" id={h.id} />
                         <Button size="sm" variant="ghost" onClick={() => setEditItem(h)}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -769,7 +778,7 @@ function SitePhotosLink({ cityId, kind, id }: { cityId: string; kind: "place" | 
   return (
     <Link
       to="/gallery"
-      search={{ trip: undefined, city: cityId, site: `${kind}:${id}` }}
+      search={{ trip: undefined, city: cityId, site: `${kind}:${id}`, upload: false }}
       title="Ver fotos de este sitio"
       aria-label="Ver fotos de este sitio"
       className="inline-flex h-8 items-center rounded-md px-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
