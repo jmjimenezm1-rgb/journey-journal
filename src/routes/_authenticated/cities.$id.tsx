@@ -492,6 +492,11 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["restaurants", cityId] });
   };
+  const toggleVisited = async (restaurant: any) => {
+    const { error } = await supabase.from("restaurants").update({ visited: !restaurant.visited }).eq("id", restaurant.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["restaurants", cityId] });
+  };
   const del = async (rid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("restaurants").delete().eq("id", rid); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); };
 
   return (
@@ -521,10 +526,15 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
                     {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
                     <GoogleMeta item={r} />
-                    <div className="mt-3 flex justify-end gap-1">
+                    <div className="mt-3 flex items-center justify-between gap-1">
+                      <Button size="sm" variant={r.visited ? "secondary" : "outline"} onClick={() => void toggleVisited(r)}>
+                        <Utensils className="h-3.5 w-3.5" /> {r.visited ? "Aquí comimos" : "Marcar aquí comimos"}
+                      </Button>
+                      <div className="flex gap-1">
                       <SitePhotosLink cityId={cityId} kind="restaurant" id={r.id} />
                       <Button size="sm" variant="ghost" onClick={() => setEditItem(r)}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button size="sm" variant="ghost" onClick={() => del(r.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -592,7 +602,7 @@ function RestaurantForm({ cityId, userId, bias, item, onDone }: { cityId: string
         </select>
       </div>
       <div><Label>Notas</Label><Textarea name="notes" rows={3} maxLength={1000} defaultValue={initial.notes ?? ""} /></div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" defaultChecked={!!initial.visited} /> Ya visitado</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" defaultChecked={!!initial.visited} /> Aquí comimos</label>
       <Button type="submit" className="w-full">Guardar</Button>
     </form>
   );
@@ -610,6 +620,11 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
   });
   const updateRating = async (hotel: any, rating: number) => {
     const { error } = await supabase.from("hotels").update({ rating }).eq("id", hotel.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["hotels", cityId] });
+  };
+  const toggleVisited = async (hotel: any) => {
+    const { error } = await supabase.from("hotels").update({ visited: !hotel.visited }).eq("id", hotel.id);
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["hotels", cityId] });
   };
@@ -646,6 +661,9 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     <div className="mt-3 flex items-center justify-between">
                       {h.booking_url ? <a href={h.booking_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Ver reserva →</a> : <span />}
                       <div className="flex gap-1">
+                        <Button size="sm" variant={h.visited ? "secondary" : "outline"} onClick={() => void toggleVisited(h)}>
+                          <HotelIcon className="h-3.5 w-3.5" /> {h.visited ? "Aquí nos alojamos" : "Marcar aquí nos alojamos"}
+                        </Button>
                         <SitePhotosLink cityId={cityId} kind="hotel" id={h.id} />
                         <Button size="sm" variant="ghost" onClick={() => setEditItem(h)}><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button size="sm" variant="ghost" onClick={() => del(h.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -680,6 +698,7 @@ function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
       rating: fd.get("rating") ? Number(fd.get("rating")) : null,
       notes: String(fd.get("notes") || "").slice(0, 1000) || null,
       booking_url: String(fd.get("booking_url") || "").slice(0, 500) || null,
+      visited: fd.get("visited") === "on",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
       phone: String(fd.get("phone") || "").slice(0, 60) || null,
       website: String(fd.get("website") || "").slice(0, 500) || null,
@@ -722,6 +741,7 @@ function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
         </select>
       </div>
       <div><Label>URL reserva</Label><Input name="booking_url" type="url" maxLength={500} defaultValue={initial.booking_url ?? ""} /></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visited" defaultChecked={!!initial.visited} /> Aquí nos alojamos</label>
       <Button type="submit" className="w-full">Guardar</Button>
     </form>
   );
