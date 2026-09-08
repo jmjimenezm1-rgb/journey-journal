@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3,
   ArrowUpFromLine, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
@@ -64,6 +65,32 @@ async function fetchAllInstagramEmbeds(userId: string) {
       .order("created_at", { ascending: false })
       .range(from, from + INSTAGRAM_PAGE_SIZE - 1);
 
+    if (error) throw error;
+
+    const page = data ?? [];
+    result.push(...page);
+    if (page.length < INSTAGRAM_PAGE_SIZE) break;
+    from += INSTAGRAM_PAGE_SIZE;
+  }
+
+  return result;
+}
+
+async function fetchAllPhotos(userId: string, tripId?: string, cityId?: string) {
+  const result: any[] = [];
+  let from = 0;
+
+  while (true) {
+    let query = supabase
+      .from("photos")
+      .select("*")
+      .eq("user_id", userId);
+    if (tripId && tripId !== "all") query = query.eq("trip_id", tripId);
+    if (cityId && cityId !== "all") query = query.eq("city_id", cityId);
+
+    const { data, error } = await query
+      .order("created_at", { ascending: false })
+      .range(from, from + INSTAGRAM_PAGE_SIZE - 1);
     if (error) throw error;
 
     const page = data ?? [];
@@ -177,6 +204,8 @@ function GalleryPage() {
   const [editingTakenAt, setEditingTakenAt] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [instaOpen, setInstaOpen] = useState(false);
   const [instaUrl, setInstaUrl] = useState("");
@@ -223,12 +252,12 @@ function GalleryPage() {
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      let query = supabase.from("photos").select("*").eq("user_id", user.id);
-      if (tripFilter !== "all") query = query.eq("trip_id", tripFilter);
-      if (cityFilter !== "all") query = query.eq("city_id", cityFilter);
-      const { data, error } = await query.order("created_at", { ascending: false });
-      if (error) { console.error(error); return []; }
-      return data ?? [];
+      try {
+        return await fetchAllPhotos(user.id, tripFilter, cityFilter);
+      } catch (error) {
+        console.error(error);
+        return [];
+      }
     },
   });
 
@@ -641,8 +670,24 @@ function GalleryPage() {
     }
   };
 
-  const exportExcel = () => {
-    const rows = filtered.map((it) => ({
+  const exportExcel = async (scope: "filtered" | "all") => {
+    setExporting(true);
+    try {
+      let exportItems = filtered;
+      if (scope === "all") {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Debes iniciar sesión para exportar la galería");
+        const [allPhotos, allEmbeds] = await Promise.all([
+          fetchAllPhotos(user.id),
+          fetchAllInstagramEmbeds(user.id),
+        ]);
+        exportItems = [
+          ...allPhotos.map((row) => toItem(row, "photo")),
+          ...allEmbeds.map((row) => toItem(row, "instagram")),
+        ];
+      }
+
+      const rows = exportItems.map((it) => ({
       tipo: it.kind === "photo" ? "foto" : "instagram",
       url: it.kind === "instagram" ? it.url ?? "" : it.storage_path ?? "",
       fecha: (it.taken_at ?? it.created_at).slice(0, 10),
@@ -653,12 +698,18 @@ function GalleryPage() {
       tipo_sitio: it.site_type ? SITE_KIND_LABEL[it.site_type] : "",
       viaje: trips?.find((t) => t.id === it.trip_id)?.name ?? "",
       visibilidad: it.visibility === "public" ? "publica" : "privada",
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Galeria");
-    XLSX.writeFile(wb, "galeria-atlas.xlsx");
-    toast.success("Exportado");
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Galeria");
+      XLSX.writeFile(wb, "galeria-atlas.xlsx");
+      setExportOpen(false);
+      toast.success(`${rows.length} elementos exportados`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo exportar la galería");
+    } finally {
+      setExporting(false);
+    }
   };
 
   const shareItem = (channel: "wa" | "mail", it: Item) => {
@@ -673,6 +724,24 @@ function GalleryPage() {
 
   return (
     <div className="space-y-5">
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Exportar galería</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">Elige qué elementos quieres incluir en el fichero Excel.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button variant="outline" disabled={exporting} onClick={() => void exportExcel("filtered")}>
+              Solo lo filtrado
+              <span className="block text-xs font-normal text-muted-foreground">{filtered.length} elementos</span>
+            </Button>
+            <Button disabled={exporting} onClick={() => void exportExcel("all")}>
+              Todo mi contenido
+              <span className="block text-xs font-normal text-primary-foreground/80">Fotos y publicaciones</span>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <header className="space-y-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Memorias</p>
@@ -808,7 +877,7 @@ function GalleryPage() {
           <IconAction icon={PhotoUploadIcon} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
           <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
-          <IconAction icon={Download} label="Exportar Excel" onClick={exportExcel} />
+          <IconAction icon={Download} label="Exportar Excel" onClick={() => setExportOpen(true)} />
           <input ref={fileRef} type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" className="hidden" onChange={handleUpload} />
      	  
           <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
