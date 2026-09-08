@@ -220,7 +220,7 @@ function ProfileCounters() {
         trips: trips.count ?? 0,
         cities: cities.count ?? 0,
         countries: countries.size,
-        photos: (photos.count ?? 0) + (instagram.count ?? 0),
+        photos: photos.count ?? 0,
         instagram: instagram.count ?? 0,
       };
     },
@@ -228,10 +228,10 @@ function ProfileCounters() {
 
   const counters = [
     { id: "trips", label: "Viajes", value: data?.trips ?? 0, icon: Plane },
-    { id: "instagram", label: "Instagram", value: data?.instagram ?? 0, icon: Instagram },
     { id: "cities", label: "Ciudades", value: data?.cities ?? 0, icon: MapPin },
     { id: "countries", label: "Países", value: data?.countries ?? 0, icon: Globe2 },
     { id: "photos", label: "Fotografías", value: data?.photos ?? 0, icon: Camera },
+    { id: "instagram", label: "Instagram", value: data?.instagram ?? 0, icon: Instagram },
   ];
 
   return (
