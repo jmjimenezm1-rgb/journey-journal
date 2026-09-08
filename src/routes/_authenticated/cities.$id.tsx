@@ -342,6 +342,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const { data: items } = useQuery({
     queryKey: ["places", cityId],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
@@ -370,31 +371,45 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
             <div key={group.key}>
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
-              <div className="grid gap-3 md:grid-cols-2">
-                {group.items.map((p: any) => (
-                  <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-                        <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
-                      </div>
-                      <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
-                    </div>
-                    {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
-                    {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
-                    <GoogleMeta item={p} />
-                    <div className="mt-3 flex items-center justify-between">
-                      <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}</Button>
-                      <div className="flex gap-1">
-                        <SitePhotosLink cityId={cityId} kind="place" id={p.id} />
-                        <Button size="sm" variant="ghost" onClick={() => setEditItem(p)}><Pencil className="h-3.5 w-3.5" /></Button>
-                        <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
+                  aria-expanded={openGroups[group.key] === true}
+                  aria-label={`${openGroups[group.key] === true ? "Ocultar" : "Mostrar"} lugares de ${group.label}`}
+                  title={openGroups[group.key] === true ? "Ocultar lugares" : "Mostrar lugares"}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-input bg-card text-lg leading-none text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <Plus className={`h-4 w-4 transition-transform ${openGroups[group.key] === true ? "rotate-45" : ""}`} />
+                </button>
               </div>
+              {openGroups[group.key] === true && (
+                <div className="mt-2 grid gap-3 md:grid-cols-2">
+                  {group.items.map((p: any) => (
+                    <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-display text-lg font-semibold">{p.name}</h3>
+                          <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+                        </div>
+                        <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
+                      </div>
+                      {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
+                      {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+                      <GoogleMeta item={p} />
+                      <div className="mt-3 flex items-center justify-between">
+                        <Button size="sm" variant={p.visited ? "secondary" : "outline"} onClick={() => toggleVisited(p)}><Check className="h-3.5 w-3.5" /> {p.visited ? "Visitado" : "Marcar visitado"}</Button>
+                        <div className="flex gap-1">
+                          <SitePhotosLink cityId={cityId} kind="place" id={p.id} />
+                          <Button size="sm" variant="ghost" onClick={() => setEditItem(p)}><Pencil className="h-3.5 w-3.5" /></Button>
+                          <Button size="sm" variant="ghost" onClick={() => del(p.id)} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
