@@ -342,7 +342,7 @@ function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; 
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ imprescindible: true });
   const { data: items } = useQuery({
     queryKey: ["places", cityId],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
