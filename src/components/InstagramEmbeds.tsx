@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Instagram, Trash2, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
 
@@ -32,6 +33,8 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [caption, setCaption] = useState("");
+  const [selectedTripId, setSelectedTripId] = useState("none");
+  const [selectedCityId, setSelectedCityId] = useState("none");
   const [saving, setSaving] = useState(false);
 
   const key = ["instagram-embeds", tripId ?? null, cityId ?? null];
@@ -46,6 +49,32 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
     },
   });
 
+  const { data: cityTrips } = useQuery({
+    queryKey: ["instagram-city-trips", cityId],
+    enabled: Boolean(cityId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trip_cities")
+        .select("trip_id, trips:trip_id(id,name)")
+        .eq("city_id", cityId!);
+      if (error) throw error;
+      return (data ?? []).map((row: any) => row.trips).filter(Boolean) as Array<{ id: string; name: string }>;
+    },
+  });
+
+  const { data: tripCities } = useQuery({
+    queryKey: ["instagram-trip-cities", tripId],
+    enabled: Boolean(tripId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trip_cities")
+        .select("city_id, cities:city_id(id,name,country)")
+        .eq("trip_id", tripId!);
+      if (error) throw error;
+      return (data ?? []).map((row: any) => row.cities).filter(Boolean) as Array<{ id: string; name: string; country: string | null }>;
+    },
+  });
+
   useEffect(() => { if ((items?.length ?? 0) > 0) loadInstagramScript(); }, [items]);
 
   const add = async () => {
@@ -56,12 +85,24 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSaving(false); return; }
+    const linkedTripId = tripId ?? (selectedTripId !== "none" && cityTrips?.some((trip) => trip.id === selectedTripId) ? selectedTripId : null);
+    const linkedCityId = cityId ?? (selectedCityId !== "none" && tripCities?.some((city) => city.id === selectedCityId) ? selectedCityId : null);
+    if (cityId && selectedTripId !== "none" && !cityTrips?.some((trip) => trip.id === selectedTripId)) {
+      setSaving(false);
+      toast.error("El viaje seleccionado no pertenece a esta ciudad");
+      return;
+    }
+    if (tripId && selectedCityId !== "none" && !tripCities?.some((city) => city.id === selectedCityId)) {
+      setSaving(false);
+      toast.error("La ciudad seleccionada no pertenece a este viaje");
+      return;
+    }
     const { error } = await supabase.from("instagram_embeds").insert({
       user_id: user.id,
       url: url.trim().split("?")[0],
       caption: caption.trim().slice(0, 500) || null,
-      trip_id: tripId ?? null,
-      city_id: cityId ?? null,
+      trip_id: linkedTripId,
+      city_id: linkedCityId,
       visibility: "private",
     });
     setSaving(false);
@@ -88,7 +129,7 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
       </h2>
       {canEdit && (
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
-          <div className="flex flex-col gap-2 md:flex-row">
+          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
             <Input
               value={url}
               onChange={(e) => setUrl(e.target.value)}
@@ -103,6 +144,26 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
               className="flex-1"
             />
             <Button onClick={add} disabled={saving}>Añadir</Button>
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            {cityId && (
+              <Select value={selectedTripId} onValueChange={setSelectedTripId}>
+                <SelectTrigger><SelectValue placeholder="Viaje de esta ciudad (opcional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin viaje</SelectItem>
+                  {cityTrips?.map((trip) => <SelectItem key={trip.id} value={trip.id}>{trip.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            {tripId && (
+              <Select value={selectedCityId} onValueChange={setSelectedCityId}>
+                <SelectTrigger><SelectValue placeholder="Ciudad de este viaje (opcional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin ciudad</SelectItem>
+                  {tripCities?.map((city) => <SelectItem key={city.id} value={city.id}>{city.name}{city.country ? `, ${city.country}` : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Pega el enlace de un post o reel público de Instagram.</p>
         </div>
