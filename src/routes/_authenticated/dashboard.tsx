@@ -51,10 +51,11 @@ function Dashboard() {
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return { trips: 0, cities: 0, photos: 0, countries: 0, rutas: "" };
-      const [trips, cities, photos] = await Promise.all([
+      const [trips, cities, photos, instagram] = await Promise.all([
         supabase.from("trips").select("id, countries", { count: "exact" }).eq("user_id", user.id),
         supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
       const countries = new Set<string>();
       (trips.data ?? []).forEach((t: any) => (t.countries ?? []).forEach((c: string) => countries.add(c)));
@@ -62,7 +63,7 @@ function Dashboard() {
       return {
         trips: trips.count ?? 0,
         cities: cities.count ?? 0,
-        photos: photos.count ?? 0,
+        photos: (photos.count ?? 0) + (instagram.count ?? 0),
         countries: countries.size,
         rutas,
       };

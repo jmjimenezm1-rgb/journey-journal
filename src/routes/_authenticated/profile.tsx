@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
@@ -205,11 +205,12 @@ function ProfileCounters() {
     queryKey: ["profile-header-counters"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { trips: 0, cities: 0, countries: 0, photos: 0 };
-      const [trips, cities, photos] = await Promise.all([
+      if (!user) return { trips: 0, cities: 0, countries: 0, photos: 0, instagram: 0 };
+      const [trips, cities, photos, instagram] = await Promise.all([
         supabase.from("trips").select("id,countries", { count: "exact" }).eq("user_id", user.id),
         supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
       const countries = new Set<string>();
       (trips.data ?? []).forEach((trip: any) => (trip.countries ?? []).forEach((country: string) => {
@@ -219,13 +220,15 @@ function ProfileCounters() {
         trips: trips.count ?? 0,
         cities: cities.count ?? 0,
         countries: countries.size,
-        photos: photos.count ?? 0,
+        photos: (photos.count ?? 0) + (instagram.count ?? 0),
+        instagram: instagram.count ?? 0,
       };
     },
   });
 
   const counters = [
     { id: "trips", label: "Viajes", value: data?.trips ?? 0, icon: Plane },
+    { id: "instagram", label: "Instagram", value: data?.instagram ?? 0, icon: Instagram },
     { id: "cities", label: "Ciudades", value: data?.cities ?? 0, icon: MapPin },
     { id: "countries", label: "Países", value: data?.countries ?? 0, icon: Globe2 },
     { id: "photos", label: "Fotografías", value: data?.photos ?? 0, icon: Camera },
