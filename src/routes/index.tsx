@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import { Camera, Map, BookMarked, Globe2, Plane } from "lucide-react";
+import { Camera, MapPin, Globe2, Plane } from "lucide-react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
@@ -70,8 +70,8 @@ function Index() {
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: BookMarked, bg: bgTrips, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const},
-            { icon: Map, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
+            { icon: Plane, bg: bgTrips, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const},
+            { icon: MapPin, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
             { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
             { icon: Camera, bg: bgGallery, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
            // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
