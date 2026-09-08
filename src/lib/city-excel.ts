@@ -102,7 +102,7 @@ export async function exportCitiesToExcel() {
       supabase
         .from("hotels")
         .select(
-          "city_id,name,address,google_maps_url,notes,visibility,relevance,google_rating,phone,website,lat,lng"
+          "city_id,name,address,google_maps_url,notes,visited,visibility,relevance,google_rating,phone,website,lat,lng"
         )
         .eq("user_id", user.id)
         .range(from, to)
@@ -205,7 +205,7 @@ export async function exportCitiesToExcel() {
         categoria: "",
         direccion: h.address ?? "",
         url_google_maps: h.google_maps_url ?? "",
-        visitado: "VERDADERO",
+        visitado: h.visited ?? false,
         visibilidad: h.visibility ?? "",
         relevancia: h.relevance ?? "",
         calificacion_google: h.google_rating ?? "",
