@@ -356,6 +356,7 @@ export type Database = {
           trip_id: string | null
           user_id: string
           visibility: Database["public"]["Enums"]["content_visibility"]
+          visited: boolean
           website: string | null
           zona_recomendada: string | null
         }
@@ -387,6 +388,7 @@ export type Database = {
           trip_id?: string | null
           user_id: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          visited?: boolean
           website?: string | null
           zona_recomendada?: string | null
         }
@@ -418,6 +420,7 @@ export type Database = {
           trip_id?: string | null
           user_id?: string
           visibility?: Database["public"]["Enums"]["content_visibility"]
+          visited?: boolean
           website?: string | null
           zona_recomendada?: string | null
         }
