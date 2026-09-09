@@ -39,6 +39,18 @@ function LoginPage() {
     const finishAuthentication = async (user: { id: string }) => {
       if (pendingHandled.current) return;
       pendingHandled.current = true;
+      const { data: accessRole } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .in("role", ["admin", "collaborator", "reader"])
+        .limit(1)
+        .maybeSingle();
+      if (!accessRole) {
+        toast.message("Tu cuenta está pendiente de autorización");
+        await navigate({ to: "/", replace: true });
+        return;
+      }
       const pending = takePendingPublicCopy();
       if (!pending) {
         await navigate({ to: "/dashboard", replace: true });
