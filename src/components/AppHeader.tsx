@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, LogOut, Shield, UserRound } from "lucide-react";
+import { Compass, LogOut, Shield, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -30,6 +30,11 @@ export function AppHeader() {
       return !!data;
     },
   });
+  const { data: pendingCount = 0 } = useQuery({
+    queryKey: ["pending-access-requests-count", isAdmin],
+    enabled: Boolean(isAdmin),
+    queryFn: async () => (await supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")).count ?? 0,
+  });
   const logout = async () => {
     await supabase.auth.signOut();
     router.invalidate();
@@ -47,7 +52,7 @@ export function AppHeader() {
           </Link>
         </div>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.map((n) => (
+          {NAV.filter((n) => n.to !== "/ai-hub" || isAdmin === true).map((n) => (
             <Link
               key={n.to}
               to={n.to}
@@ -58,9 +63,14 @@ export function AppHeader() {
             </Link>
           ))}
           {isAdmin && (
-            <Link to="/admin" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
-              <Shield className="h-3.5 w-3.5" /> Admin
-            </Link>
+            <>
+              <Link to="/authorization" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
+                <Settings className={`h-3.5 w-3.5 ${pendingCount > 0 ? "text-red-500" : ""}`} /> Autorizaciones{pendingCount > 0 ? ` (${pendingCount})` : ""}
+              </Link>
+              <Link to="/admin" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
+                <Shield className="h-3.5 w-3.5" /> Admin
+              </Link>
+            </>
           )}
         </nav>
         <div className="flex items-center gap-1">
@@ -72,6 +82,16 @@ export function AppHeader() {
           >
             <UserRound className="h-4 w-4" />
           </Link>
+          {isAdmin && (
+            <Link
+              to="/authorization"
+              aria-label="Solicitudes de autorización"
+              title="Solicitudes de autorización"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-secondary ${pendingCount > 0 ? "border-red-400 text-red-500" : "border-input text-primary"}`}
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+          )}
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut className="h-4 w-4" /> Salir
           </Button>
