@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plane, MapPin, Camera, Globe2, Map as MapIcon, Settings } from "lucide-react";
+import { Plane, MapPin, Camera, Globe2, Map as MapIcon, Sparkles } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 import bgTrips from "@/assets/viajes.jpg";
@@ -69,6 +69,15 @@ function Dashboard() {
       };
     },
   });
+  const { data: isAdmin = false } = useQuery({
+    queryKey: ["dashboard-is-admin"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return false;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      return Boolean(data);
+    },
+  });
 
   const { data: recent } = useQuery({
     queryKey: ["recent-trips"],
@@ -101,7 +110,7 @@ function Dashboard() {
           >
             <Plane className="h-4 w-4" />
           </Link>
-          <span className="ml-1 inline-flex items-center gap-1 md:hidden">
+          {isAdmin && <span className="ml-1 inline-flex items-center gap-1 md:hidden">
             <Link
               to="/map"
               search={{ trip: undefined, city: undefined } as any}
@@ -113,13 +122,13 @@ function Dashboard() {
             </Link>
             <Link
               to="/ai-hub"
-              aria-label="Abrir configuración de IA"
-              title="Abrir configuración de IA"
+              aria-label="Abrir AI Hub"
+              title="Abrir AI Hub"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"
             >
-              <Settings className="h-4 w-4" />
+              <Sparkles className="h-4 w-4" />
             </Link>
-          </span>
+          </span>}
         </p>
       </div>
 

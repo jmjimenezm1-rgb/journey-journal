@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { Cpu, Link2, MessageSquareText, Sparkles } from "lucide-react";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
@@ -13,6 +14,12 @@ export const Route = createFileRoute("/_authenticated/ai-hub")({
       { name: "description", content: "Gestor central de conexiones, consultas y prompts de IA para tu app de viajes." },
     ],
   }),
+  beforeLoad: async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw redirect({ to: "/login" });
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+    if (!data) throw redirect({ to: "/" });
+  },
   component: AiHubPage,
 });
 
