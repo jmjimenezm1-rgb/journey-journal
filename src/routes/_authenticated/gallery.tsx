@@ -172,7 +172,7 @@ function GalleryPage() {
 
   const [tileSize, setTileSize] = useState<TileSize>("lg");
   const [showCaption, setShowCaption] = useState(true);
-  const [typeFilter, setTypeFilter] = useState<"photo" | "instagram">("photo");
+  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
@@ -292,16 +292,21 @@ function GalleryPage() {
   const favSet = useMemo(() => new Set((favorites ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [favorites]);
 
   const hasInstagramRequiredFilter = useMemo(
-    () => textFilter.trim().length > 0 || tripFilter !== "all" || cityFilter !== "all",
-    [textFilter, tripFilter, cityFilter],
+    () => textFilter.trim().length > 0 || tripFilter !== "all" || cityFilter !== "all" || siteFilter !== "all",
+    [textFilter, tripFilter, cityFilter, siteFilter],
   );
 
-  const setTypeFilterSafe = (next: "photo" | "instagram") => {
+  const toggleTypeFilter = (next: "photo" | "instagram") => {
     if (next === "instagram" && !hasInstagramRequiredFilter) {
-      toast.error("Para mostrar publicaciones de Instagram introduce antes una búsqueda o selecciona un viaje o una ciudad.");
+      toast.error("Para mostrar publicaciones de Instagram introduce antes una búsqueda o selecciona un viaje, una ciudad o un sitio.");
       return;
     }
-    setTypeFilter(next);
+    setTypeFilter((current) => {
+      if (current.size === 1 && current.has(next)) return current;
+      const updated = new Set(current);
+      if (updated.has(next)) updated.delete(next); else updated.add(next);
+      return updated.size > 0 ? updated : new Set(["photo"]);
+    });
   };
 
   const cityOptions = useMemo(() => {
@@ -344,7 +349,7 @@ function GalleryPage() {
     if (parsed && !siteOptions.some((s) => s.id === parsed.id && s.kind === parsed.kind)) setSiteFilter("all");
   }, [siteOptions, siteFilter]);
   useEffect(() => {
-    if (typeFilter === "instagram" && !hasInstagramRequiredFilter) setTypeFilter("photo");
+    if (typeFilter.has("instagram") && !hasInstagramRequiredFilter) setTypeFilter(new Set(["photo"]));
   }, [typeFilter, hasInstagramRequiredFilter]);
 
   const toItem = (r: any, kind: "photo" | "instagram"): Item => ({
@@ -373,7 +378,7 @@ function GalleryPage() {
 
   const filtered = useMemo(() => {
     let out = items;
-    out = out.filter((it) => it.kind === typeFilter);
+    out = out.filter((it) => typeFilter.has(it.kind));
     if (category !== "all") out = out.filter((it) => it.kind === "photo" && it.category === category);
     if (tripFilter !== "all") out = out.filter((it) => it.trip_id === tripFilter);
     if (cityFilter !== "all") out = out.filter((it) => it.city_id === cityFilter);
@@ -404,11 +409,11 @@ function GalleryPage() {
   }, [filtered]);
 
   const activeFilterCount =
-    (typeFilter !== "photo" ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
+    (!(typeFilter.size === 1 && typeFilter.has("photo")) ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
     (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
 
   const clearFilters = () => {
-    setTypeFilter("photo"); setCategory("all"); setTripFilter("all");
+    setTypeFilter(new Set(["photo"])); setCategory("all"); setTripFilter("all");
     setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
   };
 
@@ -781,16 +786,16 @@ function GalleryPage() {
                   <div className="mt-1 flex gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setTypeFilterSafe("photo")}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                      onClick={() => toggleTypeFilter("photo")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${typeFilter.has("photo") ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
                     >
                       <Camera className="h-3.5 w-3.5" /> Fotos
                     </button>
                     <button
                       type="button"
                       disabled={!hasInstagramRequiredFilter}
-                      onClick={() => setTypeFilterSafe("instagram")}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+                      onClick={() => toggleTypeFilter("instagram")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter.has("instagram") ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
                     >
                       <Instagram className="h-3.5 w-3.5" /> Instagram
                     </button>
@@ -899,18 +904,18 @@ function GalleryPage() {
               type="button"
               aria-label="Filtrar fotos"
               title="Filtrar fotos"
-              onClick={() => setTypeFilterSafe("photo")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter === "photo" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+              onClick={() => toggleTypeFilter("photo")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${typeFilter.has("photo") ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
             >
               <Camera className="h-4 w-4" />
             </button>
             <button
               type="button"
               aria-label="Filtrar Instagram"
-              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje/ciudad para activar Instagram"}
+              title={hasInstagramRequiredFilter ? "Filtrar Instagram" : "Introduce una búsqueda o selecciona viaje, ciudad o sitio para activar Instagram"}
               disabled={!hasInstagramRequiredFilter}
-              onClick={() => setTypeFilterSafe("instagram")}
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter === "instagram" ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+              onClick={() => toggleTypeFilter("instagram")}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter.has("instagram") ? "border-red-300 bg-red-50 text-red-600" : "border-input text-muted-foreground hover:bg-muted"}`}
             >
               <Instagram className="h-4 w-4" />
             </button>
@@ -973,7 +978,7 @@ function GalleryPage() {
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{filtered.length} elementos</span>
-        {typeFilter === "instagram" && <Chip label="Instagram" onClear={() => setTypeFilter("photo")} />}
+        {typeFilter.size !== 1 || typeFilter.has("instagram") ? <Chip label={typeFilter.has("photo") ? "Fotos e Instagram" : "Instagram"} onClear={() => setTypeFilter(new Set(["photo"]))} /> : null}
         {category !== "all" && <Chip label={CATEGORIES.find((c) => c.value === category)?.label ?? "Categoría"} onClear={() => setCategory("all")} />}
         {tripFilter !== "all" && <Chip label={trips?.find((t) => t.id === tripFilter)?.name ?? "Viaje"} onClear={() => { setTripFilter("all"); setCityFilter("all"); setSiteFilter("all"); }} />}
         {cityFilter !== "all" && <Chip label={cities?.find((c) => c.id === cityFilter)?.name ?? "Ciudad"} onClear={() => { setCityFilter("all"); setSiteFilter("all"); }} />}
