@@ -73,12 +73,15 @@ function LoginPage() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) void finishAuthentication(data.session.user);
-    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_IN" && s?.user) void finishAuthentication(s.user);
     });
+    const isOAuthCallback = window.location.search.includes("code=") || window.location.hash.includes("access_token=");
+    if (isOAuthCallback) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session?.user) void finishAuthentication(data.session.user);
+      });
+    }
     return () => subscription.unsubscribe();
   }, [navigate]);
 
