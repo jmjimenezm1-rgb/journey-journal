@@ -1300,6 +1300,42 @@ export type Database = {
         }
         Relationships: []
       }
+      access_requests: {
+        Row: {
+          id: string
+          user_id: string
+          email: string | null
+          display_name: string | null
+          status: string
+          granted_role: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          email?: string | null
+          display_name?: string | null
+          status?: string
+          granted_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          email?: string | null
+          display_name?: string | null
+          status?: string
+          granted_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -1332,6 +1368,14 @@ export type Database = {
       }
       recalc_trip_budget_totals: {
         Args: { _trip_id: string }
+        Returns: undefined
+      }
+      review_access_request: {
+        Args: {
+          _request_id: string
+          _decision: string
+          _role?: Database["public"]["Enums"]["app_role"] | null
+        }
         Returns: undefined
       }
     }
