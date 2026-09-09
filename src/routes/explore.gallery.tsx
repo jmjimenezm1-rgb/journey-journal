@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 
 import {
   Camera,
+  Instagram,
   Search,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ type City = {
 };
 
 type PublicPhoto = {
+  kind: "photo";
   id: string;
   storage_path: string;
   caption: string | null;
@@ -48,12 +50,19 @@ type PublicPhoto = {
   created_at: string | null;
 };
 
+type PublicInstagram = Omit<PublicPhoto, "kind" | "storage_path" | "category"> & {
+  kind: "instagram";
+  url: string;
+};
+
+type PublicItem = PublicPhoto | PublicInstagram;
+
 type EnrichedPublicPhoto = PublicPhoto & {
   resolved_city_name: string | null;
   resolved_country: string | null;
 };
 
-const PHOTO_LIMIT = 200;
+const PUBLIC_PAGE_SIZE = 500;
 
 function normalizeSearchText(value: string) {
   return value
@@ -62,9 +71,66 @@ function normalizeSearchText(value: string) {
     .trim();
 }
 
+async function fetchPublicPhotos(queryText: string, matchingCityIds: string[]) {
+  const result: PublicPhoto[] = [];
+  let from = 0;
+  while (true) {
+    let request = supabase
+      .from("photos")
+      .select("id,storage_path,caption,category,site_name,city_name,country,city_id,created_at")
+      .eq("visibility", "public");
+    if (queryText) {
+      const filters = [
+        `caption.ilike.%${queryText}%`,
+        `site_name.ilike.%${queryText}%`,
+        `city_name.ilike.%${queryText}%`,
+        `country.ilike.%${queryText}%`,
+      ];
+      if (matchingCityIds.length > 0) filters.push(`city_id.in.(${matchingCityIds.join(",")})`);
+      request = request.or(filters.join(","));
+    }
+    const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []).map((row: any) => ({ ...row, kind: "photo" as const }));
+    result.push(...page);
+    if (page.length < PUBLIC_PAGE_SIZE) break;
+    from += PUBLIC_PAGE_SIZE;
+  }
+  return result;
+}
+
+async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]) {
+  const result: PublicInstagram[] = [];
+  let from = 0;
+  while (true) {
+    let request = supabase
+      .from("instagram_embeds")
+      .select("id,url,caption,site_name,city_name,country,city_id,created_at")
+      .eq("visibility", "public");
+    if (queryText) {
+      const filters = [
+        `caption.ilike.%${queryText}%`,
+        `site_name.ilike.%${queryText}%`,
+        `city_name.ilike.%${queryText}%`,
+        `country.ilike.%${queryText}%`,
+      ];
+      if (matchingCityIds.length > 0) filters.push(`city_id.in.(${matchingCityIds.join(",")})`);
+      request = request.or(filters.join(","));
+    }
+    const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const }));
+    result.push(...page);
+    if (page.length < PUBLIC_PAGE_SIZE) break;
+    from += PUBLIC_PAGE_SIZE;
+  }
+  return result;
+}
+
 function PublicGalleryPage() {
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("country");
+  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
 
   const { data: cities, isLoading: isLoadingCities } = useQuery({
     queryKey: ["public-gallery-cities"],
@@ -89,8 +155,8 @@ function PublicGalleryPage() {
     return map;
   }, [cities]);
 
-  const { data: photos, isLoading: isLoadingPhotos } = useQuery({
-    queryKey: ["public-photos", query],
+  const { data: items, isLoading: isLoadingItems } = useQuery({
+    queryKey: ["public-gallery-items", query],
     queryFn: async () => {
       const q = normalizeSearchText(query);
 
@@ -115,68 +181,51 @@ function PublicGalleryPage() {
           .filter(Boolean);
       }
 
-      let request = supabase
-        .from("photos")
-        .select(`
-          id,
-          storage_path,
-          caption,
-          category,
-          site_name,
-          city_name,
-          country,
-          city_id,
-          created_at
-        `)
-        .eq("visibility", "public");
-
-      if (q) {
-        const filters = [
-          `caption.ilike.%${q}%`,
-          `site_name.ilike.%${q}%`,
-          `city_name.ilike.%${q}%`,
-          `country.ilike.%${q}%`,
-        ];
-
-        if (matchingCityIds.length > 0) {
-          filters.push(`city_id.in.(${matchingCityIds.join(",")})`);
-        }
-
-        request = request.or(filters.join(","));
-      }
-
-      const { data, error } = await request
-        .order("created_at", { ascending: false })
-        .limit(PHOTO_LIMIT);
-
-      if (error) throw error;
-
-      return (data ?? []) as PublicPhoto[];
+      const [photos, instagram] = await Promise.all([
+        fetchPublicPhotos(q, matchingCityIds),
+        q ? fetchPublicInstagram(q, matchingCityIds) : Promise.resolve([] as PublicInstagram[]),
+      ]);
+      return [...photos, ...instagram] as PublicItem[];
     },
   });
 
-  const visiblePhotos = useMemo(() => {
-    const enrichedPhotos: EnrichedPublicPhoto[] = (photos ?? []).map((photo) => {
-      const city = photo.city_id ? cityMap.get(photo.city_id) : undefined;
+  const hasInstagramRequiredFilter = query.trim().length > 0;
+  useEffect(() => {
+    if (!hasInstagramRequiredFilter && typeFilter.has("instagram")) setTypeFilter(new Set(["photo"]));
+  }, [hasInstagramRequiredFilter, typeFilter]);
+
+  const toggleTypeFilter = (next: "photo" | "instagram") => {
+    if (next === "instagram" && !hasInstagramRequiredFilter) return;
+    setTypeFilter((current) => {
+      if (current.size === 1 && current.has(next)) return current;
+      const updated = new Set(current);
+      if (updated.has(next)) updated.delete(next); else updated.add(next);
+      return updated.size > 0 ? updated : new Set(["photo"]);
+    });
+  };
+
+  const visibleItems = useMemo(() => {
+    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind)).map((item) => {
+      const city = item.city_id ? cityMap.get(item.city_id) : undefined;
 
       const resolvedCityName =
-        photo.city_name ||
+        item.city_name ||
         city?.name ||
         null;
 
       const resolvedCountry =
-        photo.country ||
+        item.country ||
         city?.country ||
         null;
 
       return {
-        ...photo,
+        ...item,
         resolved_city_name: resolvedCityName,
         resolved_country: resolvedCountry,
       };
     });
 
-    return enrichedPhotos.slice().sort((a, b) => {
+    return enrichedItems.slice().sort((a, b) => {
       if (sortBy === "city") {
         return (
           (a.resolved_city_name ?? "").localeCompare(
@@ -225,9 +274,9 @@ function PublicGalleryPage() {
         )
       );
     });
-  }, [photos, cityMap, sortBy]);
+  }, [items, cityMap, sortBy, typeFilter]);
 
-  const isLoading = isLoadingPhotos || isLoadingCities;
+  const isLoading = isLoadingItems || isLoadingCities;
 
   return (
     <div className="min-h-screen bg-background">
@@ -250,7 +299,8 @@ function PublicGalleryPage() {
       </div>
 
       <main className="container mx-auto px-6 py-12">
-        <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mb-8 flex flex-col gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -280,15 +330,35 @@ function PublicGalleryPage() {
               </SelectItem>
             </SelectContent>
           </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleTypeFilter("photo")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${typeFilter.has("photo") ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              <Camera className="h-3.5 w-3.5" /> Fotografías
+            </button>
+            <button
+              type="button"
+              disabled={!hasInstagramRequiredFilter}
+              onClick={() => toggleTypeFilter("instagram")}
+              title={hasInstagramRequiredFilter ? "Mostrar publicaciones de Instagram" : "Introduce texto para activar Instagram"}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40 ${typeFilter.has("instagram") ? "border-red-300 bg-red-50 text-red-600" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              <Instagram className="h-3.5 w-3.5" /> Instagram
+            </button>
+            <span className="text-xs text-muted-foreground">Instagram requiere un filtro de texto.</span>
+          </div>
         </div>
 
         {isLoading ? (
           <p className="text-muted-foreground">
             Cargando…
           </p>
-        ) : visiblePhotos.length > 0 ? (
+        ) : visibleItems.length > 0 ? (
           <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
-            {visiblePhotos.map((photo) => {
+            {visibleItems.map((photo) => {
               const meta = [
                 photo.site_name,
                 photo.resolved_city_name,
@@ -302,11 +372,21 @@ function PublicGalleryPage() {
                   key={photo.id}
                   className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
                 >
-                  <HeicImage
-                    storagePath={photo.storage_path}
-                    alt={photo.caption ?? ""}
-                    className="block h-auto w-full"
-                  />
+                  {photo.kind === "photo" ? (
+                    <HeicImage
+                      storagePath={photo.storage_path}
+                      alt={photo.caption ?? ""}
+                      className="block h-auto w-full"
+                    />
+                  ) : (
+                    <iframe
+                      src={`${photo.url.replace(/\/$/, "")}/embed`}
+                      title={photo.caption ?? "Instagram"}
+                      loading="lazy"
+                      scrolling="no"
+                      className="h-[520px] w-full rounded-xl border-0 bg-white"
+                    />
+                  )}
 
                   {(photo.caption || meta) && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
