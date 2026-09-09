@@ -20,6 +20,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedAuthorizationRouteImport } from './routes/_authenticated/authorization'
 import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
@@ -96,6 +97,12 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAuthorizationRoute =
+  AuthenticatedAuthorizationRouteImport.update({
+    id: '/authorization',
+    path: '/authorization',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAiHubRoute = AuthenticatedAiHubRouteImport.update({
   id: '/ai-hub',
   path: '/ai-hub',
@@ -211,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ai-hub': typeof AuthenticatedAiHubRoute
+  '/authorization': typeof AuthenticatedAuthorizationRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
@@ -243,6 +251,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/ai-hub': typeof AuthenticatedAiHubRoute
+  '/authorization': typeof AuthenticatedAuthorizationRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
@@ -276,6 +285,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/ai-hub': typeof AuthenticatedAiHubRoute
+  '/_authenticated/authorization': typeof AuthenticatedAuthorizationRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin'
     | '/ai-hub'
+    | '/authorization'
     | '/dashboard'
     | '/gallery'
     | '/map'
@@ -342,6 +353,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin'
     | '/ai-hub'
+    | '/authorization'
     | '/dashboard'
     | '/gallery'
     | '/map'
@@ -374,6 +386,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authenticated/admin'
     | '/_authenticated/ai-hub'
+    | '/_authenticated/authorization'
     | '/_authenticated/dashboard'
     | '/_authenticated/gallery'
     | '/_authenticated/map'
@@ -494,6 +507,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/authorization': {
+      id: '/_authenticated/authorization'
+      path: '/authorization'
+      fullPath: '/authorization'
+      preLoaderRoute: typeof AuthenticatedAuthorizationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ai-hub': {
@@ -660,6 +680,7 @@ const AuthenticatedCountriesCountryRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAiHubRoute: typeof AuthenticatedAiHubRoute
+  AuthenticatedAuthorizationRoute: typeof AuthenticatedAuthorizationRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
@@ -679,6 +700,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAiHubRoute: AuthenticatedAiHubRoute,
+  AuthenticatedAuthorizationRoute: AuthenticatedAuthorizationRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
