@@ -31,14 +31,14 @@ function LoginPage() {
   const [pendingMatches, setPendingMatches] = useState<PublicCopyMatch[]>([]);
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
-  const pendingHandled = useRef(false);
+  const handledUserId = useRef<string | null>(null);
 
   useEffect(() => { setIsSignup(mode === "signup"); }, [mode]);
 
   useEffect(() => {
     const finishAuthentication = async (user: { id: string }) => {
-      if (pendingHandled.current) return;
-      pendingHandled.current = true;
+      if (handledUserId.current === user.id) return;
+      handledUserId.current = user.id;
       const { data: accessRole } = await supabase
         .from("user_roles")
         .select("role")
