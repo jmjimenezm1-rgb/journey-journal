@@ -1,7 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Shield, Users, Plane, MapPin, Image as ImageIcon } from "lucide-react";
+import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin · Atlas" }] }),
@@ -15,6 +18,11 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function AdminPage() {
+  const queryClient = useQueryClient();
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [showOnHome, setShowOnHome] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: async () => {
@@ -43,6 +51,80 @@ function AdminPage() {
       return { trips: trips.data ?? [], users: users.data ?? [] };
     },
   });
+
+  const { data: homeMedia } = useQuery({
+    queryKey: ["admin-home-media"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("home_media")
+        .select("id,storage_path,media_type,show_on_home,created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const uploadHomeMedia = async () => {
+    if (!mediaFile) {
+      toast.error("Selecciona primero una imagen o un vídeo.");
+      return;
+    }
+    if (!mediaFile.type.startsWith("image/") && !mediaFile.type.startsWith("video/")) {
+      toast.error("Solo se permiten imágenes o vídeos.");
+      return;
+    }
+    if (mediaFile.size > 50 * 1024 * 1024) {
+      toast.error("El archivo no puede superar los 50 MB.");
+      return;
+    }
+
+    setUploadingMedia(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("No hay una sesión activa.");
+
+      const extension = mediaFile.name.split(".").pop()?.toLowerCase() || (mediaFile.type.startsWith("video/") ? "mp4" : "jpg");
+      const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("home-media").upload(storagePath, mediaFile, {
+        contentType: mediaFile.type,
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+
+      if (showOnHome) {
+        const { error: hideError } = await supabase.from("home_media").update({ show_on_home: false }).eq("show_on_home", true);
+        if (hideError) throw hideError;
+      }
+
+      const { error: insertError } = await supabase.from("home_media").insert({
+        storage_path: storagePath,
+        media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
+        show_on_home: showOnHome,
+        created_by: user.id,
+      });
+      if (insertError) throw insertError;
+
+      setMediaFile(null);
+      setShowOnHome(false);
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+      queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
+      toast.success("Contenido guardado correctamente.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "No se pudo guardar el contenido.");
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const setHomeMediaVisibility = async (id: string, visible: boolean) => {
+    if (visible) await supabase.from("home_media").update({ show_on_home: false }).eq("show_on_home", true);
+    const { error } = await supabase.from("home_media").update({ show_on_home: visible }).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+      queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
+    }
+  };
 
   const cards = [
     { label: "Usuarios", value: stats?.users ?? 0, icon: Users },
@@ -95,6 +177,53 @@ function AdminPage() {
           </ul>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div className="flex items-center gap-3">
+          <ImageIcon className="h-5 w-5 text-primary" />
+          <div>
+            <h2 className="font-display text-xl font-semibold">Contenido de la pantalla de inicio</h2>
+            <p className="text-sm text-muted-foreground">Carga una imagen o un vídeo y decide si se muestra al entrar en la aplicación.</p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
+          <label className="flex-1 text-sm font-medium">
+            Archivo
+            <input
+              type="file"
+              accept="image/*,video/*"
+              onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
+              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Imagen o vídeo de hasta 50 MB.</span>
+          </label>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <input type="checkbox" checked={showOnHome} onChange={(event) => setShowOnHome(event.target.checked)} />
+            Mostrar en Pantalla de inicio
+          </label>
+          <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
+            <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
+          </Button>
+        </div>
+
+        {homeMedia && homeMedia.length > 0 && (
+          <div className="mt-6 divide-y divide-border rounded-xl border border-border">
+            {homeMedia.slice(0, 10).map((media) => (
+              <div key={media.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  {media.media_type === "video" ? <Video className="h-4 w-4 shrink-0 text-primary" /> : <ImageIcon className="h-4 w-4 shrink-0 text-primary" />}
+                  <span className="truncate">{new Date(media.created_at).toLocaleString()}</span>
+                </span>
+                <label className="flex shrink-0 items-center gap-2 text-xs">
+                  <input type="checkbox" checked={media.show_on_home} onChange={(event) => setHomeMediaVisibility(media.id, event.target.checked)} />
+                  Mostrar
+                </label>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
