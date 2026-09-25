@@ -29,6 +29,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaMaximized, setMediaMaximized] = useState(false);
+  const [mediaButtonRipple, setMediaButtonRipple] = useState(0);
   const { data: homeMedia } = useQuery({
     queryKey: ["home-media-visible"],
     queryFn: async () => {
@@ -49,6 +50,16 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background">
+      <style>{`
+        @keyframes home-button-glow {
+          0%, 78%, 100% { box-shadow: 0 0 0 rgba(255, 214, 140, 0); }
+          86%, 94% { box-shadow: 0 0 18px rgba(255, 214, 140, 0.72); }
+        }
+        @keyframes home-button-ripple {
+          from { opacity: 0.55; transform: translate(-50%, -50%) scale(0); }
+          to { opacity: 0; transform: translate(-50%, -50%) scale(18); }
+        }
+      `}</style>
       <SiteHeader />
       <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
         <img
@@ -85,10 +96,19 @@ function Index() {
                 type="button"
                 variant="outline"
                 size="lg"
-                onClick={() => { setMediaMaximized(false); setMediaOpen(true); }}
-                className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream"
+                onClick={() => { setMediaButtonRipple((current) => current + 1); setMediaMaximized(false); setMediaOpen(true); }}
+                className="relative overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99]"
+                style={{ animation: "home-button-glow 3s ease-in-out infinite" }}
               >
-                Ver contenido destacado
+                Que te espera aquí
+                {mediaButtonRipple > 0 && (
+                  <span
+                    key={mediaButtonRipple}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cream/70"
+                    style={{ animation: "home-button-ripple 500ms ease-out forwards" }}
+                  />
+                )}
               </Button>
             )}
           </div>
