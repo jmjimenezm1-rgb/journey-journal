@@ -68,6 +68,36 @@ export type Database = {
         }
         Relationships: []
       }
+      home_media: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          media_type: string
+          show_on_home: boolean
+          storage_path: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          media_type: string
+          show_on_home?: boolean
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          media_type?: string
+          show_on_home?: boolean
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cities: {
         Row: {
           address: string | null
