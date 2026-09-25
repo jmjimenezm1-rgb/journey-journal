@@ -449,6 +449,7 @@ export type Database = {
           country: string | null
           created_at: string
           id: string
+          is_favorite: boolean
           site_id: string | null
           site_name: string | null
           site_type: string | null
@@ -465,6 +466,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           id?: string
+          is_favorite?: boolean
           site_id?: string | null
           site_name?: string | null
           site_type?: string | null
@@ -481,6 +483,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           id?: string
+          is_favorite?: boolean
           site_id?: string | null
           site_name?: string | null
           site_type?: string | null
