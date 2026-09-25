@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { Compass, LogOut, Shield, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ const NAV = [
 export function AppHeader() {
   const navigate = useNavigate();
   const router = useRouter();
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
+  const isDashboard = currentPath === "/dashboard";
   const { data: isAdmin } = useQuery({
     queryKey: ["is-admin"],
     queryFn: async () => {
@@ -52,7 +54,10 @@ export function AppHeader() {
           </Link>
         </div>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.filter((n) => n.to !== "/ai-hub" || isAdmin === true).map((n) => (
+          {NAV.filter((n) =>
+            (n.to !== "/ai-hub" || isAdmin === true) &&
+            (!isDashboard || (n.to !== "/dashboard" && n.to !== "/profile"))
+          ).map((n) => (
             <Link
               key={n.to}
               to={n.to}
@@ -62,7 +67,7 @@ export function AppHeader() {
               {n.label}
             </Link>
           ))}
-          {isAdmin && (
+          {isAdmin && !isDashboard && (
             <>
               <Link to="/authorization" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
                 <Settings className={`h-3.5 w-3.5 ${pendingCount > 0 ? "text-red-500" : ""}`} /> Autorizaciones{pendingCount > 0 ? ` (${pendingCount})` : ""}
@@ -74,15 +79,15 @@ export function AppHeader() {
           )}
         </nav>
         <div className="flex items-center gap-1">
-          <Link
+          {!isDashboard && <Link
             to="/profile"
             aria-label="Ir a mi perfil"
             title="Mi perfil"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
           >
             <UserRound className="h-4 w-4" />
-          </Link>
-          {isAdmin && (
+          </Link>}
+          {isAdmin && !isDashboard && (
             <Link
               to="/authorization"
               aria-label="Solicitudes de autorización"
