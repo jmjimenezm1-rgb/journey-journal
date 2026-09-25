@@ -107,7 +107,7 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
   while (true) {
     let request = supabase
       .from("instagram_embeds")
-      .select("id,url,caption,site_name,city_name,country,city_id,created_at")
+      .select("id,url,caption,site_name,city_name,country,city_id,created_at,is_favorite")
       .eq("visibility", "public");
     if (queryText) {
       const filters = [
@@ -121,7 +121,7 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
     }
     const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
     if (error) throw error;
-    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const, is_favorite: false }));
+    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const, is_favorite: Boolean(row.is_favorite) }));
     result.push(...page);
     if (page.length < PUBLIC_PAGE_SIZE) break;
     from += PUBLIC_PAGE_SIZE;
@@ -132,7 +132,7 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
 function PublicGalleryPage() {
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("country");
-  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
+  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo", "instagram"]));
   const [favoritesOnly, setFavoritesOnly] = useState(true);
 
   const { data: cities, isLoading: isLoadingCities } = useQuery({
@@ -159,7 +159,7 @@ function PublicGalleryPage() {
   }, [cities]);
 
   const { data: items, isLoading: isLoadingItems } = useQuery({
-    queryKey: ["public-gallery-items", query],
+    queryKey: ["public-gallery-items", query, favoritesOnly],
     queryFn: async () => {
       const q = normalizeSearchText(query);
 
@@ -186,16 +186,23 @@ function PublicGalleryPage() {
 
       const [photos, instagram] = await Promise.all([
         fetchPublicPhotos(q, matchingCityIds),
-        q ? fetchPublicInstagram(q, matchingCityIds) : Promise.resolve([] as PublicInstagram[]),
+        q || favoritesOnly ? fetchPublicInstagram(q, matchingCityIds) : Promise.resolve([] as PublicInstagram[]),
       ]);
       return [...photos, ...instagram] as PublicItem[];
     },
   });
 
-  const hasInstagramRequiredFilter = query.trim().length > 0;
+  const hasInstagramRequiredFilter = favoritesOnly || query.trim().length > 0;
+  const toggleFavoritesFilter = () => {
+    setFavoritesOnly((current) => {
+      const next = !current;
+      if (next) setTypeFilter(new Set(["photo", "instagram"]));
+      return next;
+    });
+  };
   useEffect(() => {
-    if (!hasInstagramRequiredFilter && typeFilter.has("instagram")) setTypeFilter(new Set(["photo"]));
-  }, [hasInstagramRequiredFilter, typeFilter]);
+    if (!favoritesOnly && !hasInstagramRequiredFilter && typeFilter.has("instagram")) setTypeFilter(new Set(["photo"]));
+  }, [favoritesOnly, hasInstagramRequiredFilter, typeFilter]);
 
   const toggleTypeFilter = (next: "photo" | "instagram") => {
     if (next === "instagram" && !hasInstagramRequiredFilter) return;
@@ -208,7 +215,7 @@ function PublicGalleryPage() {
   };
 
   const visibleItems = useMemo(() => {
-    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind) && (!favoritesOnly || (item.kind === "photo" && item.is_favorite))).map((item) => {
+    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind) && (!favoritesOnly || item.is_favorite)).map((item) => {
       const city = item.city_id ? cityMap.get(item.city_id) : undefined;
 
       const resolvedCityName =
@@ -337,7 +344,7 @@ function PublicGalleryPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setFavoritesOnly((current) => !current)}
+              onClick={toggleFavoritesFilter}
               aria-pressed={favoritesOnly}
               title={favoritesOnly ? "Mostrar todo el contenido público" : "Mostrar solo fotografías favoritas"}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "text-muted-foreground hover:bg-muted"}`}
