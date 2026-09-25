@@ -172,7 +172,7 @@ function GalleryPage() {
 
   const [tileSize, setTileSize] = useState<TileSize>("lg");
   const [showCaption, setShowCaption] = useState(true);
-  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
+  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo", "instagram"]));
   const [favoritesOnly, setFavoritesOnly] = useState(true);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -293,9 +293,17 @@ function GalleryPage() {
   const favSet = useMemo(() => new Set((favorites ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [favorites]);
 
   const hasInstagramRequiredFilter = useMemo(
-    () => textFilter.trim().length > 0 || tripFilter !== "all" || cityFilter !== "all" || siteFilter !== "all",
-    [textFilter, tripFilter, cityFilter, siteFilter],
+    () => favoritesOnly || textFilter.trim().length > 0 || tripFilter !== "all" || cityFilter !== "all" || siteFilter !== "all",
+    [favoritesOnly, textFilter, tripFilter, cityFilter, siteFilter],
   );
+
+  const toggleFavoritesFilter = () => {
+    setFavoritesOnly((current) => {
+      const next = !current;
+      if (next) setTypeFilter(new Set(["photo", "instagram"]));
+      return next;
+    });
+  };
 
   const toggleTypeFilter = (next: "photo" | "instagram") => {
     if (next === "instagram" && !hasInstagramRequiredFilter) {
@@ -350,8 +358,8 @@ function GalleryPage() {
     if (parsed && !siteOptions.some((s) => s.id === parsed.id && s.kind === parsed.kind)) setSiteFilter("all");
   }, [siteOptions, siteFilter]);
   useEffect(() => {
-    if (typeFilter.has("instagram") && !hasInstagramRequiredFilter) setTypeFilter(new Set(["photo"]));
-  }, [typeFilter, hasInstagramRequiredFilter]);
+    if (!favoritesOnly && typeFilter.has("instagram") && !hasInstagramRequiredFilter) setTypeFilter(new Set(["photo"]));
+  }, [typeFilter, favoritesOnly, hasInstagramRequiredFilter]);
 
   const toItem = (r: any, kind: "photo" | "instagram"): Item => ({
     id: r.id,
@@ -415,7 +423,7 @@ function GalleryPage() {
     (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
 
   const clearFilters = () => {
-    setFavoritesOnly(true); setTypeFilter(new Set(["photo"])); setCategory("all"); setTripFilter("all");
+    setFavoritesOnly(true); setTypeFilter(new Set(["photo", "instagram"])); setCategory("all"); setTripFilter("all");
     setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
   };
 
@@ -427,7 +435,14 @@ function GalleryPage() {
     } else {
       await supabase.from("user_favorites").insert({ user_id: userId, target_type: it.kind, target_id: it.id });
     }
+    if (it.kind === "instagram" && it.user_id === userId) {
+      await supabase
+        .from("instagram_embeds")
+        .update({ is_favorite: !favSet.has(key) })
+        .eq("id", it.id);
+    }
     qc.invalidateQueries({ queryKey: ["user-favorites", userId] });
+    if (it.kind === "instagram") qc.invalidateQueries({ queryKey: ["embeds-all"] });
   };
 
   const sitePatch = (value: string, list: Site[]) => {
@@ -787,7 +802,7 @@ function GalleryPage() {
                   <Label>Contenido</Label>
                   <button
                     type="button"
-                    onClick={() => setFavoritesOnly((current) => !current)}
+                    onClick={toggleFavoritesFilter}
                     aria-pressed={favoritesOnly}
                     className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "text-muted-foreground hover:bg-muted"}`}
                   >
@@ -917,7 +932,7 @@ function GalleryPage() {
               type="button"
               aria-label="Filtrar favoritos"
               title={favoritesOnly ? "Mostrar todo el contenido" : "Mostrar solo favoritos"}
-              onClick={() => setFavoritesOnly((current) => !current)}
+              onClick={toggleFavoritesFilter}
               className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "border-input text-muted-foreground hover:bg-muted"}`}
             >
               <Star className={`h-4 w-4 ${favoritesOnly ? "fill-current" : ""}`} />
