@@ -173,6 +173,7 @@ function GalleryPage() {
   const [tileSize, setTileSize] = useState<TileSize>("lg");
   const [showCaption, setShowCaption] = useState(true);
   const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
+  const [favoritesOnly, setFavoritesOnly] = useState(true);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [category, setCategory] = useState("all");
@@ -379,6 +380,7 @@ function GalleryPage() {
   const filtered = useMemo(() => {
     let out = items;
     out = out.filter((it) => typeFilter.has(it.kind));
+    if (favoritesOnly) out = out.filter((it) => favSet.has(`${it.kind}:${it.id}`));
     if (category !== "all") out = out.filter((it) => it.kind === "photo" && it.category === category);
     if (tripFilter !== "all") out = out.filter((it) => it.trip_id === tripFilter);
     if (cityFilter !== "all") out = out.filter((it) => it.city_id === cityFilter);
@@ -402,18 +404,18 @@ function GalleryPage() {
     );
     else if (sort === "favorites") out = out.slice().sort((a, b) => Number(isFav(b)) - Number(isFav(a)) || dateKey(b) - dateKey(a));
     return out;
-  }, [items, typeFilter, category, tripFilter, cityFilter, siteFilter, textFilter, sort, favSet]);
+  }, [items, typeFilter, favoritesOnly, category, tripFilter, cityFilter, siteFilter, textFilter, sort, favSet]);
 
   useEffect(() => {
     if (filtered.some((i) => i.kind === "instagram")) loadInstagramScript();
   }, [filtered]);
 
   const activeFilterCount =
-    (!(typeFilter.size === 1 && typeFilter.has("photo")) ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
+    (favoritesOnly ? 1 : 0) + (!(typeFilter.size === 1 && typeFilter.has("photo")) ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
     (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
 
   const clearFilters = () => {
-    setTypeFilter(new Set(["photo"])); setCategory("all"); setTripFilter("all");
+    setFavoritesOnly(true); setTypeFilter(new Set(["photo"])); setCategory("all"); setTripFilter("all");
     setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
   };
 
@@ -782,6 +784,17 @@ function GalleryPage() {
                   <Input value={textFilter} onChange={(e) => setTextFilter(e.target.value)} placeholder="Texto, país, ciudad o sitio…" />
                 </div>
                 <div>
+                  <Label>Contenido</Label>
+                  <button
+                    type="button"
+                    onClick={() => setFavoritesOnly((current) => !current)}
+                    aria-pressed={favoritesOnly}
+                    className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "text-muted-foreground hover:bg-muted"}`}
+                  >
+                    <Star className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} /> Solo favoritos
+                  </button>
+                </div>
+                <div>
                   <Label>Tipo</Label>
                   <div className="mt-1 flex gap-1.5">
                     <button
@@ -900,6 +913,15 @@ function GalleryPage() {
               placeholder="Texto, país, ciudad o sitio…"
               className="h-9 min-w-0 flex-1 text-xs sm:w-64 sm:flex-none"
             />
+            <button
+              type="button"
+              aria-label="Filtrar favoritos"
+              title={favoritesOnly ? "Mostrar todo el contenido" : "Mostrar solo favoritos"}
+              onClick={() => setFavoritesOnly((current) => !current)}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "border-input text-muted-foreground hover:bg-muted"}`}
+            >
+              <Star className={`h-4 w-4 ${favoritesOnly ? "fill-current" : ""}`} />
+            </button>
             <button
               type="button"
               aria-label="Filtrar fotos"
