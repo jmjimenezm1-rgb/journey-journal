@@ -9,6 +9,7 @@ import {
   Camera,
   Instagram,
   Search,
+  Star,
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ type PublicPhoto = {
   country: string | null;
   city_id: string | null;
   created_at: string | null;
+  is_favorite: boolean;
 };
 
 type PublicInstagram = Omit<PublicPhoto, "kind" | "storage_path" | "category"> & {
@@ -77,7 +79,7 @@ async function fetchPublicPhotos(queryText: string, matchingCityIds: string[]) {
   while (true) {
     let request = supabase
       .from("photos")
-      .select("id,storage_path,caption,category,site_name,city_name,country,city_id,created_at")
+      .select("id,storage_path,caption,category,site_name,city_name,country,city_id,created_at,is_favorite")
       .eq("visibility", "public");
     if (queryText) {
       const filters = [
@@ -119,7 +121,7 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
     }
     const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
     if (error) throw error;
-    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const }));
+    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const, is_favorite: false }));
     result.push(...page);
     if (page.length < PUBLIC_PAGE_SIZE) break;
     from += PUBLIC_PAGE_SIZE;
@@ -131,6 +133,7 @@ function PublicGalleryPage() {
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("country");
   const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo"]));
+  const [favoritesOnly, setFavoritesOnly] = useState(true);
 
   const { data: cities, isLoading: isLoadingCities } = useQuery({
     queryKey: ["public-gallery-cities"],
@@ -205,7 +208,7 @@ function PublicGalleryPage() {
   };
 
   const visibleItems = useMemo(() => {
-    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind)).map((item) => {
+    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind) && (!favoritesOnly || (item.kind === "photo" && item.is_favorite))).map((item) => {
       const city = item.city_id ? cityMap.get(item.city_id) : undefined;
 
       const resolvedCityName =
@@ -274,7 +277,7 @@ function PublicGalleryPage() {
         )
       );
     });
-  }, [items, cityMap, sortBy, typeFilter]);
+  }, [items, cityMap, sortBy, typeFilter, favoritesOnly]);
 
   const isLoading = isLoadingItems || isLoadingCities;
 
@@ -332,6 +335,15 @@ function PublicGalleryPage() {
           </Select>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly((current) => !current)}
+              aria-pressed={favoritesOnly}
+              title={favoritesOnly ? "Mostrar todo el contenido público" : "Mostrar solo fotografías favoritas"}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              <Star className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} /> Favoritos
+            </button>
             <button
               type="button"
               onClick={() => toggleTypeFilter("photo")}
