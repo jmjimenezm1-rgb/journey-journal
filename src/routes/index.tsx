@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import { Camera, MapPin, Globe2, Plane } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Camera, MapPin, Globe2, Plane, Maximize2, Minimize2, X } from "lucide-react";
+import { useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
@@ -8,6 +10,8 @@ import bgMap from "@/assets/paises.jpg";
 import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const Route = createFileRoute("/")({
@@ -23,6 +27,26 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [mediaMaximized, setMediaMaximized] = useState(false);
+  const { data: homeMedia } = useQuery({
+    queryKey: ["home-media-visible"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("home_media")
+        .select("id,storage_path,media_type")
+        .eq("show_on_home", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const homeMediaUrl = homeMedia
+    ? supabase.storage.from("home-media").getPublicUrl(homeMedia.storage_path).data.publicUrl
+    : null;
+
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -56,9 +80,47 @@ function Index() {
             <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
             </Button>
+            {homeMedia && homeMediaUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => { setMediaMaximized(false); setMediaOpen(true); }}
+                className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream"
+              >
+                Ver contenido destacado
+              </Button>
+            )}
           </div>
         </div>
       </section>
+
+      {homeMedia && homeMediaUrl && (
+        <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
+          <DialogContent className={mediaMaximized ? "h-screen w-screen max-w-none rounded-none p-4" : "max-w-5xl"}>
+            <DialogHeader className="flex-row items-center justify-between pr-8 text-left">
+              <DialogTitle>Contenido destacado</DialogTitle>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="icon" onClick={() => setMediaMaximized((current) => !current)} aria-label={mediaMaximized ? "Salir de pantalla completa" : "Ver a pantalla completa"}>
+                  {mediaMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </Button>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label="Cerrar">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </DialogClose>
+              </div>
+            </DialogHeader>
+            <div className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}>
+              {homeMedia.media_type === "video" ? (
+                <video src={homeMediaUrl} controls autoPlay className="max-h-full max-w-full" />
+              ) : (
+                <img src={homeMediaUrl} alt="Contenido destacado" className="max-h-full max-w-full object-contain" />
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <section className="container mx-auto px-6 py-24 md:py-32">
         <div className="mx-auto max-w-2xl text-center">
