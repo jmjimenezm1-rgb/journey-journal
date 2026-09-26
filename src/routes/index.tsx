@@ -71,7 +71,7 @@ function Index() {
           height={1080}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
-        <div className="relative z-10 container mx-auto flex h-full flex-col justify-end px-6 pb-24 md:pb-32">
+        <div className="relative z-10 container mx-auto flex h-full flex-col justify-start px-6 pb-24 pt-28 md:justify-end md:pb-32 md:pt-0">
           <p className="mb-4 inline-block w-fit rounded-full border border-cream/30 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.2em] text-cream/90 backdrop-blur">
             Diario de viajes · Edición 2026
           </p>
@@ -91,9 +91,6 @@ function Index() {
             </Button>
             <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-cover bg-center text-cream hover:bg-cover hover:bg-center hover:text-cream" style={{ backgroundImage: `linear-gradient(rgba(18, 35, 35, 0.62), rgba(18, 35, 35, 0.62)), url(${bgPlaces})` }}>
-              <Link to="/explore/essential-places"><Landmark className="h-4 w-4" /> Lugares imprescindibles</Link>
             </Button>
             {homeMedia && homeMediaUrl && (
               <Button
