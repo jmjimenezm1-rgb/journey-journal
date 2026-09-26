@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plane, MapPin, Camera, Globe2, Map as MapIcon, Sparkles } from "lucide-react";
+import { Plane, MapPin, Camera, Globe2, Landmark, Map as MapIcon, Sparkles } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 import bgTrips from "@/assets/viajes.jpg";
@@ -9,6 +9,7 @@ import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
 import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
+import bgPlaces from "@/assets/lugares.jpg";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
@@ -137,6 +138,7 @@ function Dashboard() {
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" bg={bgCities} />
         <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/countries" bg={bgMap} />
         <Stat icon={Camera} label="Mis imagenes" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
+        <Stat icon={Landmark} label="Lugares imprescindibles" value="" to="/essential-places" bg={bgPlaces} />
         <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />
       </div>
 
