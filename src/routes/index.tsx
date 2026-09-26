@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, MapPin, Globe2, Plane, Maximize2, Minimize2, X } from "lucide-react";
+import { Camera, MapPin, Globe2, Plane, Landmark, Maximize2, Minimize2, X } from "lucide-react";
 import { useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
@@ -9,6 +9,7 @@ import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
 import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
+import bgPlaces from "@/assets/lugares.jpg";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -90,6 +91,9 @@ function Index() {
             </Button>
             <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-cover bg-center text-cream hover:bg-cover hover:bg-center hover:text-cream" style={{ backgroundImage: `linear-gradient(rgba(18, 35, 35, 0.62), rgba(18, 35, 35, 0.62)), url(${bgPlaces})` }}>
+              <Link to="/explore/essential-places"><Landmark className="h-4 w-4" /> Lugares imprescindibles</Link>
             </Button>
             {homeMedia && homeMediaUrl && (
               <Button
