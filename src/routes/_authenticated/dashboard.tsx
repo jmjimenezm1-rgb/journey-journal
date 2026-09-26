@@ -51,12 +51,13 @@ function Dashboard() {
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { trips: 0, cities: 0, photos: 0, countries: 0, rutas: "" };
-      const [trips, cities, photos, instagram] = await Promise.all([
+      if (!user) return { trips: 0, cities: 0, photos: 0, countries: 0, places: 0, rutas: "" };
+      const [trips, cities, photos, instagram, places] = await Promise.all([
         supabase.from("trips").select("id, countries", { count: "exact" }).eq("user_id", user.id),
         supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("places").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("relevance", "imprescindible").eq("rating", 5),
       ]);
       const countries = new Set<string>();
       (trips.data ?? []).forEach((t: any) => (t.countries ?? []).forEach((c: string) => countries.add(c)));
@@ -66,6 +67,7 @@ function Dashboard() {
         cities: cities.count ?? 0,
         photos: (photos.count ?? 0) + (instagram.count ?? 0),
         countries: countries.size,
+        places: places.count ?? 0,
         rutas,
       };
     },
@@ -133,12 +135,12 @@ function Dashboard() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" >
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/countries" bg={bgMap} />
         <Stat icon={Plane} label="Viajes" value={stats?.trips ?? 0} to="/trips" bg={bgTrips} />
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" bg={bgCities} />
-        <Stat icon={Globe2} label="Países" value={stats?.countries ?? 0} to="/countries" bg={bgMap} />
+        <Stat icon={Landmark} label="Lugares imprescindibles" value={stats?.places ?? 0} to="/essential-places" bg={bgPlaces} />
         <Stat icon={Camera} label="Mis imagenes" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
-        <Stat icon={Landmark} label="Lugares imprescindibles" value="" to="/essential-places" bg={bgPlaces} />
         <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />
       </div>
 
