@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella, X } from "lucide-react";
+import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
 
 type EssentialPlacesPageProps = { publicMode: boolean };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
@@ -267,23 +267,26 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
   const galleryPath = publicMode ? "/explore/gallery" : "/gallery";
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="bg-ink">
-        <div className="container mx-auto px-6 pb-12 pt-28">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
-            {publicMode ? "Explora" : "Tu atlas"}
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
-            Lugares imprescindibles
-          </h1>
-          <p className="mt-3 max-w-2xl text-cream/75">
-            Los lugares que merece la pena no perderse, ordenados por tus viajes y ciudades.
-          </p>
+    <div className={publicMode ? "min-h-screen bg-background" : "space-y-8"}>
+      {publicMode ? (
+        <div className="bg-ink">
+          <div className="container mx-auto px-6 pb-12 pt-28">
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
+            <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">Lugares imprescindibles</h1>
+            <p className="mt-3 max-w-2xl text-cream/75">Los lugares que merece la pena no perderse, ordenados por tus viajes y ciudades.</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
+            <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Lugares imprescindibles</h1>
+          </div>
+        </div>
+      )}
       <main className="container mx-auto px-6 py-10">
-        <div className="mb-8 grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-2 lg:grid-cols-6">
-          <div className="relative lg:col-span-2">
+        <div className="mb-8 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:flex-row md:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={text}
@@ -385,7 +388,6 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
             cityPath={publicCityPath(selected.city.id)}
             tripPath={publicTripPath}
             galleryPath={galleryPath}
-            onClose={() => setSelected(null)}
           />
         )}
       </Dialog>
@@ -464,14 +466,12 @@ function PlaceDetail({
   cityPath,
   tripPath,
   galleryPath,
-  onClose,
 }: {
   card: PlaceCard;
   publicMode: boolean;
   cityPath: string;
   tripPath: (id: string) => string;
   galleryPath: string;
-  onClose: () => void;
 }) {
   const cityPoint: MapPoint = {
     id: card.city.id,
@@ -608,9 +608,6 @@ function PlaceDetail({
           </div>
         </div>
       </div>
-      <Button type="button" variant="ghost" onClick={onClose} className="absolute right-12 top-4">
-        <X className="h-4 w-4" /> Cerrar
-      </Button>
     </DialogContent>
   );
 }
