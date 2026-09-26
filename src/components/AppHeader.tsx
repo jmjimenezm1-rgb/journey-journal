@@ -1,9 +1,11 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, LogOut, Shield, UserRound, Settings } from "lucide-react";
+import { Compass, BookOpen, LogOut, Shield, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
 
 const NAV = [
@@ -18,8 +20,17 @@ const NAV = [
 ] as const;
 
 export function AppHeader() {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [displayTarget, setDisplayTarget] = useState<"web" | "mobile">("web");
   const navigate = useNavigate();
   const router = useRouter();
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const updateTarget = () => setDisplayTarget(mediaQuery.matches ? "mobile" : "web");
+    updateTarget();
+    mediaQuery.addEventListener("change", updateTarget);
+    return () => mediaQuery.removeEventListener("change", updateTarget);
+  }, []);
   const { data: isAdmin } = useQuery({
     queryKey: ["is-admin"],
     queryFn: async () => {
@@ -33,6 +44,21 @@ export function AppHeader() {
     queryKey: ["pending-access-requests-count", isAdmin],
     enabled: Boolean(isAdmin),
     queryFn: async () => (await supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")).count ?? 0,
+  });
+  const { data: guideMedia } = useQuery({
+    queryKey: ["home-media-guide", displayTarget],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("home_media")
+        .select("id,storage_path,media_type,display_target")
+        .eq("show_on_home", true)
+        .in("display_target", [displayTarget, "both"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
   });
   const logout = async () => {
     await supabase.auth.signOut();
@@ -78,6 +104,17 @@ export function AppHeader() {
           >
             <UserRound className="h-4 w-4" />
           </Link>
+          {guideMedia && (
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Abrir guía"
+              title="Abrir guía"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+          )}
           {isAdmin && (
             <Link
               to="/authorization"
@@ -93,6 +130,22 @@ export function AppHeader() {
           </Button>
         </div>
       </div>
+      {guideMedia && (
+        <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
+          <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Guía</DialogTitle>
+            </DialogHeader>
+            <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
+              {guideMedia.media_type === "video" ? (
+                <video src={supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl} controls className="max-h-[75vh] max-w-full" />
+              ) : (
+                <img src={supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl} alt="Guía" className="max-h-[75vh] max-w-full object-contain" />
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </header>
   );
 }
