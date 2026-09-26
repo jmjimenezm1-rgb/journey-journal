@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, BookOpen, LogOut, Shield, UserRound, Settings } from "lucide-react";
+import { Compass, BookOpen, LogOut, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -40,24 +40,19 @@ export function AppHeader() {
       return !!data;
     },
   });
-  const { data: pendingCount = 0 } = useQuery({
-    queryKey: ["pending-access-requests-count", isAdmin],
-    enabled: Boolean(isAdmin),
-    queryFn: async () => (await supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")).count ?? 0,
-  });
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide", displayTarget],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type,display_target")
+        .select("id,storage_path,media_type,display_target,created_at")
         .eq("show_on_home", true)
-        .in("display_target", [displayTarget, "both"])
         .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(2);
       if (error) throw error;
-      return data;
+      const items = data ?? [];
+      const matching = items.filter((item) => item.display_target === displayTarget || item.display_target === "both");
+      return matching[0] ?? (items.length === 1 ? items[0] : null);
     },
   });
   const logout = async () => {
@@ -87,13 +82,6 @@ export function AppHeader() {
               {n.label}
             </Link>
           ))}
-          {isAdmin && (
-            <>
-              <Link to="/admin" className="ml-1 inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/15">
-                <Shield className="h-3.5 w-3.5" /> Admin
-              </Link>
-            </>
-          )}
         </nav>
         <div className="flex items-center gap-1">
           <Link
@@ -117,10 +105,10 @@ export function AppHeader() {
           )}
           {isAdmin && (
             <Link
-              to="/authorization"
-              aria-label="Solicitudes de autorización"
-              title="Solicitudes de autorización"
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition hover:bg-secondary ${pendingCount > 0 ? "border-red-400 text-red-500" : "border-input text-primary"}`}
+              to="/admin"
+              aria-label="Administración"
+              title="Administración"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
             >
               <Settings className="h-4 w-4" />
             </Link>
