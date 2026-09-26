@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, MapPin, Globe2, Plane, Landmark, Maximize2, Minimize2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
@@ -28,16 +28,25 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const [displayTarget, setDisplayTarget] = useState<"web" | "mobile">("web");
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaMaximized, setMediaMaximized] = useState(false);
   const [mediaButtonRipple, setMediaButtonRipple] = useState(0);
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const updateTarget = () => setDisplayTarget(mediaQuery.matches ? "mobile" : "web");
+    updateTarget();
+    mediaQuery.addEventListener("change", updateTarget);
+    return () => mediaQuery.removeEventListener("change", updateTarget);
+  }, []);
   const { data: homeMedia } = useQuery({
-    queryKey: ["home-media-visible"],
+    queryKey: ["home-media-visible", displayTarget],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type")
+        .select("id,storage_path,media_type,display_target")
         .eq("show_on_home", true)
+        .in("display_target", [displayTarget, "both"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
