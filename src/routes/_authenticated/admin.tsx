@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video } from "lucide-react";
+import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [showOnHome, setShowOnHome] = useState(false);
+  const [displayTarget, setDisplayTarget] = useState<"web" | "mobile" | "both">("both");
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const { data: stats } = useQuery({
@@ -57,7 +58,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type,show_on_home,created_at")
+        .select("id,storage_path,media_type,show_on_home,display_target,created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
@@ -100,12 +101,14 @@ function AdminPage() {
         storage_path: storagePath,
         media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
         show_on_home: showOnHome,
+        display_target: displayTarget,
         created_by: user.id,
       });
       if (insertError) throw insertError;
 
       setMediaFile(null);
       setShowOnHome(false);
+      setDisplayTarget("both");
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
       toast.success("Contenido guardado correctamente.");
@@ -114,6 +117,26 @@ function AdminPage() {
     } finally {
       setUploadingMedia(false);
     }
+  };
+
+  const setHomeMediaTarget = async (id: string, target: "web" | "mobile" | "both") => {
+    const { error } = await supabase.from("home_media").update({ display_target: target }).eq("id", id);
+    if (error) toast.error(error.message);
+    else queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+  };
+
+  const deleteHomeMedia = async (media: { id: string; storage_path: string }) => {
+    if (!window.confirm("¿Borrar este contenido de la pantalla de inicio?")) return;
+    const { error: rowError } = await supabase.from("home_media").delete().eq("id", media.id);
+    if (rowError) {
+      toast.error(rowError.message);
+      return;
+    }
+    const { error: fileError } = await supabase.storage.from("home-media").remove([media.storage_path]);
+    if (fileError) toast.warning("El registro se borró, pero no se pudo borrar el archivo almacenado.");
+    else toast.success("Contenido borrado.");
+    queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+    queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
   };
 
   const setHomeMediaVisibility = async (id: string, visible: boolean) => {
@@ -202,6 +225,14 @@ function AdminPage() {
             <input type="checkbox" checked={showOnHome} onChange={(event) => setShowOnHome(event.target.checked)} />
             Mostrar en Pantalla de inicio
           </label>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            Mostrar en
+            <select value={displayTarget} onChange={(event) => setDisplayTarget(event.target.value as "web" | "mobile" | "both")} className="rounded-md border border-input bg-background px-2 py-1 text-sm">
+              <option value="both">Web y móvil</option>
+              <option value="web">Solo web</option>
+              <option value="mobile">Solo móvil</option>
+            </select>
+          </label>
           <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
             <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
           </Button>
@@ -210,15 +241,28 @@ function AdminPage() {
         {homeMedia && homeMedia.length > 0 && (
           <div className="mt-6 divide-y divide-border rounded-xl border border-border">
             {homeMedia.slice(0, 10).map((media) => (
-              <div key={media.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+              <div key={media.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
                 <span className="flex min-w-0 items-center gap-2">
                   {media.media_type === "video" ? <Video className="h-4 w-4 shrink-0 text-primary" /> : <ImageIcon className="h-4 w-4 shrink-0 text-primary" />}
                   <span className="truncate">{new Date(media.created_at).toLocaleString()}</span>
                 </span>
-                <label className="flex shrink-0 items-center gap-2 text-xs">
-                  <input type="checkbox" checked={media.show_on_home} onChange={(event) => setHomeMediaVisibility(media.id, event.target.checked)} />
-                  Mostrar
-                </label>
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={media.show_on_home} onChange={(event) => setHomeMediaVisibility(media.id, event.target.checked)} />
+                    Mostrar
+                  </label>
+                  <label className="flex items-center gap-2">
+                    Destino
+                    <select value={media.display_target ?? "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.value as "web" | "mobile" | "both")} className="rounded-md border border-input bg-background px-2 py-1">
+                      <option value="both">Web y móvil</option>
+                      <option value="web">Solo web</option>
+                      <option value="mobile">Solo móvil</option>
+                    </select>
+                  </label>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => deleteHomeMedia(media)} aria-label="Borrar contenido" title="Borrar contenido">
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
