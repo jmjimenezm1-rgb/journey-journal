@@ -72,6 +72,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          display_target: string
           id: string
           media_type: string
           show_on_home: boolean
@@ -81,6 +82,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          display_target?: string
           id?: string
           media_type: string
           show_on_home?: boolean
@@ -90,6 +92,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          display_target?: string
           id?: string
           media_type?: string
           show_on_home?: boolean
