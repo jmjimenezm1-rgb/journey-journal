@@ -511,6 +511,9 @@ function GalleryPage() {
   };
 
   const openLightbox = (it: Item) => {
+    // Los lugares pueden haberse creado desde otra pantalla mientras la galería
+    // seguía montada. Fuerza la actualización antes de usar el selector del editor.
+    void qc.refetchQueries({ queryKey: ["sites-all"], type: "active" });
     setLightbox(it);
     setEditingCaption(it.caption ?? "");
     setEditingCountry(it.country ?? "");
@@ -915,7 +918,7 @@ function GalleryPage() {
             </>
           )}
           <IconAction icon={InstagramUploadIcon} label="Añadir post" onClick={() => setInstaOpen((v) => !v)} active={instaOpen} />
-          <IconAction icon={PhotoUploadIcon} label="Datos de subida" onClick={() => setUploadOpen((v) => !v)} active={uploadOpen} />
+          <IconAction icon={PhotoUploadIcon} label="Datos de subida" onClick={() => { void qc.refetchQueries({ queryKey: ["sites-all"], type: "active" }); setUploadOpen((v) => !v); }} active={uploadOpen} />
           <input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelUpload} />
           <IconAction icon={ArrowUpFromLine} label="Importar posts de Instagram (Excel)" onClick={() => excelRef.current?.click()} />
           <IconAction icon={Download} label="Exportar Excel" onClick={() => setExportOpen(true)} />
