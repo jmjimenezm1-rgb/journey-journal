@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Camera, ExternalLink, Landmark, MapPin, Search, X } from "lucide-react";
+import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella, X } from "lucide-react";
 
 type EssentialPlacesPageProps = { publicMode: boolean };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
@@ -71,10 +71,10 @@ function chooseMedia(
 export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [text, setText] = useState("");
-  const [country, setCountry] = useState("all");
-  const [cityId, setCityId] = useState("all");
-  const [tripId, setTripId] = useState("all");
-  const [year, setYear] = useState("all");
+  const [country] = useState("all");
+  const [cityId] = useState("all");
+  const [tripId] = useState("all");
+  const [year] = useState("all");
   const [sort, setSort] = useState("country");
 
   const { data: userId } = useQuery({
@@ -101,6 +101,7 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
         .from("places")
         .select("*")
         .eq("relevance", "imprescindible")
+        .eq("rating", 5)
         .in("city_id", cityIds);
       if (publicMode) placeQuery = placeQuery.eq("visibility", "public");
       else if (userId) placeQuery = placeQuery.eq("user_id", userId);
@@ -237,6 +238,7 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
           card.place.name,
           card.city.name,
           card.city.country,
+          card.year,
           ...card.trips.map((t) => t.name),
         ].some((v) =>
           String(v ?? "")
@@ -290,8 +292,8 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               className="pl-9"
             />
           </div>
-          <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger>
+          <Select value={country} onValueChange={() => {}}>
+            <SelectTrigger className="hidden">
               <SelectValue placeholder="País" />
             </SelectTrigger>
             <SelectContent>
@@ -303,8 +305,8 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               ))}
             </SelectContent>
           </Select>
-          <Select value={cityId} onValueChange={setCityId}>
-            <SelectTrigger>
+          <Select value={cityId} onValueChange={() => {}}>
+            <SelectTrigger className="hidden">
               <SelectValue placeholder="Ciudad" />
             </SelectTrigger>
             <SelectContent>
@@ -316,8 +318,8 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               ))}
             </SelectContent>
           </Select>
-          <Select value={tripId} onValueChange={setTripId}>
-            <SelectTrigger>
+          <Select value={tripId} onValueChange={() => {}}>
+            <SelectTrigger className="hidden">
               <SelectValue placeholder="Viaje" />
             </SelectTrigger>
             <SelectContent>
@@ -329,8 +331,8 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               ))}
             </SelectContent>
           </Select>
-          <Select value={year} onValueChange={setYear}>
-            <SelectTrigger>
+          <Select value={year} onValueChange={() => {}}>
+            <SelectTrigger className="hidden">
               <SelectValue placeholder="Año" />
             </SelectTrigger>
             <SelectContent>
@@ -441,6 +443,21 @@ function EssentialPlaceCard({
   );
 }
 
+function categoryIcon(category: string | null | undefined) {
+  const Icon = {
+    monument: Landmark,
+    museum: Landmark,
+    viewpoint: Eye,
+    park: Trees,
+    beach: Umbrella,
+    market: Store,
+    nightlife: MoonStar,
+    shop: Store,
+    experience: Sparkles,
+  }[category ?? ""];
+  return Icon ? <Icon className="h-5 w-5" aria-label={category ?? undefined} /> : null;
+}
+
 function PlaceDetail({
   card,
   publicMode,
@@ -471,6 +488,11 @@ function PlaceDetail({
           lng: Number(card.place.lng),
         }
       : null;
+  const cityMapPoints = Number.isFinite(cityPoint.lat) && Number.isFinite(cityPoint.lng)
+    ? [cityPoint, ...(placePoint ? [placePoint] : [])]
+    : placePoint
+      ? [placePoint]
+      : [];
   const gallerySearch = {
     trip: undefined,
     city: card.city.id,
@@ -488,6 +510,10 @@ function PlaceDetail({
             <MapPin className="h-4 w-4 text-primary" />
             {card.city.name} · {card.city.country}
           </p>
+          <div className="mt-4 flex items-center gap-3 text-primary">
+            {categoryIcon(card.place.category)}
+            {card.place.visited && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />}
+          </div>
           {card.place.description && (
             <p className="mt-5 leading-relaxed text-foreground/85">{card.place.description}</p>
           )}
@@ -506,6 +532,13 @@ function PlaceDetail({
               <Button asChild variant="outline" size="sm">
                 <a href={card.place.google_maps_url} target="_blank" rel="noreferrer">
                   <ExternalLink className="h-4 w-4" /> Google Maps
+                </a>
+              </Button>
+            )}
+            {card.place.website && (
+              <Button asChild variant="outline" size="sm">
+                <a href={card.place.website} target="_blank" rel="noreferrer">
+                  <ExternalLink className="h-4 w-4" /> Sitio web
                 </a>
               </Button>
             )}
@@ -560,9 +593,9 @@ function PlaceDetail({
             <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
               Lugar en la ciudad
             </p>
-            {placePoint ? (
+            {cityMapPoints.length > 0 ? (
               <PointsMap
-                points={[placePoint]}
+                points={cityMapPoints}
                 zoom={14}
                 fitToPoints={false}
                 className="h-48 w-full border border-border"
