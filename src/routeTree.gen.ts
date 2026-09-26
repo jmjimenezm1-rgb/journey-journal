@@ -15,10 +15,12 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExploreMapRouteImport } from './routes/explore.map'
 import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
+import { Route as ExploreEssentialPlacesRouteImport } from './routes/explore.essential-places'
 import { Route as AuthenticatedTripGeneratorRouteImport } from './routes/_authenticated/trip-generator'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
 import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
+import { Route as AuthenticatedEssentialPlacesRouteImport } from './routes/_authenticated/essential-places'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAuthorizationRouteImport } from './routes/_authenticated/authorization'
 import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
@@ -71,6 +73,11 @@ const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
   path: '/explore/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExploreEssentialPlacesRoute = ExploreEssentialPlacesRouteImport.update({
+  id: '/explore/essential-places',
+  path: '/explore/essential-places',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedTripGeneratorRoute =
   AuthenticatedTripGeneratorRouteImport.update({
     id: '/trip-generator',
@@ -92,6 +99,12 @@ const AuthenticatedGalleryRoute = AuthenticatedGalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEssentialPlacesRoute =
+  AuthenticatedEssentialPlacesRouteImport.update({
+    id: '/essential-places',
+    path: '/essential-places',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -220,10 +233,12 @@ export interface FileRoutesByFullPath {
   '/ai-hub': typeof AuthenticatedAiHubRoute
   '/authorization': typeof AuthenticatedAuthorizationRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/essential-places': typeof AuthenticatedEssentialPlacesRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trip-generator': typeof AuthenticatedTripGeneratorRoute
+  '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -253,10 +268,12 @@ export interface FileRoutesByTo {
   '/ai-hub': typeof AuthenticatedAiHubRoute
   '/authorization': typeof AuthenticatedAuthorizationRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/essential-places': typeof AuthenticatedEssentialPlacesRoute
   '/gallery': typeof AuthenticatedGalleryRoute
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trip-generator': typeof AuthenticatedTripGeneratorRoute
+  '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -287,10 +304,12 @@ export interface FileRoutesById {
   '/_authenticated/ai-hub': typeof AuthenticatedAiHubRoute
   '/_authenticated/authorization': typeof AuthenticatedAuthorizationRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/essential-places': typeof AuthenticatedEssentialPlacesRoute
   '/_authenticated/gallery': typeof AuthenticatedGalleryRoute
   '/_authenticated/map': typeof AuthenticatedMapRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/trip-generator': typeof AuthenticatedTripGeneratorRoute
+  '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
@@ -322,10 +341,12 @@ export interface FileRouteTypes {
     | '/ai-hub'
     | '/authorization'
     | '/dashboard'
+    | '/essential-places'
     | '/gallery'
     | '/map'
     | '/profile'
     | '/trip-generator'
+    | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
@@ -355,10 +376,12 @@ export interface FileRouteTypes {
     | '/ai-hub'
     | '/authorization'
     | '/dashboard'
+    | '/essential-places'
     | '/gallery'
     | '/map'
     | '/profile'
     | '/trip-generator'
+    | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
     | '/cities/$id'
@@ -388,10 +411,12 @@ export interface FileRouteTypes {
     | '/_authenticated/ai-hub'
     | '/_authenticated/authorization'
     | '/_authenticated/dashboard'
+    | '/_authenticated/essential-places'
     | '/_authenticated/gallery'
     | '/_authenticated/map'
     | '/_authenticated/profile'
     | '/_authenticated/trip-generator'
+    | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
     | '/_authenticated/cities/$id'
@@ -419,6 +444,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   CurrentTripRoute: typeof CurrentTripRoute
   LoginRoute: typeof LoginRoute
+  ExploreEssentialPlacesRoute: typeof ExploreEssentialPlacesRoute
   ExploreGalleryRoute: typeof ExploreGalleryRoute
   ExploreMapRoute: typeof ExploreMapRoute
   ApiAiGenerateRoute: typeof ApiAiGenerateRoute
@@ -474,6 +500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreGalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore/essential-places': {
+      id: '/explore/essential-places'
+      path: '/explore/essential-places'
+      fullPath: '/explore/essential-places'
+      preLoaderRoute: typeof ExploreEssentialPlacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/trip-generator': {
       id: '/_authenticated/trip-generator'
       path: '/trip-generator'
@@ -500,6 +533,13 @@ declare module '@tanstack/react-router' {
       path: '/gallery'
       fullPath: '/gallery'
       preLoaderRoute: typeof AuthenticatedGalleryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/essential-places': {
+      id: '/_authenticated/essential-places'
+      path: '/essential-places'
+      fullPath: '/essential-places'
+      preLoaderRoute: typeof AuthenticatedEssentialPlacesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -682,6 +722,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAiHubRoute: typeof AuthenticatedAiHubRoute
   AuthenticatedAuthorizationRoute: typeof AuthenticatedAuthorizationRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEssentialPlacesRoute: typeof AuthenticatedEssentialPlacesRoute
   AuthenticatedGalleryRoute: typeof AuthenticatedGalleryRoute
   AuthenticatedMapRoute: typeof AuthenticatedMapRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -702,6 +743,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAiHubRoute: AuthenticatedAiHubRoute,
   AuthenticatedAuthorizationRoute: AuthenticatedAuthorizationRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEssentialPlacesRoute: AuthenticatedEssentialPlacesRoute,
   AuthenticatedGalleryRoute: AuthenticatedGalleryRoute,
   AuthenticatedMapRoute: AuthenticatedMapRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
@@ -726,6 +768,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   CurrentTripRoute: CurrentTripRoute,
   LoginRoute: LoginRoute,
+  ExploreEssentialPlacesRoute: ExploreEssentialPlacesRoute,
   ExploreGalleryRoute: ExploreGalleryRoute,
   ExploreMapRoute: ExploreMapRoute,
   ApiAiGenerateRoute: ApiAiGenerateRoute,
@@ -739,13 +782,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
