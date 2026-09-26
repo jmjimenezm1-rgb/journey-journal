@@ -73,6 +73,7 @@ export type Database = {
           created_at: string
           created_by: string
           display_target: string
+          button_pulse: boolean
           id: string
           media_type: string
           show_on_home: boolean
@@ -83,6 +84,7 @@ export type Database = {
           created_at?: string
           created_by: string
           display_target?: string
+          button_pulse?: boolean
           id?: string
           media_type: string
           show_on_home?: boolean
@@ -93,6 +95,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           display_target?: string
+          button_pulse?: boolean
           id?: string
           media_type?: string
           show_on_home?: boolean
