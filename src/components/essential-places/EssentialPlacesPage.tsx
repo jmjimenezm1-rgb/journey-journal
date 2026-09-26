@@ -285,8 +285,8 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
         </div>
       )}
       <main className="container mx-auto px-6 py-10">
-        <div className="mb-8 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
+        <div className="mb-8 grid w-full grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] md:items-center">
+          <div className="relative min-w-0 w-full">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={text}
@@ -295,6 +295,7 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               className="pl-9"
             />
           </div>
+          {false && <>
           <Select value={country} onValueChange={() => {}}>
             <SelectTrigger className="hidden">
               <SelectValue placeholder="País" />
@@ -347,8 +348,9 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
               ))}
             </SelectContent>
           </Select>
+          </>}
           <Select value={sort} onValueChange={setSort}>
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue placeholder="Ordenar" />
             </SelectTrigger>
             <SelectContent>
