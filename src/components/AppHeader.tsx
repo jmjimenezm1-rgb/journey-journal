@@ -7,12 +7,13 @@ import { useQuery } from "@tanstack/react-query";
 import { BackButton } from "@/components/BackButton";
 
 const NAV = [
+  { to: "/countries", label: "Países" },
   { to: "/trips", label: "Viajes" },
   { to: "/cities", label: "Ciudades" },
-  { to: "/map", label: "Mapa" },
-  { to: "/countries", label: "Países" },
+  { to: "/essential-places", label: "Lugares" },
   { to: "/gallery", label: "Galería" },
   { to: "/trip-generator", label: "Generador IA" },
+  { to: "/map", label: "Mapa" },
   { to: "/ai-hub", label: "AI Hub" },
 ] as const;
 
