@@ -23,6 +23,10 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/explore/gallery")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q : undefined,
+    site: typeof search.site === "string" ? search.site : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Galería pública · Atlas" }],
   }),
@@ -48,6 +52,8 @@ type PublicPhoto = {
   city_name: string | null;
   country: string | null;
   city_id: string | null;
+  site_id: string | null;
+  site_type: string | null;
   created_at: string | null;
   is_favorite: boolean;
 };
@@ -79,7 +85,7 @@ async function fetchPublicPhotos(queryText: string, matchingCityIds: string[]) {
   while (true) {
     let request = supabase
       .from("photos")
-      .select("id,storage_path,caption,category,site_name,city_name,country,city_id,created_at,is_favorite")
+      .select("id,storage_path,caption,category,site_name,city_name,country,city_id,site_id,site_type,created_at,is_favorite")
       .eq("visibility", "public");
     if (queryText) {
       const filters = [
@@ -107,7 +113,7 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
   while (true) {
     let request = supabase
       .from("instagram_embeds")
-      .select("id,url,caption,site_name,city_name,country,city_id,created_at,is_favorite")
+      .select("id,url,caption,site_name,city_name,country,city_id,site_id,site_type,created_at,is_favorite")
       .eq("visibility", "public");
     if (queryText) {
       const filters = [
@@ -130,7 +136,8 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
 }
 
 function PublicGalleryPage() {
-  const [query, setQuery] = useState("");
+  const search = Route.useSearch();
+  const [query, setQuery] = useState(search.q ?? "");
   const [sortBy, setSortBy] = useState<SortBy>("country");
   const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo", "instagram"]));
   const [favoritesOnly, setFavoritesOnly] = useState(true);
@@ -159,7 +166,7 @@ function PublicGalleryPage() {
   }, [cities]);
 
   const { data: items, isLoading: isLoadingItems } = useQuery({
-    queryKey: ["public-gallery-items", query, favoritesOnly],
+    queryKey: ["public-gallery-items", query, favoritesOnly, search.site],
     queryFn: async () => {
       const q = normalizeSearchText(query);
 
@@ -215,7 +222,8 @@ function PublicGalleryPage() {
   };
 
   const visibleItems = useMemo(() => {
-    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind) && (!favoritesOnly || item.is_favorite)).map((item) => {
+    const siteFilter = search.site?.match(/^([^:]+):(.+)$/);
+    const enrichedItems: Array<PublicItem & { resolved_city_name: string | null; resolved_country: string | null }> = (items ?? []).filter((item) => typeFilter.has(item.kind) && (!favoritesOnly || item.is_favorite) && (!siteFilter || (item.site_type === siteFilter[1] && item.site_id === siteFilter[2]))).map((item) => {
       const city = item.city_id ? cityMap.get(item.city_id) : undefined;
 
       const resolvedCityName =
@@ -284,7 +292,7 @@ function PublicGalleryPage() {
         )
       );
     });
-  }, [items, cityMap, sortBy, typeFilter, favoritesOnly]);
+  }, [items, cityMap, sortBy, typeFilter, favoritesOnly, search.site]);
 
   const isLoading = isLoadingItems || isLoadingCities;
 
