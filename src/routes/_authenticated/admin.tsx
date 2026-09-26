@@ -21,7 +21,9 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [showOnHome, setShowOnHome] = useState(false);
-  const [displayTarget, setDisplayTarget] = useState<"web" | "mobile" | "both">("both");
+  const [showOnWeb, setShowOnWeb] = useState(true);
+  const [showOnMobile, setShowOnMobile] = useState(true);
+  const [buttonPulse, setButtonPulse] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const { data: stats } = useQuery({
@@ -45,11 +47,24 @@ function AdminPage() {
   const { data: recent } = useQuery({
     queryKey: ["admin-recent"],
     queryFn: async () => {
-      const [trips, users] = await Promise.all([
-        supabase.from("trips").select("id,name,status,created_at,user_id").order("created_at", { ascending: false }).limit(10),
-        supabase.from("profiles").select("id,display_name,country,created_at").order("created_at", { ascending: false }).limit(10),
-      ]);
-      return { trips: trips.data ?? [], users: users.data ?? [] };
+      const { data, error } = await supabase.from("trips").select("id,name,status,created_at,user_id").order("created_at", { ascending: false }).limit(10);
+      if (error) throw error;
+      return { trips: data ?? [] };
+    },
+  });
+
+  const { data: allUsers } = useQuery({
+    queryKey: ["admin-all-users"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("access_requests")
+        .select("id,user_id,display_name,email,status,created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return [...(data ?? [])].sort((a, b) => {
+        const rank = (status: string) => status === "pending" ? 0 : status === "approved" ? 1 : 2;
+        return rank(a.status) - rank(b.status) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
     },
   });
 
@@ -58,7 +73,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type,show_on_home,display_target,created_at")
+        .select("id,storage_path,media_type,show_on_home,display_target,button_pulse,created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
@@ -68,6 +83,10 @@ function AdminPage() {
   const uploadHomeMedia = async () => {
     if (!mediaFile) {
       toast.error("Selecciona primero una imagen o un vídeo.");
+      return;
+    }
+    if (!showOnWeb && !showOnMobile) {
+      toast.error("Selecciona al menos Web o Móvil.");
       return;
     }
     if (!mediaFile.type.startsWith("image/") && !mediaFile.type.startsWith("video/")) {
@@ -92,23 +111,21 @@ function AdminPage() {
       });
       if (uploadError) throw uploadError;
 
-      if (showOnHome) {
-        const { error: hideError } = await supabase.from("home_media").update({ show_on_home: false }).eq("show_on_home", true);
-        if (hideError) throw hideError;
-      }
-
       const { error: insertError } = await supabase.from("home_media").insert({
         storage_path: storagePath,
         media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
         show_on_home: showOnHome,
-        display_target: displayTarget,
+        display_target: showOnWeb && showOnMobile ? "both" : showOnWeb ? "web" : "mobile",
+        button_pulse: buttonPulse,
         created_by: user.id,
       });
       if (insertError) throw insertError;
 
       setMediaFile(null);
       setShowOnHome(false);
-      setDisplayTarget("both");
+      setShowOnWeb(true);
+      setShowOnMobile(true);
+      setButtonPulse(false);
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
       toast.success("Contenido guardado correctamente.");
@@ -120,9 +137,24 @@ function AdminPage() {
   };
 
   const setHomeMediaTarget = async (id: string, target: "web" | "mobile" | "both") => {
+    const activeOthers = (homeMedia ?? []).filter((media) => media.show_on_home && media.id !== id);
+    const current = (homeMedia ?? []).find((media) => media.id === id);
+    if (current?.show_on_home && activeOthers.some((media) => media.display_target === "both" || target === "both" || media.display_target === target)) {
+      toast.error("Ya existe otro contenido activo para ese canal.");
+      return;
+    }
     const { error } = await supabase.from("home_media").update({ display_target: target }).eq("id", id);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+  };
+
+  const setHomeMediaPulse = async (id: string, enabled: boolean) => {
+    const { error } = await supabase.from("home_media").update({ button_pulse: enabled }).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+      queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
+    }
   };
 
   const deleteHomeMedia = async (media: { id: string; storage_path: string }) => {
@@ -140,13 +172,37 @@ function AdminPage() {
   };
 
   const setHomeMediaVisibility = async (id: string, visible: boolean) => {
-    if (visible) await supabase.from("home_media").update({ show_on_home: false }).eq("show_on_home", true);
-    const { error } = await supabase.from("home_media").update({ show_on_home: visible }).eq("id", id);
+    const media = (homeMedia ?? []).find((item) => item.id === id);
+    if (visible && media) {
+      const activeOthers = (homeMedia ?? []).filter((item) => item.show_on_home && item.id !== id);
+      if (activeOthers.length >= 2 || activeOthers.some((item) => item.display_target === "both" || media.display_target === "both" || item.display_target === media.display_target)) {
+        toast.error("Solo puedes tener un contenido por canal: uno web y uno móvil.");
+        return;
+      }
+    }
+    if (visible && media) {
+      const { error } = await supabase.from("home_media").update({ show_on_home: true }).eq("id", id);
+      if (error) toast.error(error.message);
+      else queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
+      return;
+    }
+    const { error } = await supabase.from("home_media").update({ show_on_home: false }).eq("id", id);
     if (error) toast.error(error.message);
     else {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
     }
+  };
+
+  const toggleUserAuthorization = async (request: { id: string; status: string }) => {
+    const approved = request.status !== "approved";
+    const { error } = await supabase.rpc("review_access_request", {
+      _request_id: request.id,
+      _decision: approved ? "approved" : "rejected",
+      _role: approved ? "collaborator" : null,
+    });
+    if (error) toast.error(error.message);
+    else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
   };
 
   const cards = [
@@ -189,14 +245,20 @@ function AdminPage() {
           </ul>
         </section>
         <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-          <h2 className="mb-4 font-display text-xl font-semibold">Últimos usuarios</h2>
+          <h2 className="mb-4 font-display text-xl font-semibold">Todos los usuarios</h2>
           <ul className="divide-y divide-border text-sm">
-            {recent?.users.map((u: any) => (
-              <li key={u.id} className="flex justify-between py-2.5">
-                <span className="font-medium">{u.display_name ?? "—"}</span>
-                <span className="text-xs text-muted-foreground">{u.country ?? ""} · {new Date(u.created_at).toLocaleDateString()}</span>
+            {(allUsers ?? []).map((user) => (
+              <li key={user.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate font-medium">{user.display_name ?? user.email ?? "-"}</span>
+                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                  {new Date(user.created_at).toLocaleDateString()}
+                  <button type="button" onClick={() => toggleUserAuthorization(user)} className={user.status === "approved" ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700" : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700"}>
+                    {user.status === "approved" ? "Autorizado" : "No autorizado"}
+                  </button>
+                </span>
               </li>
-            )) ?? <li className="py-2 text-muted-foreground">—</li>}
+            ))}
+            {(!allUsers || allUsers.length === 0) && <li className="py-2 text-muted-foreground">-</li>}
           </ul>
         </section>
       </div>
@@ -225,14 +287,12 @@ function AdminPage() {
             <input type="checkbox" checked={showOnHome} onChange={(event) => setShowOnHome(event.target.checked)} />
             Mostrar en Pantalla de inicio
           </label>
-          <label className="flex items-center gap-2 pb-2 text-sm">
-            Mostrar en
-            <select value={displayTarget} onChange={(event) => setDisplayTarget(event.target.value as "web" | "mobile" | "both")} className="rounded-md border border-input bg-background px-2 py-1 text-sm">
-              <option value="both">Web y móvil</option>
-              <option value="web">Solo web</option>
-              <option value="mobile">Solo móvil</option>
-            </select>
-          </label>
+          <fieldset className="flex flex-wrap items-center gap-3 pb-2 text-sm">
+            <legend className="mr-1">Canales</legend>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showOnWeb} onChange={(event) => setShowOnWeb(event.target.checked)} /> Web</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showOnMobile} onChange={(event) => setShowOnMobile(event.target.checked)} /> Móvil</label>
+          </fieldset>
+          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={buttonPulse} onChange={(event) => setButtonPulse(event.target.checked)} /> Efecto rojo en “Que te espera”</label>
           <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
             <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
           </Button>
@@ -251,14 +311,12 @@ function AdminPage() {
                     <input type="checkbox" checked={media.show_on_home} onChange={(event) => setHomeMediaVisibility(media.id, event.target.checked)} />
                     Mostrar
                   </label>
-                  <label className="flex items-center gap-2">
-                    Destino
-                    <select value={media.display_target ?? "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.value as "web" | "mobile" | "both")} className="rounded-md border border-input bg-background px-2 py-1">
-                      <option value="both">Web y móvil</option>
-                      <option value="web">Solo web</option>
-                      <option value="mobile">Solo móvil</option>
-                    </select>
-                  </label>
+                  <span className="flex items-center gap-2">
+                    Canales
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={media.display_target === "web" || media.display_target === "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.checked ? (media.display_target === "mobile" ? "both" : "web") : media.display_target === "both" ? "mobile" : "mobile")} /> Web</label>
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={media.display_target === "mobile" || media.display_target === "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.checked ? (media.display_target === "web" ? "both" : "mobile") : media.display_target === "both" ? "web" : "web")} /> Móvil</label>
+                  </span>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(media.button_pulse)} onChange={(event) => setHomeMediaPulse(media.id, event.target.checked)} /> Efecto</label>
                   <Button type="button" variant="ghost" size="icon" onClick={() => deleteHomeMedia(media)} aria-label="Borrar contenido" title="Borrar contenido">
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
