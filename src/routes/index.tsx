@@ -154,18 +154,19 @@ function Index() {
             Olvida las notas dispersas. Todos tus viajes, las ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
           </p>
         </div>
-        <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
           {[
             { icon: Plane, bg: bgTrips, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const},
             { icon: MapPin, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
             { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
             { icon: Camera, bg: bgGallery, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
            // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
-          ].map((f) => (
+             { icon: Landmark, bg: bgPlaces, title: "Lugares imprescindibles", desc: "Descubre los lugares que no deberías perderte.", to: "/explore/essential-places" as const},
+           ].map((f, index) => (
             <Link
               key={f.title}
               to={f.to}
-              className="group relative rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm overflow-hidden aspect-[16/9]"
+              className={`group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm aspect-[16/9] lg:col-span-2 ${index === 3 ? "lg:col-start-2" : ""}`}
             >
               {/* Imagen de fondo que ocupa toda la tarjeta */}
               <img
