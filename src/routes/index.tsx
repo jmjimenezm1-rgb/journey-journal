@@ -44,14 +44,14 @@ function Index() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type,display_target")
+        .select("id,storage_path,media_type,display_target,button_pulse,created_at")
         .eq("show_on_home", true)
-        .in("display_target", [displayTarget, "both"])
         .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(2);
       if (error) throw error;
-      return data;
+      const items = data ?? [];
+      const matching = items.filter((item) => item.display_target === displayTarget || item.display_target === "both");
+      return matching[0] ?? (items.length === 1 ? items[0] : null);
     },
   });
   const homeMediaUrl = homeMedia
@@ -68,6 +68,10 @@ function Index() {
         @keyframes home-button-ripple {
           from { opacity: 0.55; transform: translate(-50%, -50%) scale(0); }
           to { opacity: 0; transform: translate(-50%, -50%) scale(18); }
+        }
+        @keyframes home-button-red-pulse {
+          0%, 100% { background-color: transparent; color: var(--cream); }
+          45%, 55% { background-color: var(--primary); color: var(--primary-foreground); }
         }
       `}</style>
       <SiteHeader />
@@ -108,7 +112,7 @@ function Index() {
                 size="lg"
                 onClick={() => { setMediaButtonRipple((current) => current + 1); setMediaMaximized(false); setMediaOpen(true); }}
                 className="relative overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99]"
-                style={{ animation: "home-button-glow 3s ease-in-out infinite" }}
+                style={{ animation: homeMedia.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
                 Que te espera aquí
                 {mediaButtonRipple > 0 && (
