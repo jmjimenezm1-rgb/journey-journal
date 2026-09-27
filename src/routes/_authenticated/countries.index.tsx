@@ -110,7 +110,7 @@ function CountriesPage() {
         days: dayMap.get(country) ?? 0,
         lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
         lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
-        status: e.ongoing ? "ongoing" : e.visited ? "visited" : "planned",
+        status: (e.ongoing ? "ongoing" : e.visited ? "visited" : "planned") as CountryRow["status"],
       }))
       //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips);
@@ -352,6 +352,7 @@ function CountriesData({ rows, metric }: { rows: CountryRow[]; metric: "visits" 
             <span className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ backgroundColor: statusColor(row.status) }}>{row.status === "ongoing" ? "En curso" : row.status === "planned" ? "Planificado" : "Visitado"}</span>
             <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3><p className="text-xs text-ink/75">{value.toFixed(metric === "visits" ? 0 : 1)} {metricLabel(metric)}</p><p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
         </Link>
+        );
       })}
     </div>
   );

@@ -163,7 +163,8 @@ function AdminPage() {
         return;
       }
     }
-    const { error } = await supabase.from("home_media").update({ [field]: enabled }).eq("id", id);
+    const update = field === "show_on_home" ? { show_on_home: enabled } : { show_in_guide: enabled };
+    const { error } = await supabase.from("home_media").update(update).eq("id", id);
     if (error) toast.error(error.message);
     else {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
