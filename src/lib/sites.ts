@@ -28,7 +28,7 @@ const TABLES: Record<SiteKind, string> = {
 
 const SITES_PAGE_SIZE = 1000;
 
-export async function fetchSites(cityIds?: string[]): Promise<Site[]> {
+export async function fetchSites(cityIds?: string[], userId?: string): Promise<Site[]> {
   const out: Site[] = [];
 
 console.log("fetchSites");
@@ -42,6 +42,7 @@ console.log("cityIds =", cityIds);
         .select("id,name,city_id,trip_id,address,lat,lng,google_maps_url")
         .order("name");
       if (cityIds && cityIds.length) q = q.in("city_id", cityIds);
+      if (userId) q = q.eq("user_id", userId);
       const { data, error } = await q.range(from, from + SITES_PAGE_SIZE - 1);
 
       if (error) {
