@@ -606,21 +606,17 @@ function TripsPage() {
                       </button>
 
                       <div className="relative z-10 flex h-full flex-col justify-between p-5 text-cream">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}
                           >
                             {STATUS_LABEL[t.status]}
                           </span>
 
-                          {t.start_date && (
-                            <span className="rounded-full bg-ink/50 px-2 py-0.5 text-xs text-cream/90">
-                              {new Date(t.start_date).getFullYear()}
-                            </span>
-                          )}
                         </div>
 
-                        <div>
+                        <div className="flex items-end justify-between gap-3">
+                          <div className="min-w-0">
                           <h3 className="font-display text-xl font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
                             {t.name}
                           </h3>
@@ -630,6 +626,13 @@ function TripsPage() {
                               <MapPin className="h-3.5 w-3.5" />
                               {t.countries.join(" · ")}
                             </p>
+                          )}
+                          </div>
+
+                          {t.start_date && (
+                            <span className="shrink-0 rounded-full bg-ink/50 px-2 py-0.5 text-xs text-cream/90">
+                              {new Date(t.start_date).getFullYear()}
+                            </span>
                           )}
                         </div>
                       </div>
