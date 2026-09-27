@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Footprints, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
@@ -205,10 +205,11 @@ function ProfileCounters() {
     queryKey: ["profile-header-counters"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { trips: 0, cities: 0, countries: 0, photos: 0, instagram: 0 };
-      const [trips, cities, photos, instagram] = await Promise.all([
+      if (!user) return { trips: 0, cities: 0, countries: 0, places: 0, photos: 0, instagram: 0 };
+      const [trips, cities, places, photos, instagram] = await Promise.all([
         supabase.from("trips").select("id,countries", { count: "exact" }).eq("user_id", user.id),
         supabase.from("cities").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("places").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("relevance", "imprescindible").eq("rating", 5),
         supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
@@ -219,6 +220,7 @@ function ProfileCounters() {
       return {
         trips: trips.count ?? 0,
         cities: cities.count ?? 0,
+        places: places.count ?? 0,
         countries: countries.size,
         photos: photos.count ?? 0,
         instagram: instagram.count ?? 0,
@@ -227,9 +229,10 @@ function ProfileCounters() {
   });
 
   const counters = [
+    { id: "countries", label: "Países", value: data?.countries ?? 0, icon: Globe2 },
     { id: "trips", label: "Viajes", value: data?.trips ?? 0, icon: Plane },
     { id: "cities", label: "Ciudades", value: data?.cities ?? 0, icon: MapPin },
-    { id: "countries", label: "Países", value: data?.countries ?? 0, icon: Globe2 },
+    { id: "places", label: "Lugares imprescindibles", value: data?.places ?? 0, icon: Landmark },
     { id: "photos", label: "Fotografías", value: data?.photos ?? 0, icon: Camera },
     { id: "instagram", label: "Instagram", value: data?.instagram ?? 0, icon: Instagram },
   ];
@@ -344,6 +347,8 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   }, [data, kms]);
   const totalKm = transports.reduce((sum, transport) => sum + transport.km, 0);
   const worldRounds = totalKm / 40000;
+  const walkingKm = kms.find((transport) => transport.key === "andando")?.km ?? 0;
+  const walkingWorldRounds = walkingKm / 40000;
 
   const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
   const favoritePlaceByCity = useMemo(() => {
@@ -426,7 +431,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         </Card>
 
         <Card title="Vueltas al mundo" icon={Globe2}>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <div className="relative flex h-24 w-28 shrink-0 items-center justify-center">
               <span className="absolute h-20 w-28 rounded-[50%] border-2 border-dashed border-primary/45" style={{ transform: "rotate(-18deg)" }} />
               <Globe2 className="h-16 w-16 text-primary/75" strokeWidth={1.35} />
@@ -436,6 +441,14 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
               <p className="font-display text-3xl font-bold tabular-nums">{worldRounds.toLocaleString("es-ES", { maximumFractionDigits: 2 })}</p>
               <p className="text-sm text-muted-foreground">vueltas al mundo</p>
               <p className="mt-1 text-xs text-muted-foreground">{fmt(totalKm)} km recorridos</p>
+            </div>
+            <div className="flex items-center gap-3 border-l border-border/60 pl-5">
+              <Footprints className="h-10 w-10 shrink-0 text-primary/80" />
+              <div className="min-w-0">
+                <p className="font-display text-2xl font-bold tabular-nums">{walkingWorldRounds.toLocaleString("es-ES", { maximumFractionDigits: 2 })}</p>
+                <p className="text-sm text-muted-foreground">vueltas andando</p>
+                <p className="mt-1 text-xs text-muted-foreground">{fmt(walkingKm)} km andando</p>
+              </div>
             </div>
           </div>
         </Card>
