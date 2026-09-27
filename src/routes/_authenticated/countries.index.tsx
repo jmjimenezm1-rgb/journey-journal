@@ -39,7 +39,7 @@ type CountryRow = {
 const normCountry = (value?: string | null) => (value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 function CountriesPage() {
-  const [view, setView] = useState<"table" | "map" | "data">("table");
+  const [view, setView] = useState<"table" | "map" | "data">("map");
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits"]));
   const [showFlags, setShowFlags] = useState(true);
 
@@ -145,7 +145,7 @@ function CountriesPage() {
         </div>
       </header>
 
-      <MetricToggle metrics={metrics} showFlags={showFlags} onToggleMetric={toggleMetric} onToggleFlags={() => setShowFlags((current) => !current)} />
+      {view !== "table" ? <MetricToggle metrics={metrics} showFlags={showFlags} onToggleMetric={toggleMetric} onToggleFlags={() => setShowFlags((current) => !current)} /> : null}
 
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
@@ -171,7 +171,10 @@ function CountriesPage() {
               {rows.map((r) => (
                 <tr key={r.country} className="border-t border-border/60 hover:bg-secondary/40">
                   <td className="p-3 font-medium">
-                    <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "trips" } as any} className="hover:text-primary">{r.country}</Link>
+                    <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "trips" } as any} className="inline-flex items-center gap-2 hover:text-primary">
+                      {flagUrl(r.country) ? <img src={flagUrl(r.country)!} alt={`Bandera de ${r.country}`} className="h-4 w-6 rounded-sm object-cover shadow-sm" /> : <span className="h-4 w-6 rounded-sm bg-secondary" aria-hidden="true" />}
+                      <span>{r.country}</span>
+                    </Link>
                   </td>
                   <td className="p-3">
                     <div className="inline-flex gap-2">
@@ -280,8 +283,13 @@ const GEOJSON_URL = "https://raw.githubusercontent.com/datasets/geo-countries/ma
 function geoCountryKey(value?: string | null) {
   const key = normCountry(value).replace(/\s+/g, "");
   const aliases: Record<string, string> = {
-    espana: "spain", reinounido: "unitedkingdom", estadosunidos: "unitedstatesofamerica",
-    republicacheca: "czechia", paisesbajos: "netherlands", rusia: "russia", coreadelsur: "southkorea",
+    alemania: "germany", brasil: "brazil", belgica: "belgium", canada: "canada", croacia: "croatia",
+    espana: "spain", estadosunidos: "unitedstatesofamerica", francia: "france", grecia: "greece",
+    hungria: "hungary", india: "india", irlanda: "ireland", islandia: "iceland", italia: "italy",
+    japon: "japan", mexico: "mexico", noruega: "norway", paisesbajos: "netherlands", peru: "peru",
+    polonia: "poland", portugal: "portugal", reinounido: "unitedkingdom", republicacheca: "czechia",
+    rumania: "romania", rusia: "russia", suecia: "sweden", suiza: "switzerland", tailandia: "thailand",
+    turquia: "turkey", ucrania: "ukraine", coreadelsur: "southkorea", sudafrica: "southafrica",
   };
   return aliases[key] ?? key;
 }
@@ -327,15 +335,15 @@ function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Se
       element.title = `${row.country}${metricText(row, metrics) ? ` - ${metricText(row, metrics)}` : ""}`;
       element.style.position = "absolute";
       element.style.transform = "translate(-50%, -100%)";
-      element.style.width = "76px";
-      element.style.height = "62px";
+      element.style.width = "64px";
+      element.style.height = "52px";
       element.style.padding = "0";
       element.style.border = "0";
       element.style.background = "transparent";
       element.style.cursor = "pointer";
       element.style.filter = "drop-shadow(0 2px 2px rgba(15,23,42,.25))";
       const image = flagUrl(row.country);
-      element.innerHTML = `<span style="position:absolute;left:14px;top:4px;width:3px;height:49px;background:#334155;border-radius:3px"></span><span style="position:absolute;left:17px;top:6px;width:43px;height:28px;border:1px solid rgba(51,65,85,.55);border-radius:1px;overflow:hidden;background:#e2e8f0"><img src="${image ?? ""}" alt="" style="display:block;width:100%;height:100%;object-fit:cover" /></span><span style="position:absolute;right:0;bottom:1px;max-width:68px;padding:3px 6px;border-radius:999px;background:rgba(255,255,255,.86);color:#0f172a;font:700 10px/1.15 Arial,sans-serif;white-space:nowrap">${metricText(row, metrics)}</span>`;
+      element.innerHTML = `<span style="position:absolute;left:11px;top:3px;width:2px;height:43px;background:#334155;border-radius:3px"></span><span style="position:absolute;left:13px;top:5px;width:36px;height:23px;border:1px solid rgba(51,65,85,.55);border-radius:1px;overflow:hidden;background:#e2e8f0"><img src="${image ?? ""}" alt="" style="display:block;width:100%;height:100%;object-fit:cover" /></span><span style="position:absolute;right:0;bottom:0;max-width:58px;padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.86);color:#0f172a;font:700 9px/1.1 Arial,sans-serif;white-space:nowrap">${metricText(row, metrics)}</span>`;
       element.addEventListener("click", onClick);
       this.element = element;
       this.getPanes().overlayMouseTarget.appendChild(element);
@@ -421,8 +429,8 @@ function CountriesData({ rows, metrics, showFlags }: { rows: CountryRow[]; metri
         const image = flagUrl(row.country);
         return (
           <Link key={row.country} to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ width: size, height: size }}>
-            {showFlags && image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" /> : null}
-            <span className="absolute inset-0 bg-white/65" />
+            {showFlags && image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
+            <span className="absolute inset-0 bg-white/45" />
             <span className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ backgroundColor: statusColor(row.status) }}>{row.status === "ongoing" ? "En curso" : row.status === "planned" ? "Planificado" : "Visitado"}</span>
             <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>{metrics.has("visits") ? <p className="text-xs text-ink/75">{row.visits} visitas</p> : null}{metrics.has("lived") ? <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p> : null}<p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
         </Link>
