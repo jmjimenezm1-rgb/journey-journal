@@ -44,7 +44,7 @@ function Index() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media")
-        .select("id,storage_path,media_type,display_target,button_pulse,created_at")
+        .select("id,storage_path,media_type,display_target,created_at")
         .eq("show_on_home", true)
         .order("created_at", { ascending: false })
         .limit(2);
@@ -52,6 +52,18 @@ function Index() {
       const items = data ?? [];
       const matching = items.filter((item) => item.display_target === displayTarget || item.display_target === "both");
       return matching[0] ?? (items.length === 1 ? items[0] : null);
+    },
+  });
+  const { data: homeMediaSettings } = useQuery({
+    queryKey: ["home-media-settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("home_media_settings")
+        .select("button_pulse")
+        .eq("id", true)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
     },
   });
   const homeMediaUrl = homeMedia
@@ -112,7 +124,7 @@ function Index() {
                 size="lg"
                 onClick={() => { setMediaButtonRipple((current) => current + 1); setMediaMaximized(false); setMediaOpen(true); }}
                 className="relative overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99]"
-                style={{ animation: homeMedia.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
+                style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
                 Que te espera aquí
                 {mediaButtonRipple > 0 && (
