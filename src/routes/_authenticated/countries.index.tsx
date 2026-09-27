@@ -27,6 +27,7 @@ type CountryRow = {
   trips: number;
   visits: number;
   cities: number;
+  essentialPlaces: number;
   years: string;
   livedYears: number;
   km: number;
@@ -58,7 +59,7 @@ function CountriesPage() {
      queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
-      return (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion").eq("user_id", user.id)).data ?? [];
+      return (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion,status").eq("user_id", user.id)).data ?? [];
     },
   });
   const { data: cities } = useQuery({
@@ -76,6 +77,14 @@ function CountriesPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
       return (await supabase.from("profiles").select("birth_date,residence_city,residence_country").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
+    },
+  });
+  const { data: essentialPlaces } = useQuery({
+    queryKey: ["countries-essential-places"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      return (await supabase.from("places").select("city_id,relevance").eq("user_id", user.id).eq("relevance", "imprescindible")).data ?? [];
     },
   });
   const lived = daysLived(profile ?? undefined);
@@ -107,6 +116,12 @@ function CountriesPage() {
       e.cities += 1;
       if (c.lat != null && c.lng != null) e.pts.push({ lat: Number(c.lat), lng: Number(c.lng) });
     }
+    const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
+    const essentialByCountry = new Map<string, number>();
+    for (const place of (essentialPlaces ?? []) as any[]) {
+      const country = cityCountryMap.get(place.city_id);
+      if (country) essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+    }
     const dayMap = countryDaysMap(((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })), profile ?? undefined);
     return [...map.entries()]
       .map(([country, e]) => ({
@@ -114,6 +129,7 @@ function CountriesPage() {
         trips: e.trips,
         visits: e.visits,
         cities: e.cities,
+        essentialPlaces: essentialByCountry.get(country) ?? 0,
         years: yearsRange(e.years),
         livedYears: (dayMap.get(country) ?? 0) / 365.25,
         km: e.km,
@@ -124,7 +140,7 @@ function CountriesPage() {
       }))
       //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips);
-  }, [trips, cities, profile]);
+  }, [trips, cities, profile, essentialPlaces]);
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -275,7 +291,7 @@ const COUNTRY_CODES: Record<string, string> = {
   rumania: "ro", rusia: "ru", suecia: "se", suiza: "ch", tailandia: "th", turquia: "tr", ucrania: "ua",
   uruguay: "uy", vietnam: "vn", coreadelsur: "kr", sudafrica: "za", nuevazelanda: "nz", filipinas: "ph",
   indonesia: "id", malasia: "my", singapur: "sg", israel: "il", jordania: "jo", marruecos: "ma",
-  emiratosarabesunidos: "ae", costarica: "cr",
+  emiratosarabesunidos: "ae", costarica: "cr", guatemala: "gt", nicaragua: "ni", panama: "pa", republicadominicana: "do",
 };
 
 const GEOJSON_URL = "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson";
@@ -283,13 +299,15 @@ const GEOJSON_URL = "https://raw.githubusercontent.com/datasets/geo-countries/ma
 function geoCountryKey(value?: string | null) {
   const key = normCountry(value).replace(/\s+/g, "");
   const aliases: Record<string, string> = {
-    alemania: "germany", brasil: "brazil", belgica: "belgium", canada: "canada", croacia: "croatia",
+    alemania: "germany", brasil: "brazil", belgica: "belgium", canada: "canada", croacia: "croatia", egipto: "egypt",
     espana: "spain", estadosunidos: "unitedstatesofamerica", francia: "france", grecia: "greece",
     hungria: "hungary", india: "india", irlanda: "ireland", islandia: "iceland", italia: "italy",
     japon: "japan", mexico: "mexico", noruega: "norway", paisesbajos: "netherlands", peru: "peru",
     polonia: "poland", portugal: "portugal", reinounido: "unitedkingdom", republicacheca: "czechia",
     rumania: "romania", rusia: "russia", suecia: "sweden", suiza: "switzerland", tailandia: "thailand",
     turquia: "turkey", ucrania: "ukraine", coreadelsur: "southkorea", sudafrica: "southafrica",
+    guatemala: "guatemala", nicaragua: "nicaragua", costarica: "costarica", panama: "panama",
+    republicadominicana: "dominicanrepublic", filipinas: "philippines",
   };
   return aliases[key] ?? key;
 }
@@ -423,16 +441,17 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
 function CountriesData({ rows, metrics, showFlags }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean }) {
   const max = Math.max(...rows.map((row) => metricSize(row, metrics)), 1);
   return (
-    <div className="flex min-h-[65vh] flex-wrap items-center justify-center gap-5 rounded-2xl border border-border bg-secondary/20 p-6">
-      {[...rows].sort((a, b) => metricSize(b, metrics) - metricSize(a, metrics)).map((row) => {
+    <div className="flex min-h-[65vh] flex-wrap items-center justify-center gap-5 rounded-2xl bg-secondary/20 p-6">
+      {[...rows].sort((a, b) => metricSize(b, metrics) - metricSize(a, metrics)).map((row, index) => {
         const size = 145 + Math.round((metricSize(row, metrics) / max) * 115);
         const image = flagUrl(row.country);
         return (
-          <Link key={row.country} to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ width: size, height: size }}>
+          <Link key={row.country} to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ width: size, height: size, transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}>
             {showFlags && image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
             <span className="absolute inset-0 bg-white/45" />
             <span className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ backgroundColor: statusColor(row.status) }}>{row.status === "ongoing" ? "En curso" : row.status === "planned" ? "Planificado" : "Visitado"}</span>
-            <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>{metrics.has("visits") ? <p className="text-xs text-ink/75">{row.visits} visitas</p> : null}{metrics.has("lived") ? <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p> : null}<p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
+            <span className="relative z-10 text-[11px] text-ink/65">{row.essentialPlaces} imprescindibles</span>
+            <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>{metrics.has("lived") ? <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p> : null}<p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
         </Link>
         );
       })}
