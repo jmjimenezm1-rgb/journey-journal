@@ -1419,6 +1419,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      public_gallery_favorite_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          target_type: string
+          target_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
