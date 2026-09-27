@@ -46,7 +46,7 @@ export function AppHeader() {
       const { data, error } = await supabase
         .from("home_media")
         .select("id,storage_path,media_type,display_target,created_at")
-        .eq("show_on_home", true)
+        .eq("show_in_guide", true)
         .order("created_at", { ascending: false })
         .limit(2);
       if (error) throw error;
