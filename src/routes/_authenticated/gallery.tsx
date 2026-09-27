@@ -236,23 +236,27 @@ function GalleryPage() {
   });
 
   const { data: trips } = useQuery({
-    queryKey: ["trips-options"],
-    queryFn: async () => ((await supabase.from("trips").select("id,name").order("created_at", { ascending: false })).data ?? []) as TripOption[],
+    queryKey: ["trips-options", userId],
+    enabled: !!userId,
+    queryFn: async () => ((await supabase.from("trips").select("id,name").eq("user_id", userId!).order("created_at", { ascending: false })).data ?? []) as TripOption[],
   });
 
   const { data: cities } = useQuery({
-    queryKey: ["cities-options"],
-    queryFn: async () => ((await supabase.from("cities").select("id,name,country,lat,lng").order("name")).data ?? []) as CityOption[],
+    queryKey: ["cities-options", userId],
+    enabled: !!userId,
+    queryFn: async () => ((await supabase.from("cities").select("id,name,country,lat,lng").eq("user_id", userId!).order("name")).data ?? []) as CityOption[],
   });
 
   const { data: tripCities } = useQuery({
-    queryKey: ["trip-cities-all"],
-    queryFn: async () => ((await supabase.from("trip_cities").select("trip_id,city_id")).data ?? []) as Array<{ trip_id: string; city_id: string }>,
+    queryKey: ["trip-cities-all", userId, trips?.map((trip) => trip.id).join(",")],
+    enabled: !!userId && Boolean(trips?.length),
+    queryFn: async () => ((await supabase.from("trip_cities").select("trip_id,city_id").in("trip_id", trips!.map((trip) => trip.id))).data ?? []) as Array<{ trip_id: string; city_id: string }>,
   });
 
   const { data: sites } = useQuery({
-    queryKey: ["sites-all"],
-    queryFn: () => fetchSites(),
+    queryKey: ["sites-all", userId],
+    enabled: !!userId,
+    queryFn: () => fetchSites(undefined, userId!),
   });
 
   const { data: photos } = useQuery({

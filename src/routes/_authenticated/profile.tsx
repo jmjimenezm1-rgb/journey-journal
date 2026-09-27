@@ -342,6 +342,8 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
     const rows = [{ key: "avion", km: kmAvion }, ...kms];
     return rows.filter((r) => r.km > 0).sort((a, b) => b.km - a.km);
   }, [data, kms]);
+  const totalKm = transports.reduce((sum, transport) => sum + transport.km, 0);
+  const worldRounds = totalKm / 40000;
 
   const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
   const favoritePlaceByCity = useMemo(() => {
@@ -421,6 +423,21 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
               ))}
             </ul>
           ) : <EmptyLine />}
+        </Card>
+
+        <Card title="Vueltas al mundo" icon={Globe2}>
+          <div className="flex items-center gap-5">
+            <div className="relative flex h-24 w-28 shrink-0 items-center justify-center">
+              <span className="absolute h-20 w-28 rounded-[50%] border-2 border-dashed border-primary/45" style={{ transform: "rotate(-18deg)" }} />
+              <Globe2 className="h-16 w-16 text-primary/75" strokeWidth={1.35} />
+              <Plane className="absolute right-0 top-1/2 h-7 w-7 -translate-y-1/2 rotate-12 text-primary" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-display text-3xl font-bold tabular-nums">{worldRounds.toLocaleString("es-ES", { maximumFractionDigits: 2 })}</p>
+              <p className="text-sm text-muted-foreground">vueltas al mundo</p>
+              <p className="mt-1 text-xs text-muted-foreground">{fmt(totalKm)} km recorridos</p>
+            </div>
+          </div>
         </Card>
 
         <Card title="Medios de transporte" icon={Plane}>

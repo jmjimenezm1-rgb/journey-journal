@@ -328,6 +328,7 @@ function CitiesPage() {
     const { data: existingCities, error: lookupError } = await supabase
       .from("cities")
       .select("id, name, country")
+      .eq("user_id", user.id)
       .order("name");
 
     if (lookupError) {
