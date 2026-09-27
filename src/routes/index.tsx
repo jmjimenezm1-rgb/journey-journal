@@ -107,14 +107,14 @@ function Index() {
             He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está aquí,
             porque si se sabe mirar, en todos los sitios hay cosas hermosas.
           </p>
-          <div className="mt-10 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg" className="text-base shadow-warm">
+          <div className="mt-10 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:items-center">
+            <Button asChild size="lg" className="w-full text-base shadow-warm md:w-auto">
               <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
             </Button>
-            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
+            <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <Link to="/login">Ya tengo cuenta</Link>
             </Button>
-            <Button asChild variant="outline" size="lg" className="border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream">
+            <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
             </Button>
             {homeMedia && homeMediaUrl && (
@@ -123,7 +123,7 @@ function Index() {
                 variant="outline"
                 size="lg"
                 onClick={() => { setMediaButtonRipple((current) => current + 1); setMediaMaximized(false); setMediaOpen(true); }}
-                className="relative overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99]"
+                className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
                 style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
                 Que te espera aquí
