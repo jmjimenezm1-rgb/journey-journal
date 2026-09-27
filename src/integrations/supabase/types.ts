@@ -76,6 +76,7 @@ export type Database = {
           button_pulse: boolean
           id: string
           media_type: string
+          show_in_guide: boolean
           show_on_home: boolean
           storage_path: string
           updated_at: string
@@ -87,6 +88,7 @@ export type Database = {
           button_pulse?: boolean
           id?: string
           media_type: string
+          show_in_guide?: boolean
           show_on_home?: boolean
           storage_path: string
           updated_at?: string
@@ -98,8 +100,27 @@ export type Database = {
           button_pulse?: boolean
           id?: string
           media_type?: string
+          show_in_guide?: boolean
           show_on_home?: boolean
           storage_path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      home_media_settings: {
+        Row: {
+          button_pulse: boolean
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          button_pulse?: boolean
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          button_pulse?: boolean
+          id?: boolean
           updated_at?: string
         }
         Relationships: []
