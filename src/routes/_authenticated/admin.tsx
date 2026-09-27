@@ -20,10 +20,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminPage() {
   const queryClient = useQueryClient();
   const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [showOnHome, setShowOnHome] = useState(false);
-  const [showInGuide, setShowInGuide] = useState(false);
-  const [showOnWeb, setShowOnWeb] = useState(true);
-  const [showOnMobile, setShowOnMobile] = useState(true);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const { data: stats } = useQuery({
@@ -98,10 +94,6 @@ function AdminPage() {
       toast.error("Selecciona primero una imagen o un vídeo.");
       return;
     }
-    if (!showOnWeb && !showOnMobile) {
-      toast.error("Selecciona al menos Web o Móvil.");
-      return;
-    }
     if (!mediaFile.type.startsWith("image/") && !mediaFile.type.startsWith("video/")) {
       toast.error("Solo se permiten imágenes o vídeos.");
       return;
@@ -127,18 +119,14 @@ function AdminPage() {
       const { error: insertError } = await supabase.from("home_media").insert({
         storage_path: storagePath,
         media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
-        show_on_home: showOnHome,
-        show_in_guide: showInGuide,
-        display_target: showOnWeb && showOnMobile ? "both" : showOnWeb ? "web" : "mobile",
+        show_on_home: false,
+        show_in_guide: false,
+        display_target: "both",
         created_by: user.id,
       });
       if (insertError) throw insertError;
 
       setMediaFile(null);
-      setShowOnHome(false);
-      setShowInGuide(false);
-      setShowOnWeb(true);
-      setShowOnMobile(true);
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
       toast.success("Contenido guardado correctamente.");
@@ -303,7 +291,7 @@ function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ImageIcon className="h-5 w-5 text-primary" />
           <div className="mr-auto">
-            <h2 className="font-display text-xl font-semibold">Contenido de la pantalla de inicio</h2>
+            <h2 className="font-display text-xl font-semibold">Contenido de la pantalla de inicio y guía</h2>
             <p className="text-sm text-muted-foreground">Carga una imagen o un vídeo y decide si se muestra al entrar en la aplicación.</p>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium">
@@ -323,19 +311,6 @@ function AdminPage() {
             />
             <span className="mt-1 block text-xs font-normal text-muted-foreground">Imagen o vídeo de hasta 50 MB.</span>
           </label>
-          <label className="flex items-center gap-2 pb-2 text-sm">
-            <input type="checkbox" checked={showOnHome} onChange={(event) => setShowOnHome(event.target.checked)} />
-            Inicio
-          </label>
-          <label className="flex items-center gap-2 pb-2 text-sm">
-            <input type="checkbox" checked={showInGuide} onChange={(event) => setShowInGuide(event.target.checked)} />
-            Guía
-          </label>
-          <fieldset className="flex flex-wrap items-center gap-3 pb-2 text-sm">
-            <legend className="mr-1">Canales</legend>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showOnWeb} onChange={(event) => setShowOnWeb(event.target.checked)} /> Web</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showOnMobile} onChange={(event) => setShowOnMobile(event.target.checked)} /> Móvil</label>
-          </fieldset>
           <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
             <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
           </Button>
