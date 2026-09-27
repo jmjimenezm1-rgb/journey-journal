@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, Globe2, MapPin, Plane } from "lucide-react";
+import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 
@@ -25,16 +25,22 @@ export const Route = createFileRoute("/_authenticated/countries/")({
 type CountryRow = {
   country: string;
   trips: number;
+  visits: number;
   cities: number;
   years: string;
+  livedYears: number;
   km: number;
   days: number;
   lat: number | null;
   lng: number | null;
+  status: "visited" | "planned" | "ongoing";
 };
 
+const normCountry = (value?: string | null) => (value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 function CountriesPage() {
-  const [view, setView] = useState<"table" | "map">("table");
+  const [view, setView] = useState<"table" | "map" | "data">("table");
+  const [metric, setMetric] = useState<"visits" | "lived">("visits");
 
   const { data: trips } = useQuery({
     queryKey: ["countries-trips"],
@@ -65,17 +71,22 @@ function CountriesPage() {
   const lived = daysLived(profile ?? undefined);
 
   const rows = useMemo<CountryRow[]>(() => {
-    const map = new Map<string, { trips: number; cities: number; years: Set<string>; km: number; pts: Array<{ lat: number; lng: number }> }>();
+    const map = new Map<string, { trips: number; visits: number; cities: number; years: Set<string>; km: number; pts: Array<{ lat: number; lng: number }>; visited: boolean; planned: boolean; ongoing: boolean }>();
     const get = (c: string) => {
       const key = c.trim();
-      if (!map.has(key)) map.set(key, { trips: 0, cities: 0, years: new Set(), km: 0, pts: [] });
+      if (!map.has(key)) map.set(key, { trips: 0, visits: 0, cities: 0, years: new Set(), km: 0, pts: [], visited: false, planned: false, ongoing: false });
       return map.get(key)!;
     };
     for (const t of (trips ?? []) as any[]) {
       for (const c of t.countries ?? []) {
         if (!c) continue;
         const e = get(c);
-        e.trips += Number(t.veces_visitado ?? 0);
+        const visits = Number(t.veces_visitado ?? 0) || 0;
+        e.trips += visits;
+        e.visits += Math.max(0, visits || (t.status === "finished" ? 1 : 0));
+        e.visited ||= visits > 0 || t.status === "finished";
+        e.planned ||= t.status === "planned";
+        e.ongoing ||= t.status === "ongoing";
         e.km += Number(t.km_avion ?? 0);
         if (t.start_date) e.years.add(String(new Date(t.start_date).getFullYear()));
       }
@@ -91,12 +102,15 @@ function CountriesPage() {
       .map(([country, e]) => ({
         country,
         trips: e.trips,
+        visits: e.visits,
         cities: e.cities,
         years: yearsRange(e.years),
+        livedYears: normCountry(country) === normCountry(profile?.residence_country) ? (dayMap.get(country) ?? 0) / 365.25 : 0,
         km: e.km,
         days: dayMap.get(country) ?? 0,
         lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
         lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
+        status: e.ongoing ? "ongoing" : e.visited ? "visited" : "planned",
       }))
       //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips);
@@ -117,8 +131,11 @@ function CountriesPage() {
         <div className="inline-flex shrink-0 rounded-md border border-input p-0.5">
           <IconAction icon={Table2} label="Vista tabla" labelFrom="lg" variant="ghost" active={view === "table"} onClick={() => setView("table")} className={view === "table" ? "bg-secondary text-foreground" : ""} />
           <IconAction icon={MapIcon} label="Vista mapa" labelFrom="lg" variant="ghost" active={view === "map"} onClick={() => setView("map")} className={view === "map" ? "bg-secondary text-foreground" : ""} />
+          <IconAction icon={LayoutDashboard} label="Datos" labelFrom="lg" variant="ghost" active={view === "data"} onClick={() => setView("data")} className={view === "data" ? "bg-secondary text-foreground" : ""} />
         </div>
       </header>
+
+      <MetricToggle metric={metric} onChange={setMetric} />
 
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
@@ -167,14 +184,16 @@ function CountriesPage() {
             </tbody>
           </table>
         </div>
+      ) : view === "map" ? (
+        <CountriesMap rows={rows} metric={metric} />
       ) : (
-        <CountriesMap rows={rows} />
+        <CountriesData rows={rows} metric={metric} />
       )}
     </div>
   );
 }
 
-function CountriesMap({ rows }: { rows: CountryRow[] }) {
+function LegacyCountriesMap({ rows }: { rows: CountryRow[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -210,4 +229,130 @@ function CountriesMap({ rows }: { rows: CountryRow[] }) {
 
   if (error) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{error}</div>;
   return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+}
+
+function MetricToggle({ metric, onChange }: { metric: "visits" | "lived"; onChange: (value: "visits" | "lived") => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+      <span className="font-medium">Medir por:</span>
+      <label className="inline-flex items-center gap-2">
+        <input type="checkbox" checked={metric === "visits"} onChange={() => onChange("visits")} />
+        Veces visitado
+      </label>
+      <label className="inline-flex items-center gap-2">
+        <input type="checkbox" checked={metric === "lived"} onChange={() => onChange("lived")} />
+        Años vivido
+      </label>
+    </div>
+  );
+}
+
+const COUNTRY_CODES: Record<string, string> = {
+  alemania: "de", argentina: "ar", australia: "au", austria: "at", belgica: "be", brasil: "br",
+  canada: "ca", chile: "cl", china: "cn", colombia: "co", croacia: "hr", cuba: "cu", dinamarca: "dk",
+  egipto: "eg", españa: "es", estadosunidos: "us", francia: "fr", grecia: "gr", hungria: "hu",
+  india: "in", irlanda: "ie", islandia: "is", italia: "it", japon: "jp", mexico: "mx", noruega: "no",
+  paisesbajos: "nl", peru: "pe", polonia: "pl", portugal: "pt", reinounido: "gb", republicacheca: "cz",
+  rumania: "ro", rusia: "ru", suecia: "se", suiza: "ch", tailandia: "th", turquia: "tr", ucrania: "ua",
+  uruguay: "uy", vietnam: "vn",
+};
+
+const GEOJSON_URL = "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson";
+
+function geoCountryKey(value?: string | null) {
+  const key = normCountry(value).replace(/\s+/g, "");
+  const aliases: Record<string, string> = {
+    espana: "spain", reinounido: "unitedkingdom", estadosunidos: "unitedstatesofamerica",
+    republicacheca: "czechia", paisesbajos: "netherlands", rusia: "russia", coreadelsur: "southkorea",
+  };
+  return aliases[key] ?? key;
+}
+
+function metricValue(row: CountryRow, metric: "visits" | "lived") {
+  return metric === "visits" ? row.visits : row.livedYears;
+}
+
+function metricLabel(metric: "visits" | "lived") {
+  return metric === "visits" ? "visitas" : "años vivido";
+}
+
+function flagUrl(country: string) {
+  const code = COUNTRY_CODES[normCountry(country).replace(/\s+/g, "")] ?? "";
+  return code ? `https://flagcdn.com/w160/${code}.png` : null;
+}
+
+function statusColor(status: CountryRow["status"]) {
+  if (status === "ongoing") return "#16a34a";
+  if (status === "planned") return "#2563eb";
+  return "#dc2626";
+}
+
+function flagMarkerIcon(g: any, country: string, value: number, metric: "visits" | "lived") {
+  const image = flagUrl(country);
+  const text = metric === "visits" ? String(Math.round(value)) : value.toFixed(1);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><path d="M15 8v56" stroke="#334155" stroke-width="3"/><path d="M15 9h40v25H15z" fill="#fff" stroke="#334155" stroke-width="2"/>${image ? `<image href="${image}" x="16" y="10" width="38" height="23" preserveAspectRatio="xMidYMid slice"/>` : ""}<circle cx="55" cy="53" r="13" fill="#fff" stroke="#334155" stroke-width="2"/><text x="55" y="57" text-anchor="middle" font-size="12" font-family="Arial" font-weight="700" fill="#0f172a">${text}</text></svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new g.maps.Size(72, 72), anchor: new g.maps.Point(15, 64) };
+}
+
+function CountriesMap({ rows, metric }: { rows: CountryRow[]; metric: "visits" | "lived" }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
+    let cancelled = false;
+    loadMaps().then(async () => {
+      if (cancelled || !ref.current) return;
+      const g = (window as any).google;
+      const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+      const byCountry = new Map(rows.map((row) => [geoCountryKey(row.country), row]));
+      const response = await fetch(GEOJSON_URL);
+      if (!response.ok) throw new Error("No se pudo cargar el mapa geográfico de países.");
+      const geojson = await response.json();
+      map.data.addGeoJson(geojson);
+      map.data.setStyle((feature: any) => {
+        const key = geoCountryKey(feature.getProperty("ADMIN") || feature.getProperty("NAME") || feature.getProperty("name"));
+        const row = byCountry.get(key);
+        const color = row ? statusColor(row.status) : "#94a3b8";
+        return { fillColor: color, fillOpacity: row ? 0.52 : 0.04, strokeColor: row ? color : "#94a3b8", strokeOpacity: row ? 0.9 : 0.25, strokeWeight: row ? 1.2 : 0.5 };
+      });
+      map.data.addListener("click", (event: any) => {
+        const key = geoCountryKey(event.feature.getProperty("ADMIN") || event.feature.getProperty("NAME") || event.feature.getProperty("name"));
+        const row = byCountry.get(key);
+        if (row) navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any });
+      });
+      rows.filter((row) => row.lat != null && row.lng != null && (row.status === "visited" || row.status === "ongoing")).forEach((row) => {
+        const marker = new g.maps.Marker({ map, position: { lat: row.lat!, lng: row.lng! }, title: `${row.country} · ${metricValue(row, metric)} ${metricLabel(metric)}`, icon: flagMarkerIcon(g, row.country, metricValue(row, metric), metric) });
+        marker.addListener("click", () => navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any }));
+      });
+    }).catch((e) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [rows, navigate, metric]);
+
+  if (error) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{error}</div>;
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-red-600" />Visitados</span><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-blue-600" />Planificados</span><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-green-600" />En curso</span></div>
+      <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />
+    </div>
+  );
+}
+
+function CountriesData({ rows, metric }: { rows: CountryRow[]; metric: "visits" | "lived" }) {
+  const max = Math.max(...rows.map((row) => metricValue(row, metric)), 1);
+  return (
+    <div className="flex min-h-[65vh] flex-wrap items-center justify-center gap-5 rounded-2xl border border-border bg-secondary/20 p-6">
+      {[...rows].sort((a, b) => metricValue(b, metric) - metricValue(a, metric)).map((row) => {
+        const value = metricValue(row, metric);
+        const size = 145 + Math.round((value / max) * 115);
+        const image = flagUrl(row.country);
+        return (
+          <Link key={row.country} to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ width: size, height: size, backgroundImage: `linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.72)),${image ? `url(${image})` : "linear-gradient(135deg,#e2e8f0,#cbd5e1)"}`, backgroundSize: "cover", backgroundPosition: "center" }}>
+            <span className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ backgroundColor: statusColor(row.status) }}>{row.status === "ongoing" ? "En curso" : row.status === "planned" ? "Planificado" : "Visitado"}</span>
+            <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3><p className="text-xs text-ink/75">{value.toFixed(metric === "visits" ? 0 : 1)} {metricLabel(metric)}</p><p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
+        </Link>
+      })}
+    </div>
+  );
 }
