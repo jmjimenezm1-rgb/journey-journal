@@ -333,8 +333,8 @@ function statusColor(status: CountryRow["status"]) {
 
 function metricText(row: CountryRow, metrics: Set<DisplayMetric>) {
   const values: string[] = [];
-  if (metrics.has("visits")) values.push(`${Math.round(row.visits)} visitas`);
-  if (metrics.has("lived")) values.push(`${row.livedYears.toFixed(1)} years`);
+  if (metrics.has("visits")) values.push(`${Math.round(row.visits)}v`);
+  if (metrics.has("lived")) values.push(`${row.livedYears.toFixed(1)}a`);
   return values.join(" / ");
 }
 

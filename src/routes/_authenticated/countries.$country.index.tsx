@@ -134,7 +134,7 @@ const { data: cities } = useQuery({
           ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
           : <CitiesMap country={country} cities={cities ?? []} />
       ) : view === "table" ? (
-        <TripsTable trips={trips ?? []} />
+        <TripsTable country={country} trips={trips ?? []} />
       ) : (
         <TripsMap trips={trips ?? []} legs={legs} />
       )}
@@ -144,7 +144,24 @@ const { data: cities } = useQuery({
 
 const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
 
-function TripsTable({ trips }: { trips: any[] }) {
+const COUNTRY_CODES: Record<string, string> = {
+  alemania: "de", argentina: "ar", australia: "au", austria: "at", belgica: "be", brasil: "br", canada: "ca",
+  chile: "cl", china: "cn", colombia: "co", croacia: "hr", cuba: "cu", dinamarca: "dk", egipto: "eg", espana: "es",
+  estadosunidos: "us", filipinas: "ph", francia: "fr", grecia: "gr", guatemala: "gt", hungria: "hu", india: "in",
+  indonesia: "id", irlanda: "ie", islandia: "is", italia: "it", japon: "jp", jordania: "jo", malasia: "my", marruecos: "ma",
+  mexico: "mx", nicaragua: "ni", noruega: "no", nuevazelanda: "nz", panama: "pa", paisesbajos: "nl", peru: "pe",
+  polonia: "pl", portugal: "pt", reinounido: "gb", republicacheca: "cz", republicadominicana: "do", rumania: "ro",
+  rusia: "ru", singapur: "sg", sudafrica: "za", suecia: "se", suiza: "ch", tailandia: "th", turquia: "tr", ucrania: "ua",
+  uruguay: "uy", vietnam: "vn",
+};
+
+function countryFlagUrl(country?: string | null) {
+  const key = (country ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "");
+  const code = COUNTRY_CODES[key];
+  return code ? `https://flagcdn.com/w80/${code}.png` : null;
+}
+
+function TripsTable({ country, trips }: { country: string; trips: any[] }) {
   if (!trips.length) return <Empty text="No hay viajes en este país." />;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -155,7 +172,7 @@ function TripsTable({ trips }: { trips: any[] }) {
         <tbody>
           {trips.map((t) => (
             <tr key={t.id} className="border-t border-border/60 hover:bg-secondary/40">
-              <td className="p-3 font-medium"><Link to="/trips/$id" params={{ id: t.id }} className="hover:text-primary">{t.name}</Link></td>
+              <td className="p-3 font-medium"><Link to="/trips/$id" params={{ id: t.id }} className="inline-flex items-center gap-2 hover:text-primary">{countryFlagUrl(country) ? <img src={countryFlagUrl(country)!} alt={`Bandera de ${country}`} className="h-4 w-6 rounded-sm object-cover shadow-sm" /> : null}<span>{t.name}</span></Link></td>
               <td className="p-3">{STATUS_LABEL[t.status] ?? t.status}</td>
               <td className="p-3 text-muted-foreground">
                 {t.start_date ? new Date(t.start_date).toLocaleDateString() : "—"}
@@ -254,7 +271,7 @@ function CityRow({
       }}
     >
       <td className="px-2 py-2 font-medium">
-        {cityName}
+        <span className="inline-flex items-center gap-2">{countryFlagUrl(c.country ?? country) ? <img src={countryFlagUrl(c.country ?? country)!} alt={`Bandera de ${c.country ?? country}`} className="h-4 w-6 rounded-sm object-cover shadow-sm" /> : null}<span>{cityName}</span></span>
       </td>
 
       <td className="w-24 px-2 py-2 text-right tabular-nums">
