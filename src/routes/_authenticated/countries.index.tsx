@@ -334,7 +334,7 @@ function statusColor(status: CountryRow["status"]) {
 function metricText(row: CountryRow, metrics: Set<DisplayMetric>) {
   const values: string[] = [];
   if (metrics.has("visits")) values.push(`${Math.round(row.visits)}v`);
-  if (metrics.has("lived")) values.push(`${row.livedYears.toFixed(1)}a`);
+  if (metrics.has("lived")) values.push(row.livedYears < 1 ? `${Math.round(row.days)}d` : `${Math.round(row.livedYears)}a`);
   return values.join(" / ");
 }
 
