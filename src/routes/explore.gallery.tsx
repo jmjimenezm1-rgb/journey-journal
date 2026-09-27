@@ -79,7 +79,7 @@ function normalizeSearchText(value: string) {
     .trim();
 }
 
-async function fetchPublicPhotos(queryText: string, matchingCityIds: string[], favoritesOnly: boolean) {
+async function fetchPublicPhotos(queryText: string, matchingCityIds: string[], favoritesOnly: boolean, favoriteIds: string[]) {
   const result: PublicPhoto[] = [];
   let from = 0;
   while (true) {
@@ -87,7 +87,6 @@ async function fetchPublicPhotos(queryText: string, matchingCityIds: string[], f
       .from("photos")
       .select("id,storage_path,caption,category,site_name,city_name,country,city_id,site_id,site_type,created_at,is_favorite")
       .eq("visibility", "public");
-    if (favoritesOnly) request = request.eq("is_favorite", true);
     if (queryText) {
       const filters = [
         `caption.ilike.%${queryText}%`,
@@ -100,15 +99,18 @@ async function fetchPublicPhotos(queryText: string, matchingCityIds: string[], f
     }
     const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
     if (error) throw error;
-    const page = (data ?? []).map((row: any) => ({ ...row, kind: "photo" as const, is_favorite: Boolean(row.is_favorite) }));
+    const rawPage = data ?? [];
+    const page = rawPage
+      .map((row: any) => ({ ...row, kind: "photo" as const, is_favorite: Boolean(row.is_favorite) || favoriteIds.includes(row.id) }))
+      .filter((row) => !favoritesOnly || row.is_favorite || favoriteIds.includes(row.id));
     result.push(...page);
-    if (page.length < PUBLIC_PAGE_SIZE) break;
+    if (rawPage.length < PUBLIC_PAGE_SIZE) break;
     from += PUBLIC_PAGE_SIZE;
   }
   return result;
 }
 
-async function fetchPublicInstagram(queryText: string, matchingCityIds: string[], favoritesOnly: boolean) {
+async function fetchPublicInstagram(queryText: string, matchingCityIds: string[], favoritesOnly: boolean, favoriteIds: string[]) {
   const result: PublicInstagram[] = [];
   let from = 0;
   while (true) {
@@ -116,7 +118,6 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
       .from("instagram_embeds")
       .select("id,url,caption,site_name,city_name,country,city_id,site_id,site_type,created_at,is_favorite")
       .eq("visibility", "public");
-    if (favoritesOnly) request = request.eq("is_favorite", true);
     if (queryText) {
       const filters = [
         `caption.ilike.%${queryText}%`,
@@ -129,9 +130,12 @@ async function fetchPublicInstagram(queryText: string, matchingCityIds: string[]
     }
     const { data, error } = await request.order("created_at", { ascending: false }).range(from, from + PUBLIC_PAGE_SIZE - 1);
     if (error) throw error;
-    const page = (data ?? []).map((row: any) => ({ ...row, kind: "instagram" as const, is_favorite: Boolean(row.is_favorite) }));
+    const rawPage = data ?? [];
+    const page = rawPage
+      .map((row: any) => ({ ...row, kind: "instagram" as const, is_favorite: Boolean(row.is_favorite) || favoriteIds.includes(row.id) }))
+      .filter((row) => !favoritesOnly || row.is_favorite || favoriteIds.includes(row.id));
     result.push(...page);
-    if (page.length < PUBLIC_PAGE_SIZE) break;
+    if (rawPage.length < PUBLIC_PAGE_SIZE) break;
     from += PUBLIC_PAGE_SIZE;
   }
   return result;
@@ -193,9 +197,20 @@ function PublicGalleryPage() {
           .filter(Boolean);
       }
 
+      const favoriteIds: { photo: string[]; instagram: string[] } = { photo: [], instagram: [] };
+      if (favoritesOnly) {
+        const { data: favoriteRows, error: favoriteError } = await supabase.rpc("public_gallery_favorite_ids");
+        if (!favoriteError) {
+          for (const row of favoriteRows ?? []) {
+            if (row.target_type === "photo") favoriteIds.photo.push(row.target_id);
+            if (row.target_type === "instagram") favoriteIds.instagram.push(row.target_id);
+          }
+        }
+      }
+
       const [photos, instagram] = await Promise.all([
-        fetchPublicPhotos(q, matchingCityIds, favoritesOnly),
-        q || favoritesOnly ? fetchPublicInstagram(q, matchingCityIds, favoritesOnly) : Promise.resolve([] as PublicInstagram[]),
+        fetchPublicPhotos(q, matchingCityIds, favoritesOnly, favoriteIds.photo),
+        q || favoritesOnly ? fetchPublicInstagram(q, matchingCityIds, favoritesOnly, favoriteIds.instagram) : Promise.resolve([] as PublicInstagram[]),
       ]);
       return [...photos, ...instagram] as PublicItem[];
     },
@@ -356,7 +371,7 @@ function PublicGalleryPage() {
               type="button"
               onClick={toggleFavoritesFilter}
               aria-pressed={favoritesOnly}
-              title={favoritesOnly ? "Mostrar todo el contenido público" : "Mostrar solo fotografías favoritas"}
+              title={favoritesOnly ? "Mostrar todo el contenido público" : "Mostrar solo favoritos"}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${favoritesOnly ? "border-amber-300 bg-amber-50 text-amber-600" : "text-muted-foreground hover:bg-muted"}`}
             >
               <Star className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} /> Favoritos
