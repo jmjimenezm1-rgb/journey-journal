@@ -97,9 +97,22 @@ function Index() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
         <div className="relative z-10 container mx-auto flex h-full flex-col justify-start px-6 pb-24 pt-28 md:justify-end md:pb-32 md:pt-0">
-          <p className="mb-4 inline-block w-fit rounded-full border border-cream/30 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.2em] text-cream/90 backdrop-blur">
-            Diario de viajes · Edición 2026
-          </p>
+          <div className="mb-4 flex min-w-0 max-w-full items-center gap-2 rounded-full border border-cream/30 bg-white/5 px-3 py-1 text-cream/90 backdrop-blur sm:w-fit sm:gap-3 sm:px-4">
+            <span className="min-w-0 shrink truncate text-[10px] uppercase tracking-[0.14em] sm:text-xs sm:tracking-[0.2em]">Diario de viajes<span className="hidden sm:inline"> · Edición 2026</span></span>
+            <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Accesos rápidos">
+              {[
+                { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
+                { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
+                { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
+                { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
+                { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
+              ].map(({ icon: Icon, label, to }) => (
+                <Link key={label} to={to} aria-label={label} title={label} className="inline-flex h-7 w-7 items-center justify-center rounded-full text-cream/85 transition hover:bg-white/15 hover:text-accent sm:h-8 sm:w-8">
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </Link>
+              ))}
+            </nav>
+          </div>
           <h1 className="font-display text-5xl font-bold leading-[1.05] text-cream md:text-7xl lg:text-[5.5rem] max-w-4xl">
             Cada viaje merece <span className="italic text-accent">ser contado</span>
           </h1>
@@ -178,12 +191,12 @@ function Index() {
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
           {[
+            { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
             { icon: Plane, bg: bgTrips, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const},
             { icon: MapPin, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
-            { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
-            { icon: Camera, bg: bgGallery, title: "Las imagenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
+            { icon: Landmark, bg: bgPlaces, title: "Lugares imprescindibles", desc: "Descubre los lugares que no deberías perderte.", to: "/explore/essential-places" as const},
+            { icon: Camera, bg: bgGallery, title: "Las imágenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
            // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
-             { icon: Landmark, bg: bgPlaces, title: "Lugares imprescindibles", desc: "Descubre los lugares que no deberías perderte.", to: "/explore/essential-places" as const},
            ].map((f, index) => (
             <Link
               key={f.title}
