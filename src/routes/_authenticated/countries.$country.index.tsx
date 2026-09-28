@@ -128,7 +128,10 @@ function CountryDetail() {
     },
   });
 
-  const setCountryTab = (next: "trips" | "cities" | "places") => navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
+  const setCountryTab = (next: "trips" | "cities" | "places") => {
+    if (next === "places") setView("table");
+    navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
+  };
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -415,22 +418,6 @@ function CountryPlaces({
       year: null,
     });
   }, [cityMap, country]);
-  const { ref, error } = useGoogleMap((g, map) => {
-    const bounds = new g.maps.LatLngBounds();
-    visiblePlaces.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
-      const position = { lat: Number(place.lat), lng: Number(place.lng) };
-      const marker = new g.maps.Marker({
-        map,
-        position,
-        title: place.name,
-        icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: place.visited ? "#dc2626" : "#2563eb", fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
-      });
-      marker.addListener("click", () => openPlace(place));
-      bounds.extend(position);
-    });
-    if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [visiblePlaces, view, openPlace]);
-
   const filterBar = (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 text-sm">
       {PLACE_CATEGORY_ORDER.map((category) => (
@@ -473,10 +460,8 @@ function CountryPlaces({
             </tbody>
           </table>
         </div>
-      ) : error ? (
-        <Empty text={error} />
       ) : (
-        <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />
+        <CountryPlacesMap places={visiblePlaces} onOpen={openPlace} />
       )}
       {view === "map" ? <p className="text-xs text-muted-foreground">Rojo: visitado · Azul: pendiente de visitar. Pulsa un marcador para abrir el detalle.</p> : null}
       <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
@@ -484,6 +469,26 @@ function CountryPlaces({
       </Dialog>
     </section>
   );
+}
+
+function CountryPlacesMap({ places, onOpen }: { places: CountryPlace[]; onOpen: (place: CountryPlace) => void }) {
+  const { ref, error } = useGoogleMap((g, map) => {
+    const bounds = new g.maps.LatLngBounds();
+    places.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
+      const position = { lat: Number(place.lat), lng: Number(place.lng) };
+      const marker = new g.maps.Marker({
+        map,
+        position,
+        title: place.name,
+        icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: place.visited ? "#dc2626" : "#2563eb", fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
+      });
+      marker.addListener("click", () => onOpen(place));
+      bounds.extend(position);
+    });
+    if (!bounds.isEmpty()) map.fitBounds(bounds);
+  }, [places, onOpen]);
+  if (error) return <Empty text={error} />;
+  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
 }
 
 function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
