@@ -303,8 +303,8 @@ function WalkingFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
 function RunningFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
   return <svg viewBox="0 0 108 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
     <Stopwatch />
-    <path d="M37 28h12M34 35h12M38 42h10" opacity=".55" />
-    <circle cx="68" cy="14" r="7" /><path d="M66 21 60 36l13 8M62 27l-13 7-9-5M63 27l14 2 9-9M73 44 57 54l-4 17M73 44l12 9 14-6M57 54l-16 4-3 13" />
+    <path d="M35 26h9M32 35h13M35 44h9" opacity=".5" />
+    <circle cx="74" cy="14" r="7" /><path d="M72 21 65 37l14 8M68 28 54 36l-10-6M68 28l14 3 10-10M79 45 62 55l-5 16M79 45l13 9 12-6M62 55l-16 4-4 13" />
   </svg>;
 }
 
@@ -414,7 +414,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
                 <s.icon className="h-5 w-5 text-primary" />
                 <p className="mt-2 break-words font-display text-xl font-bold tabular-nums sm:text-2xl">{s.value}{(s as { live?: boolean }).live && <span className="ml-2 text-base font-medium text-muted-foreground">{String(livedMinutes).padStart(2, "0")}:{String(livedSeconds).padStart(2, "0")}</span>}</p>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
-                <s.drawing className={`pointer-events-none absolute bottom-2 right-3 h-14 w-14 text-primary/25 sm:h-16 sm:w-16 ${s.label === "A�os" ? "rotate-12 animate-pulse" : ""}`} strokeWidth={1.35} aria-hidden="true" />
+                <s.drawing className={`pointer-events-none absolute bottom-2 right-3 h-14 w-14 text-primary/40 sm:h-16 sm:w-16 ${s.label === "A�os" ? "rotate-12 animate-pulse" : ""}`} strokeWidth={2.2} aria-hidden="true" />
               </div>
             ))}
           </div>
