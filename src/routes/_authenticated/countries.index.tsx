@@ -344,13 +344,18 @@ function metricSize(row: CountryRow, metrics: Set<DisplayMetric>) {
 
 const countryFigures: Record<string, string> = {
   espana: "💃",
-  mexico: "🤠",
+  mexico: "🕺",
   italia: "🚣",
   japon: "👘",
   india: "🧕",
-  escocia: "🧑‍🎤",
+  francia: "🗼",
+  brasil: "🏖️",
+  peru: "🏔️",
+  cuba: "🏝️",
+  filipinas: "🌴",
+  panama: "⛵",
+  grecia: "🏛️",
   austria: "🎻",
-  brasil: "💃",
 };
 
 function countryFigure(country: string) {

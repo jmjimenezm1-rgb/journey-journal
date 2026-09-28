@@ -278,6 +278,25 @@ function EmptyLine({ text = "Sin datos todavía." }) {
   return <p className="text-sm text-muted-foreground">{text}</p>;
 }
 
+type SketchProps = { className?: string; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" };
+
+function WalkingFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
+  return <svg viewBox="0 0 64 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <circle cx="29" cy="11" r="6" /><path d="M28 18c-2 10-2 18 2 25" />
+    <path d="M30 25 18 34l-8-1" /><path d="M30 25 42 31l8-5" />
+    <path d="M30 43 18 57l-8 13" /><path d="M30 43 42 54l12 2" />
+  </svg>;
+}
+
+function RunningFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
+  return <svg viewBox="0 0 82 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <path d="M7 27h15M3 36h17M9 45h12" opacity=".55" />
+    <circle cx="43" cy="11" r="6" /><path d="M41 18 34 31l13 8" />
+    <path d="m37 24-13 4-7-7" /><path d="m38 25 14 1 8-8" />
+    <path d="m47 39-16 12 5 15" /><path d="m47 39 15 8 13-4" />
+  </svg>;
+}
+
 function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{ key: string; km: number }> }) {
   const lived = daysLived(profile);
   const [now, setNow] = useState(() => Date.now());
@@ -377,8 +396,8 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
           <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             {[
               { icon: Clock, drawing: PersonStanding, label: "Horas", value: fmt(livedHours), live: true },
-              { icon: CalendarDays, drawing: Footprints, label: "Días", value: fmt(lived) },
-              { icon: Hourglass, drawing: PersonStanding, label: "Años", value: (lived / 365.25).toFixed(1) },
+              { icon: CalendarDays, drawing: WalkingFigure, label: "Días", value: fmt(lived) },
+              { icon: Hourglass, drawing: RunningFigure, label: "Años", value: (lived / 365.25).toFixed(1) },
             ].map((s) => (
               <div key={s.label} className="relative min-w-0 overflow-hidden rounded-xl border border-border/60 bg-secondary/40 p-3 sm:p-4">
                 <s.icon className="h-5 w-5 text-primary" />
