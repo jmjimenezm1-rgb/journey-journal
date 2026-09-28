@@ -35,7 +35,7 @@ type Media = {
   is_favorite: boolean;
   created_at: string;
 };
-type PlaceCard = {
+export type PlaceCard = {
   place: any;
   city: City;
   trips: Trip[];
@@ -479,7 +479,7 @@ function categoryIcon(category: string | null | undefined) {
   return Icon ? <Icon className="h-5 w-5" aria-label={category ?? undefined} /> : null;
 }
 
-function PlaceDetail({
+export function PlaceDetail({
   card,
   publicMode,
   cityPath,
