@@ -301,10 +301,12 @@ function WalkingFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
 }
 
 function RunningFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
-  return <svg viewBox="0 0 108 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+  return <svg viewBox="0 0 125 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
     <Stopwatch />
-    <path d="M35 26h9M32 35h13M35 44h9" opacity=".5" />
-    <circle cx="74" cy="14" r="7" /><path d="M72 21 65 37l14 8M68 28 54 36l-10-6M68 28l14 3 10-10M79 45 62 55l-5 16M79 45l13 9 12-6M62 55l-16 4-4 13" />
+    <path d="M38 26h9M35 35h14M38 44h9" opacity=".5" />
+    <g transform="translate(24 0)">
+      <circle cx="61" cy="18" r="7" /><path d="M61 25v22M61 31 48 42l-8-1M61 31l12 10M61 47 49 61l-9 10M61 47l12 14 10 1" />
+    </g>
   </svg>;
 }
 
