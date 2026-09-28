@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon } from "lucide-react";
@@ -8,6 +8,8 @@ import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
+import { Dialog } from "@/components/ui/dialog";
+import { PlaceDetail, type PlaceCard } from "@/components/essential-places/EssentialPlacesPage";
 
 export const Route = createFileRoute("/_authenticated/countries/$country/")({
   head: ({ params }) => ({
@@ -390,7 +392,7 @@ function CountryPlaces({
   places: CountryPlace[];
   view: "table" | "map";
 }) {
-  const navigate = useNavigate();
+  const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [categories, setCategories] = useState<Set<string>>(() => new Set(["imprescindible"]));
   const cityMap = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
   const visiblePlaces = useMemo(() => places
@@ -402,6 +404,17 @@ function CountryPlaces({
     else next.add(category);
     return next;
   });
+  const openPlace = useCallback((place: CountryPlace) => {
+    const city = cityMap.get(place.city_id);
+    if (!city) return;
+    setSelected({
+      place,
+      city: { id: city.id, name: city.name, country: city.country ?? country, lat: city.lat, lng: city.lng },
+      trips: [],
+      media: null,
+      year: null,
+    });
+  }, [cityMap, country]);
   const { ref, error } = useGoogleMap((g, map) => {
     const bounds = new g.maps.LatLngBounds();
     visiblePlaces.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
@@ -412,11 +425,11 @@ function CountryPlaces({
         title: place.name,
         icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: place.visited ? "#dc2626" : "#2563eb", fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
       });
-      marker.addListener("click", () => navigate({ to: "/essential-places", search: { placeId: place.id } as any }));
+      marker.addListener("click", () => openPlace(place));
       bounds.extend(position);
     });
     if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [visiblePlaces, view, navigate]);
+  }, [visiblePlaces, view, openPlace]);
 
   const filterBar = (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 text-sm">
@@ -449,8 +462,8 @@ function CountryPlaces({
                 const city = cityMap.get(place.city_id);
                 return (
                   <tr key={place.id} className="border-t border-border/60 hover:bg-secondary/40">
-                    <td className="p-3"><Link to="/essential-places" search={{ placeId: place.id } as any} title={`Ver ${place.name}`} aria-label={`Ver ${place.name}`} className="inline-flex rounded-md p-1 text-primary hover:bg-secondary"><Landmark className="h-5 w-5" /></Link></td>
-                    <td className="p-3 font-medium"><Link to="/essential-places" search={{ placeId: place.id } as any} className="hover:text-primary">{place.name}</Link><span className="mt-1 block text-xs text-muted-foreground">{city?.name ?? ""}</span></td>
+                    <td className="p-3"><button type="button" onClick={() => openPlace(place)} title={`Ver ${place.name}`} aria-label={`Ver ${place.name}`} className="inline-flex rounded-md p-1 text-primary hover:bg-secondary"><Landmark className="h-5 w-5" /></button></td>
+                    <td className="p-3 font-medium"><button type="button" onClick={() => openPlace(place)} className="text-left hover:text-primary">{place.name}</button><span className="mt-1 block text-xs text-muted-foreground">{city?.name ?? ""}</span></td>
                     <td className="max-w-xl p-3 text-muted-foreground">{place.description || "-"}</td>
                     <td className="p-3 text-xs text-muted-foreground">{PLACE_CATEGORY_LABELS[place.relevance ?? ""] ?? ""}</td>
                     <td className="p-3 text-right tabular-nums">{place.rating ?? "-"}</td>
@@ -466,6 +479,9 @@ function CountryPlaces({
         <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />
       )}
       {view === "map" ? <p className="text-xs text-muted-foreground">Rojo: visitado · Azul: pendiente de visitar. Pulsa un marcador para abrir el detalle.</p> : null}
+      <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        {selected ? <PlaceDetail card={selected} publicMode={false} cityPath="/cities/$id" tripPath={(id) => `/trips/${id}`} galleryPath="/gallery" /> : null}
+      </Dialog>
     </section>
   );
 }

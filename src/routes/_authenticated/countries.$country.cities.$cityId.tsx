@@ -102,7 +102,7 @@ console.log("CITY ID =", cityId);
       {tab === "routes" ? (
         <RoutesList routes={routes ?? []} city={city} />
       ) : tab === "sites" ? (
-        view === "table" ? <SitesTable sites={sites ?? []} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} />
+        view === "table" ? <SitesTable sites={sites ?? []} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
       ) : view === "table" ? (
         <MediaTable media={media ?? []} />
       ) : (
@@ -207,7 +207,7 @@ function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
   );
 }
 
-function PointsMap({ points, fallback }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null }>; fallback: any }) {
+function PointsMap({ points, fallback, connectPoints = true }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null }>; fallback: any; connectPoints?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -225,7 +225,7 @@ function PointsMap({ points, fallback }: { points: Array<{ id: string; title: st
           new g.maps.Marker({ map, position: pos, title: p.title });
           bounds.extend(pos);
         });
-        if (points.length > 1) {
+        if (connectPoints && points.length > 1) {
           new g.maps.Polyline({
             map,
             path: points.filter((p) => p.lat != null && p.lng != null).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
@@ -237,7 +237,7 @@ function PointsMap({ points, fallback }: { points: Array<{ id: string; title: st
       })
       .catch((e) => setError(e.message));
     return () => { cancelled = true; };
-  }, [points, fallback]);
+  }, [points, fallback, connectPoints]);
   if (error) return <Empty text={error} />;
   return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
 }
