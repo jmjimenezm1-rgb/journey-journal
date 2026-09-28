@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
 
-type EssentialPlacesPageProps = { publicMode: boolean };
+type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
 type Trip = {
   id: string;
@@ -68,7 +68,7 @@ function chooseMedia(
   return candidates[0] ?? null;
 }
 
-export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
+export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [text, setText] = useState("");
   const [country] = useState("all");
@@ -84,7 +84,7 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
   });
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["essential-places", publicMode, userId],
+    queryKey: ["essential-places", publicMode, userId, initialPlaceId],
     enabled: publicMode || userId !== undefined,
     queryFn: async (): Promise<PlaceCard[]> => {
       let cityQuery = supabase.from("cities").select("id,name,country,lat,lng");
@@ -107,7 +107,19 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
       else if (userId) placeQuery = placeQuery.eq("user_id", userId);
       const { data: places, error: placeError } = await placeQuery.order("name");
       if (placeError) throw placeError;
-      const placeRows = places ?? [];
+      let placeRows = places ?? [];
+      if (initialPlaceId && !placeRows.some((place: any) => place.id === initialPlaceId)) {
+        let focusedQuery = supabase
+          .from("places")
+          .select("*")
+          .eq("id", initialPlaceId)
+          .in("city_id", cityIds);
+        if (publicMode) focusedQuery = focusedQuery.eq("visibility", "public");
+        else if (userId) focusedQuery = focusedQuery.eq("user_id", userId);
+        const { data: focusedPlace, error: focusedError } = await focusedQuery.maybeSingle();
+        if (focusedError) throw focusedError;
+        if (focusedPlace) placeRows = [...placeRows, focusedPlace];
+      }
       if (!placeRows.length) return [];
       const placeIds = placeRows.map((p: any) => p.id);
 
@@ -202,6 +214,11 @@ export function EssentialPlacesPage({ publicMode }: EssentialPlacesPageProps) {
   });
 
   const allCards = data ?? [];
+  useEffect(() => {
+    if (!initialPlaceId || !allCards.length) return;
+    const focused = allCards.find((card) => card.place.id === initialPlaceId);
+    if (focused) setSelected(focused);
+  }, [initialPlaceId, allCards]);
   const countries = useMemo(
     () => [...new Set(allCards.map((c) => c.city.country))].sort(),
     [allCards],
