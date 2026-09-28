@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Footprints, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Footprints, PersonStanding, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
@@ -376,14 +376,15 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         ) : (
           <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             {[
-              { icon: Clock, label: "Horas", value: fmt(livedHours), live: true },
-              { icon: CalendarDays, label: "Días", value: fmt(lived) },
-              { icon: Hourglass, label: "Años", value: (lived / 365.25).toFixed(1) },
+              { icon: Clock, drawing: PersonStanding, label: "Horas", value: fmt(livedHours), live: true },
+              { icon: CalendarDays, drawing: Footprints, label: "Días", value: fmt(lived) },
+              { icon: Hourglass, drawing: PersonStanding, label: "Años", value: (lived / 365.25).toFixed(1) },
             ].map((s) => (
-              <div key={s.label} className="min-w-0 rounded-xl border border-border/60 bg-secondary/40 p-3 sm:p-4">
+              <div key={s.label} className="relative min-w-0 overflow-hidden rounded-xl border border-border/60 bg-secondary/40 p-3 sm:p-4">
                 <s.icon className="h-5 w-5 text-primary" />
                 <p className="mt-2 break-words font-display text-xl font-bold tabular-nums sm:text-2xl">{s.value}{(s as { live?: boolean }).live && <span className="ml-2 text-base font-medium text-muted-foreground">{String(livedMinutes).padStart(2, "0")}:{String(livedSeconds).padStart(2, "0")}</span>}</p>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                <s.drawing className={`pointer-events-none absolute bottom-2 right-3 h-14 w-14 text-primary/25 sm:h-16 sm:w-16 ${s.label === "A�os" ? "rotate-12 animate-pulse" : ""}`} strokeWidth={1.35} aria-hidden="true" />
               </div>
             ))}
           </div>
