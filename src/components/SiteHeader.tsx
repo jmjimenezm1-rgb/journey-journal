@@ -15,9 +15,6 @@ export function SiteHeader() {
           </Link>
         </div>
         <nav className="flex items-center gap-2">
-          <Button asChild variant="ghost" className="text-cream hover:bg-white/10 hover:text-cream">
-            <Link to="/login">Iniciar sesión</Link>
-          </Button>
           <Button asChild>
             <Link to="/login" search={{ mode: "signup" }}>Empezar</Link>
           </Button>
