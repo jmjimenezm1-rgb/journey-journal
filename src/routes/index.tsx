@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, MapPin, Globe2, Plane, Landmark, Maximize2, Minimize2, X } from "lucide-react";
+import { Camera, MapPin, Globe2, Plane, Landmark, BookOpen, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
@@ -32,6 +32,7 @@ function Index() {
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaMaximized, setMediaMaximized] = useState(false);
   const [mediaButtonRipple, setMediaButtonRipple] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)");
     const updateTarget = () => setDisplayTarget(mediaQuery.matches ? "mobile" : "web");
@@ -69,6 +70,16 @@ function Index() {
   const homeMediaUrl = homeMedia
     ? supabase.storage.from("home-media").getPublicUrl(homeMedia.storage_path).data.publicUrl
     : null;
+  const { data: guideMedia } = useQuery({
+    queryKey: ["home-media-guide-public", displayTarget],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("home_media").select("id,storage_path,media_type,display_target,created_at").eq("show_in_guide", true).order("created_at", { ascending: false }).limit(2);
+      if (error) throw error;
+      const items = data ?? [];
+      return items.filter((item) => item.display_target === displayTarget || item.display_target === "both")[0] ?? (items.length === 1 ? items[0] : null);
+    },
+  });
+  const guideMediaUrl = guideMedia ? supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -124,8 +135,8 @@ function Index() {
             <Button asChild size="lg" className="w-full text-base shadow-warm md:w-auto">
               <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
             </Button>
-            <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
-              <Link to="/login">Ya tengo cuenta</Link>
+            <Button type="button" variant="outline" size="lg" disabled={!guideMediaUrl} onClick={() => setGuideOpen(true)} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
+              <BookOpen className="h-4 w-4" /> Que te espera aqu�
             </Button>
             <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
@@ -139,7 +150,7 @@ function Index() {
                 className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
                 style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
-                Que te espera aquí
+                mensaje de bienvenida
                 {mediaButtonRipple > 0 && (
                   <span
                     key={mediaButtonRipple}
@@ -176,6 +187,17 @@ function Index() {
               ) : (
                 <img src={homeMediaUrl} alt="Contenido destacado" className="max-h-full max-w-full object-contain" />
               )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {guideMedia && guideMediaUrl && (
+        <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
+          <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+            <DialogHeader><DialogTitle>Gu�a</DialogTitle></DialogHeader>
+            <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
+              {guideMedia.media_type === "video" ? <video src={guideMediaUrl} controls autoPlay className="max-h-[75vh] max-w-full" /> : <img src={guideMediaUrl} alt="Gu�a" className="max-h-[75vh] max-w-full object-contain" />}
             </div>
           </DialogContent>
         </Dialog>
