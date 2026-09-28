@@ -342,6 +342,21 @@ function metricSize(row: CountryRow, metrics: Set<DisplayMetric>) {
   return Math.max(0, ...[...metrics].map((metric) => metricValue(row, metric)));
 }
 
+const countryFigures: Record<string, string> = {
+  espana: "💃",
+  mexico: "🤠",
+  italia: "🚣",
+  japon: "👘",
+  india: "🧕",
+  escocia: "🧑‍🎤",
+  austria: "🎻",
+  brasil: "💃",
+};
+
+function countryFigure(country: string) {
+  return countryFigures[normCountry(country).replace(/\s+/g, "")];
+}
+
 function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Set<DisplayMetric>, onClick: () => void) {
   const OverlayView = g.maps.OverlayView;
   class CountryFlagOverlay extends OverlayView {
@@ -445,14 +460,18 @@ function CountriesData({ rows, metrics, showFlags }: { rows: CountryRow[]; metri
       {[...rows].sort((a, b) => metricSize(b, metrics) - metricSize(a, metrics)).map((row, index) => {
         const size = 145 + Math.round((metricSize(row, metrics) / max) * 115);
         const image = flagUrl(row.country);
+        const figure = countryFigure(row.country);
         return (
-          <Link key={row.country} to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex shrink-0 flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ width: size, height: size, transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}>
+          <div key={row.country} className="relative shrink-0" style={{ width: size, height: size }}>
+            {figure ? <span className="pointer-events-none absolute -right-5 top-1/2 z-20 -translate-y-1/2 text-5xl drop-shadow-md sm:text-6xl" role="img" aria-label={`Figura representativa de ${row.country}`}>{figure}</span> : null}
+            <Link to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}>
             {showFlags && image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
             <span className="absolute inset-0 bg-white/45" />
             <span className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ backgroundColor: statusColor(row.status) }}>{row.status === "ongoing" ? "En curso" : row.status === "planned" ? "Planificado" : "Visitado"}</span>
             <span className="relative z-10 text-[11px] text-ink/65">{row.essentialPlaces} imprescindibles</span>
             <div className="relative z-10"><h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>{metrics.has("lived") ? <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p> : null}<p className="mt-1 text-[11px] text-ink/65">{row.cities} ciudades · {row.trips} viajes</p></div>
-        </Link>
+            </Link>
+          </div>
         );
       })}
     </div>
