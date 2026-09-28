@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video, Trash2 } from "lucide-react";
+import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video, Trash2, Globe2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -81,7 +81,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse")
+        .select("button_pulse,show_country_figures_web,show_country_figures_mobile")
         .eq("id", true)
         .maybeSingle();
       if (error) throw error;
@@ -180,6 +180,13 @@ function AdminPage() {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
     }
+  };
+
+  const setCountryFigureVisibility = async (channel: "web" | "mobile", enabled: boolean) => {
+    const update = channel === "web" ? { show_country_figures_web: enabled } : { show_country_figures_mobile: enabled };
+    const { error } = await supabase.from("home_media_settings").update(update).eq("id", true);
+    if (error) toast.error(error.message);
+    else queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
   };
 
   const deleteHomeMedia = async (media: { id: string; storage_path: string }) => {
@@ -341,6 +348,26 @@ function AdminPage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div className="flex items-start gap-3">
+          <Globe2 className="h-5 w-5 text-primary" />
+          <div>
+            <h2 className="font-display text-xl font-semibold">Parámetros Datos País</h2>
+            <p className="text-sm text-muted-foreground">Configura las figuras que aparecen en la vista Datos, separando web y móvil.</p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-6 text-sm">
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={homeMediaSettings?.show_country_figures_web !== false} onChange={(event) => void setCountryFigureVisibility("web", event.target.checked)} />
+            Mostrar figuras en datos · Web
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={homeMediaSettings?.show_country_figures_mobile !== false} onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)} />
+            Mostrar figuras en datos · Móvil
+          </label>
+        </div>
       </section>
     </div>
   );

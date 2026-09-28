@@ -43,6 +43,20 @@ function CountriesPage() {
   const [view, setView] = useState<"table" | "map" | "data">("map");
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits"]));
   const [showFlags, setShowFlags] = useState(true);
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  const { data: countryDataSettings } = useQuery({
+    queryKey: ["country-data-settings"],
+    queryFn: async () => (await supabase.from("home_media_settings").select("show_country_figures_web,show_country_figures_mobile").eq("id", true).maybeSingle()).data,
+  });
+  const showCountryFigures = isMobile ? countryDataSettings?.show_country_figures_mobile !== false : countryDataSettings?.show_country_figures_web !== false;
 
   const toggleMetric = (metric: DisplayMetric) => {
     setMetrics((current) => {
@@ -216,7 +230,7 @@ function CountriesPage() {
       ) : view === "map" ? (
         <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} />
       ) : (
-        <CountriesData rows={rows} metrics={metrics} showFlags={showFlags} />
+        <CountriesData rows={rows} metrics={metrics} showFlags={showFlags} showFigures={showCountryFigures} />
       )}
     </div>
   );
@@ -362,10 +376,11 @@ function countryFigure(country: string) {
   return countryFigures[normCountry(country).replace(/\s+/g, "")];
 }
 
-function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Set<DisplayMetric>, onClick: () => void) {
+function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Set<DisplayMetric>, onClick: () => void, offset = { x: 0, y: 0 }) {
   const OverlayView = g.maps.OverlayView;
   class CountryFlagOverlay extends OverlayView {
     private element: HTMLButtonElement | null = null;
+    private connector: HTMLSpanElement | null = null;
 
     onAdd() {
       const element = document.createElement("button");
@@ -373,17 +388,26 @@ function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Se
       element.title = `${row.country}${metricText(row, metrics) ? ` - ${metricText(row, metrics)}` : ""}`;
       element.style.position = "absolute";
       element.style.transform = "translate(-50%, -100%)";
-      element.style.width = "64px";
-      element.style.height = "52px";
+      element.style.width = "78px";
+      element.style.height = "74px";
       element.style.padding = "0";
       element.style.border = "0";
       element.style.background = "transparent";
       element.style.cursor = "pointer";
       element.style.filter = "drop-shadow(0 2px 2px rgba(15,23,42,.25))";
       const image = flagUrl(row.country);
-      element.innerHTML = `<span style="position:absolute;left:11px;top:3px;width:2px;height:43px;background:#334155;border-radius:3px"></span><span style="position:absolute;left:13px;top:5px;width:36px;height:23px;border:1px solid rgba(51,65,85,.55);border-radius:1px;overflow:hidden;background:#e2e8f0"><img src="${image ?? ""}" alt="" style="display:block;width:100%;height:100%;object-fit:cover" /></span><span style="position:absolute;right:0;bottom:0;max-width:58px;padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.86);color:#0f172a;font:700 9px/1.1 Arial,sans-serif;white-space:nowrap">${metricText(row, metrics)}</span>`;
+      element.innerHTML = `<span style="position:absolute;left:17px;top:4px;width:2px;height:42px;background:#334155;border-radius:3px"></span><span style="position:absolute;left:19px;top:6px;width:38px;height:24px;border:1px solid rgba(51,65,85,.55);border-radius:1px;overflow:hidden;background:#e2e8f0"><img src="${image ?? ""}" alt="" style="display:block;width:100%;height:100%;object-fit:cover" /></span><span style="position:absolute;left:2px;top:50px;max-width:74px;padding:3px 5px;border-radius:999px;background:rgba(255,255,255,.92);color:#0f172a;font:700 9px/1.1 Arial,sans-serif;white-space:nowrap">${metricText(row, metrics)}</span>`;
       element.addEventListener("click", onClick);
       this.element = element;
+      const connector = document.createElement("span");
+      connector.setAttribute("aria-hidden", "true");
+      connector.style.position = "absolute";
+      connector.style.height = "1px";
+      connector.style.borderTop = "1px dotted rgba(71,85,105,.55)";
+      connector.style.transformOrigin = "0 50%";
+      connector.style.pointerEvents = "none";
+      this.connector = connector;
+      this.getPanes().overlayLayer.appendChild(connector);
       this.getPanes().overlayMouseTarget.appendChild(element);
     }
 
@@ -392,13 +416,25 @@ function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Se
       const projection = this.getProjection();
       const point = projection?.fromLatLngToDivPixel(new g.maps.LatLng(row.lat, row.lng));
       if (!point) return;
-      this.element.style.left = `${point.x}px`;
-      this.element.style.top = `${point.y}px`;
+      this.element.style.left = `${point.x + offset.x}px`;
+      this.element.style.top = `${point.y + offset.y}px`;
+      if (this.connector) {
+        const dx = offset.x;
+        const dy = offset.y;
+        const distance = Math.hypot(dx, dy);
+        this.connector.style.left = `${point.x}px`;
+        this.connector.style.top = `${point.y}px`;
+        this.connector.style.width = `${distance}px`;
+        this.connector.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+        this.connector.style.display = distance > 4 ? "block" : "none";
+      }
     }
 
     onRemove() {
       this.element?.remove();
       this.element = null;
+      this.connector?.remove();
+      this.connector = null;
     }
   }
   const overlay = new CountryFlagOverlay();
@@ -442,9 +478,17 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
         const row = byCountry.get(key);
         if (row) navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any });
       });
-      if (showFlags) rows.filter((row) => row.lat != null && row.lng != null && (row.status === "visited" || row.status === "ongoing")).forEach((row) => {
-        createCountryFlagOverlay(g, map, row, metrics, () => navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any }));
-      });
+      if (showFlags) {
+        const flagRows = rows.filter((row) => row.lat != null && row.lng != null && (row.status === "visited" || row.status === "ongoing"));
+        flagRows.forEach((row, index) => {
+          const nearby = flagRows.filter((other) => other !== row && Math.hypot((other.lat ?? 0) - (row.lat ?? 0), (other.lng ?? 0) - (row.lng ?? 0)) < 8);
+          const offset = nearby.length === 0 ? { x: 0, y: 0 } : {
+            x: Math.cos((index % 8) * Math.PI / 4) * (34 + Math.min(nearby.length, 4) * 8),
+            y: Math.sin((index % 8) * Math.PI / 4) * (28 + Math.min(nearby.length, 4) * 7),
+          };
+          createCountryFlagOverlay(g, map, row, metrics, () => navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any }), offset);
+        });
+      }
     }).catch((e) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
   }, [rows, navigate, metrics, showFlags]);
@@ -458,7 +502,7 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
   );
 }
 
-function CountriesData({ rows, metrics, showFlags }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean }) {
+function CountriesData({ rows, metrics, showFlags, showFigures }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean; showFigures: boolean }) {
   const max = Math.max(...rows.map((row) => metricSize(row, metrics)), 1);
   return (
     <div className="flex min-h-[65vh] flex-wrap items-center justify-center gap-5 rounded-2xl bg-secondary/20 p-6">
@@ -468,7 +512,7 @@ function CountriesData({ rows, metrics, showFlags }: { rows: CountryRow[]; metri
         const figure = countryFigure(row.country);
         return (
           <div key={row.country} className="relative shrink-0" style={{ width: size, height: size }}>
-            {figure ? <span className="pointer-events-none absolute -right-5 top-1/2 z-20 -translate-y-1/2 text-5xl drop-shadow-md sm:text-6xl" role="img" aria-label={`Figura representativa de ${row.country}`}>{figure}</span> : null}
+            {showFigures && (figure ? <span className="pointer-events-none absolute -right-5 top-1/2 z-20 -translate-y-1/2 text-5xl drop-shadow-md sm:text-6xl" role="img" aria-label={`Figura representativa de ${row.country}`}>{figure}</span> : image ? <img src={image} alt={`Bandera de ${row.country}`} className="pointer-events-none absolute -right-5 top-1/2 z-20 h-14 w-20 -translate-y-1/2 rounded-sm object-cover shadow-md sm:h-16 sm:w-24" /> : null)}
             <Link to="/countries/$country" params={{ country: row.country }} search={{ countryTab: "trips" } as any} className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}>
             {showFlags && image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
             <span className="absolute inset-0 bg-white/45" />

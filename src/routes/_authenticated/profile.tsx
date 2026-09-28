@@ -280,20 +280,31 @@ function EmptyLine({ text = "Sin datos todavía." }) {
 
 type SketchProps = { className?: string; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" };
 
+function HoursFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
+  return <svg viewBox="0 0 70 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <circle cx="38" cy="11" r="8" /><path d="M37 19v27M37 27 25 36l-9-5M37 27l9 8M37 46v25M37 71H24M37 46l10 25" />
+    <circle cx="15" cy="31" r="5" /><path d="M15 31l2-3M15 31h-3" />
+  </svg>;
+}
+
+function Stopwatch({ className, strokeWidth = 2 }: { className?: string; strokeWidth?: number }) {
+  return <g className={className} stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none">
+    <circle cx="16" cy="61" r="12" /><path d="M16 49v-4M13 45h6M16 61l3-5M10 51l-2-2M22 51l2-2" />
+  </g>;
+}
+
 function WalkingFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
-  return <svg viewBox="0 0 64 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-    <circle cx="29" cy="11" r="6" /><path d="M28 18c-2 10-2 18 2 25" />
-    <path d="M30 25 18 34l-8-1" /><path d="M30 25 42 31l8-5" />
-    <path d="M30 43 18 57l-8 13" /><path d="M30 43 42 54l12 2" />
+  return <svg viewBox="0 0 92 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <Stopwatch />
+    <circle cx="61" cy="18" r="7" /><path d="M61 25v22M61 31 48 42l-8-1M61 31l12 10M61 47 49 61l-9 10M61 47l12 14 10 1" />
   </svg>;
 }
 
 function RunningFigure({ className, strokeWidth = 2, ...props }: SketchProps) {
-  return <svg viewBox="0 0 82 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-    <path d="M7 27h15M3 36h17M9 45h12" opacity=".55" />
-    <circle cx="43" cy="11" r="6" /><path d="M41 18 34 31l13 8" />
-    <path d="m37 24-13 4-7-7" /><path d="m38 25 14 1 8-8" />
-    <path d="m47 39-16 12 5 15" /><path d="m47 39 15 8 13-4" />
+  return <svg viewBox="0 0 108 80" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <Stopwatch />
+    <path d="M37 28h12M34 35h12M38 42h10" opacity=".55" />
+    <circle cx="68" cy="14" r="7" /><path d="M66 21 60 36l13 8M62 27l-13 7-9-5M63 27l14 2 9-9M73 44 57 54l-4 17M73 44l12 9 14-6M57 54l-16 4-3 13" />
   </svg>;
 }
 
@@ -395,7 +406,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         ) : (
           <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             {[
-              { icon: Clock, drawing: PersonStanding, label: "Horas", value: fmt(livedHours), live: true },
+              { icon: Clock, drawing: HoursFigure, label: "Horas", value: fmt(livedHours), live: true },
               { icon: CalendarDays, drawing: WalkingFigure, label: "Días", value: fmt(lived) },
               { icon: Hourglass, drawing: RunningFigure, label: "Años", value: (lived / 365.25).toFixed(1) },
             ].map((s) => (
