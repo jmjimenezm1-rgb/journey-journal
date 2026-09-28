@@ -22,26 +22,47 @@ export const Route = createFileRoute("/_authenticated/countries/$country/")({
   }),
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({
-    countryTab: s.countryTab === "cities" ? "cities" : "trips",
+    countryTab: s.countryTab === "cities" ? "cities" : s.countryTab === "places" ? "places" : "trips",
   }),
   component: CountryDetail,
 });
 
 type City = { id: string; name: string; country: string | null; lat: number | null; lng: number | null; dias?: number | null };
+type CountryPlace = { id: string; name: string; description: string | null; relevance: "imprescindible" | "muy_interesante" | "interesante" | null; rating: number | null; visited: boolean | null; lat: number | null; lng: number | null; city_id: string };
 
 function CountryDetail() {
   const { country } = Route.useParams();
-  const { countryTab } = Route.useSearch() as { countryTab?: "trips" | "cities" };
+  const { countryTab } = Route.useSearch() as { countryTab?: "trips" | "cities" | "places" };
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
-const { data: cities } = useQuery({
+  const { data: cities } = useQuery({
     queryKey: ["country-cities", country],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
       return ((await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country).eq("user_id", user.id)).data ?? []) as City[];
       },
+  });
+
+  const cityIds = useMemo(() => (cities ?? []).map((city) => city.id), [cities]);
+  const { data: countryPlaces } = useQuery({
+    queryKey: ["country-places", country, cityIds],
+    enabled: cityIds.length > 0,
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || !cityIds.length) return [];
+      const { data, error } = await supabase
+        .from("places")
+        .select("id,name,description,relevance,rating,visited,lat,lng,city_id")
+        .eq("user_id", user.id)
+        .in("city_id", cityIds)
+        .in("relevance", ["imprescindible", "muy_interesante", "interesante"])
+        .order("rating", { ascending: false, nullsFirst: false })
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as CountryPlace[];
+    },
   });
 
   const { data: allCities } = useQuery({
@@ -105,7 +126,7 @@ const { data: cities } = useQuery({
     },
   });
 
-  const setCountryTab = (next: "trips" | "cities") => navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
+  const setCountryTab = (next: "trips" | "cities" | "places") => navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -127,9 +148,12 @@ const { data: cities } = useQuery({
       <div className="inline-flex rounded-md border border-input p-0.5">
         <IconAction icon={Plane} label="Viajes" labelFrom="lg" variant="ghost" active={countryTab === "trips"} onClick={() => setCountryTab("trips")} className={countryTab === "trips" ? "bg-secondary text-foreground" : ""} />
         <IconAction icon={MapPin} label="Ciudades" labelFrom="lg" variant="ghost" active={countryTab === "cities"} onClick={() => setCountryTab("cities")} className={countryTab === "cities" ? "bg-secondary text-foreground" : ""} />
+        <IconAction icon={Landmark} label="Lugares" labelFrom="lg" variant="ghost" active={countryTab === "places"} onClick={() => setCountryTab("places")} className={countryTab === "places" ? "bg-secondary text-foreground" : ""} />
       </div>
 
-      {countryTab === "cities" ? (
+      {countryTab === "places" ? (
+        <CountryPlaces country={country} cities={cities ?? []} places={countryPlaces ?? []} view={view} />
+      ) : countryTab === "cities" ? (
         view === "table"
           ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
           : <CitiesMap country={country} cities={cities ?? []} />
@@ -344,6 +368,105 @@ function CityRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+const PLACE_CATEGORY_LABELS: Record<string, string> = {
+  imprescindible: "Imprescindibles",
+  muy_interesante: "Muy interesantes",
+  interesante: "Interesantes",
+};
+
+const PLACE_CATEGORY_ORDER = ["imprescindible", "muy_interesante", "interesante"];
+
+function CountryPlaces({
+  country,
+  cities,
+  places,
+  view,
+}: {
+  country: string;
+  cities: City[];
+  places: CountryPlace[];
+  view: "table" | "map";
+}) {
+  const navigate = useNavigate();
+  const [categories, setCategories] = useState<Set<string>>(() => new Set(["imprescindible"]));
+  const cityMap = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
+  const visiblePlaces = useMemo(() => places
+    .filter((place) => categories.has(place.relevance ?? ""))
+    .sort((a, b) => (Number(b.rating ?? 0) - Number(a.rating ?? 0)) || (PLACE_CATEGORY_ORDER.indexOf(a.relevance ?? "") - PLACE_CATEGORY_ORDER.indexOf(b.relevance ?? "") || a.name.localeCompare(b.name))), [places, categories]);
+  const toggleCategory = (category: string) => setCategories((current) => {
+    const next = new Set(current);
+    if (next.has(category)) next.delete(category);
+    else next.add(category);
+    return next;
+  });
+  const { ref, error } = useGoogleMap((g, map) => {
+    const bounds = new g.maps.LatLngBounds();
+    visiblePlaces.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
+      const position = { lat: Number(place.lat), lng: Number(place.lng) };
+      const marker = new g.maps.Marker({
+        map,
+        position,
+        title: place.name,
+        icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: place.visited ? "#dc2626" : "#2563eb", fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
+      });
+      marker.addListener("click", () => navigate({ to: "/essential-places", search: { placeId: place.id } as any }));
+      bounds.extend(position);
+    });
+    if (!bounds.isEmpty()) map.fitBounds(bounds);
+  }, [visiblePlaces, view, navigate]);
+
+  const filterBar = (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 text-sm">
+      {PLACE_CATEGORY_ORDER.map((category) => (
+        <label key={category} className="inline-flex cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={categories.has(category)} onChange={() => toggleCategory(category)} />
+          {PLACE_CATEGORY_LABELS[category]}
+        </label>
+      ))}
+    </div>
+  );
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="font-display text-2xl font-semibold">Lugares de {country}</h2>
+        <p className="text-sm text-muted-foreground">{visiblePlaces.length} lugares seleccionados, ordenados por valoración.</p>
+      </div>
+      {filterBar}
+      {visiblePlaces.length === 0 ? (
+        <Empty text="No hay lugares para las categorías seleccionadas." />
+      ) : view === "table" ? (
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr><th className="w-12 p-3" aria-label="Tipo" /><th className="p-3">Nombre</th><th className="p-3">Descripción</th><th className="p-3">Categoría</th><th className="p-3 text-right">Valoración</th></tr>
+            </thead>
+            <tbody>
+              {visiblePlaces.map((place) => {
+                const city = cityMap.get(place.city_id);
+                return (
+                  <tr key={place.id} className="border-t border-border/60 hover:bg-secondary/40">
+                    <td className="p-3"><Link to="/essential-places" search={{ placeId: place.id } as any} title={`Ver ${place.name}`} aria-label={`Ver ${place.name}`} className="inline-flex rounded-md p-1 text-primary hover:bg-secondary"><Landmark className="h-5 w-5" /></Link></td>
+                    <td className="p-3 font-medium"><Link to="/essential-places" search={{ placeId: place.id } as any} className="hover:text-primary">{place.name}</Link><span className="mt-1 block text-xs text-muted-foreground">{city?.name ?? ""}</span></td>
+                    <td className="max-w-xl p-3 text-muted-foreground">{place.description || "-"}</td>
+                    <td className="p-3 text-xs text-muted-foreground">{PLACE_CATEGORY_LABELS[place.relevance ?? ""] ?? ""}</td>
+                    <td className="p-3 text-right tabular-nums">{place.rating ?? "-"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : error ? (
+        <Empty text={error} />
+      ) : (
+        <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />
+      )}
+      {view === "map" ? <p className="text-xs text-muted-foreground">Rojo: visitado · Azul: pendiente de visitar. Pulsa un marcador para abrir el detalle.</p> : null}
+    </section>
   );
 }
 

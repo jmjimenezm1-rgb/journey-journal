@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard } from "lucide-react";
+import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard, Landmark } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 
@@ -213,6 +213,9 @@ function CountriesPage() {
                       </Link>
                       <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "cities" } as any} title="Ciudades" aria-label="Ciudades" className="rounded-md p-1.5 text-primary hover:bg-secondary">
                         <MapPin className="h-4 w-4" />
+                      </Link>
+                      <Link to="/countries/$country" params={{ country: r.country }} search={{ countryTab: "places" } as any} title="Lugares" aria-label="Lugares" className="rounded-md p-1.5 text-primary hover:bg-secondary">
+                        <Landmark className="h-4 w-4" />
                       </Link>
                     </div>
                   </td>
