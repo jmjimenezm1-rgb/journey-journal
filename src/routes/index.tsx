@@ -136,7 +136,7 @@ function Index() {
               <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
             </Button>
             <Button type="button" variant="outline" size="lg" disabled={!guideMediaUrl} onClick={() => setGuideOpen(true)} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
-              <BookOpen className="h-4 w-4" /> Que te espera aqu�
+              <BookOpen className="h-4 w-4" /> Qu&#xE9; te espera aqu&#xED;
             </Button>
             <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
@@ -150,7 +150,7 @@ function Index() {
                 className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
                 style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
-                mensaje de bienvenida
+                Mensaje de bienvenida
                 {mediaButtonRipple > 0 && (
                   <span
                     key={mediaButtonRipple}
