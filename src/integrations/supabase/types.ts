@@ -111,16 +111,22 @@ export type Database = {
         Row: {
           button_pulse: boolean
           id: boolean
+          show_country_figures_mobile: boolean
+          show_country_figures_web: boolean
           updated_at: string
         }
         Insert: {
           button_pulse?: boolean
           id?: boolean
+          show_country_figures_mobile?: boolean
+          show_country_figures_web?: boolean
           updated_at?: string
         }
         Update: {
           button_pulse?: boolean
           id?: boolean
+          show_country_figures_mobile?: boolean
+          show_country_figures_web?: boolean
           updated_at?: string
         }
         Relationships: []
