@@ -33,6 +33,9 @@ function Index() {
   const [mediaMaximized, setMediaMaximized] = useState(false);
   const [mediaButtonRipple, setMediaButtonRipple] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const scrollToMapamundi = () => {
+    document.getElementById("mapamundi")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)");
     const updateTarget = () => setDisplayTarget(mediaQuery.matches ? "mobile" : "web");
@@ -138,8 +141,8 @@ function Index() {
             <Button type="button" variant="outline" size="lg" disabled={!guideMediaUrl} onClick={() => setGuideOpen(true)} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <BookOpen className="h-4 w-4" /> Qu&#xE9; te espera aqu&#xED;
             </Button>
-            <Button asChild variant="outline" size="lg" className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
-              <Link to="/current-trip"><Plane className="h-4 w-4" /> Viaje en curso</Link>
+            <Button type="button" variant="outline" size="lg" onClick={scrollToMapamundi} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
+              <Globe2 className="h-4 w-4" /> Lo publicado por otros viajeros
             </Button>
             {homeMedia && homeMediaUrl && (
               <Button
@@ -203,7 +206,7 @@ function Index() {
         </Dialog>
       )}
 
-      <section className="container mx-auto px-6 py-24 md:py-32">
+      <section id="mapamundi" className="scroll-mt-24 container mx-auto px-6 py-24 md:py-32">
         <div className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Tu cuaderno digital</span>
           <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo que viviste, en un solo lugar</h2>
