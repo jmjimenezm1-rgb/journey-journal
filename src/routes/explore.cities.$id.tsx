@@ -9,6 +9,7 @@ import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
+import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 
 export const Route = createFileRoute("/explore/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -48,6 +49,10 @@ function PublicCityDetail() {
   const { data: photos } = useQuery({
     queryKey: ["public-city-photos", id],
     queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
+  });
+  const { data: placeMediaSettings } = useQuery({
+    queryKey: ["place-media-settings"],
+    queryFn: async () => (await (supabase.from("home_media_settings") as any).select("show_place_photos,show_place_posts").eq("id", true).maybeSingle()).data,
   });
 
   if (isLoading) return <div className="min-h-screen bg-background"><SiteHeader /><p className="container mx-auto px-6 pt-32 text-muted-foreground">Cargando…</p></div>;
@@ -89,7 +94,7 @@ function PublicCityDetail() {
           </Link>
         </div>
 
-        <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} render={(p: any) => (
+        <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
@@ -140,7 +145,7 @@ function PublicCityDetail() {
   );
 }
 
-function Section({ title, icon, items, render }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode }) {
+function Section({ title, icon, items, render, mediaPreview }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean } }) {
   if (!items || items.length === 0) return null;
   const groups = groupByRelevance(items);
   return (
@@ -153,6 +158,7 @@ function Section({ title, icon, items, render }: { title: string; icon: React.Re
             <div className="grid gap-3 md:grid-cols-2">
               {g.items.map((it: any) => (
                 <article key={it.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                  {mediaPreview && <PlaceMediaPreview placeId={it.id} showPhotos={mediaPreview.showPhotos} showPosts={mediaPreview.showPosts} publicOnly />}
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-display text-lg font-semibold">{it.name}</h4>
                     <Rating value={it.rating ?? null} />
