@@ -39,6 +39,24 @@ const KM_FIELDS = [
   { key: "bicicleta", field: "km_bicicleta", label: "Km en bicicleta" },
 ] as const;
 
+const PROFILE_PAGE_SIZE = 1000;
+
+async function fetchAllProfilePlaces(userId: string) {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PROFILE_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("places")
+      .select("id,name,city_id,relevance,rating,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true })
+      .range(from, from + PROFILE_PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PROFILE_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 type Form = Record<string, string>;
 
 function ProfilePage() {
@@ -242,7 +260,7 @@ function ProfileCounters() {
     { id: "places", label: "Lugares imprescindibles", value: data?.places ?? 0, icon: Landmark },
     { id: "photos", label: "Fotografías", value: data?.photos ?? 0, icon: Camera },
     { id: "instagram", label: "Instagram", value: data?.instagram ?? 0, icon: Instagram },
-  ];
+];
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label="Resumen de viajes">
@@ -339,17 +357,17 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         supabase.from("cities").select("id,name,country,dias,relevance").eq("user_id", user.id),
         supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("user_id", user.id),
         supabase.from("user_favorites").select("target_type,target_id").eq("user_id", user.id),
-        supabase.from("places").select("id,name,city_id,relevance,rating,created_at").eq("user_id", user.id).order("created_at", { ascending: true }),
+        fetchAllProfilePlaces(user.id),
         supabase.from("restaurants").select("id,name,city_id,relevance").eq("user_id", user.id),
         supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
-      const placeCityIds = [...new Set((places.data ?? []).map((place: any) => place.city_id).filter(Boolean))];
+      const placeCityIds = [...new Set((places ?? []).map((place: any) => place.city_id).filter(Boolean))];
       const { data: placeCities } = placeCityIds.length
         ? await supabase.from("cities").select("id,name,country").in("id", placeCityIds)
         : { data: [] };
       return {
         cities: (cities.data ?? []) as any[], trips: (trips.data ?? []) as any[], favs: (favs.data ?? []) as any[],
-        places: (places.data ?? []) as any[], rests: (rests.data ?? []) as any[], hotels: (hotels.data ?? []) as any[],
+        places: (places ?? []) as any[], rests: (rests.data ?? []) as any[], hotels: (hotels.data ?? []) as any[],
         placeCities: (placeCities ?? []) as any[],
       };
     },

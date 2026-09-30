@@ -8,6 +8,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 
+const MAP_PAGE_SIZE = 1000;
+
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({ meta: [{ title: "Mapamundi · Atlas" }] }),
   ssr: false,
@@ -251,14 +253,17 @@ function MapPage() {
         q = q.in("city_id", tripCityIds);
       }
 
-      const { data, error } = await q;
-
-      if (error) {
-        console.error("Error recuperando places para el mapa:", error);
-        return [];
+      const rows: any[] = [];
+      for (let from = 0; ; from += MAP_PAGE_SIZE) {
+        const { data, error } = await q.range(from, from + MAP_PAGE_SIZE - 1);
+        if (error) {
+          console.error("Error recuperando places para el mapa:", error);
+          return [];
+        }
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < MAP_PAGE_SIZE) break;
       }
-
-      return data ?? [];
+      return rows;
     },
     enabled: !tripFilter || !!tripCityIds,
   });
