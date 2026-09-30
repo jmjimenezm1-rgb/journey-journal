@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 type PlaceMediaPreviewProps = {
   placeId: string;
@@ -17,6 +18,7 @@ function newestFirst(a: any, b: any) {
 }
 
 export function PlaceMediaPreview({ placeId, showPhotos, showPosts, publicOnly = false }: PlaceMediaPreviewProps) {
+  const [expanded, setExpanded] = useState(false);
   const { data } = useQuery({
     queryKey: ["place-media-preview", placeId, publicOnly],
     enabled: showPhotos || showPosts,
@@ -47,19 +49,35 @@ export function PlaceMediaPreview({ placeId, showPhotos, showPosts, publicOnly =
 
   if (!selected) return null;
 
+  const postUrl = selected.kind === "post" ? `${String(selected.item.url).replace(/\/$/, "")}/embed` : "";
+
   return (
-    <div className="mb-4 overflow-hidden rounded-lg border border-border bg-secondary">
-      {selected.kind === "photo" ? (
-        <HeicImage storagePath={selected.item.storage_path} alt={selected.item.caption ?? "Fotografía del lugar"} className="h-48 w-full object-cover" />
-      ) : (
-        <iframe
-          src={`${String(selected.item.url).replace(/\/$/, "")}/embed`}
-          title={selected.item.caption ?? "Post de Instagram del lugar"}
-          loading="lazy"
-          scrolling="no"
-          className="h-72 w-full border-0 bg-white"
-        />
-      )}
-    </div>
+    <>
+      <button
+        type="button"
+        className="mb-4 block w-full overflow-hidden rounded-lg border border-border bg-secondary text-left transition hover:ring-2 hover:ring-primary/50 focus:outline-none focus:ring-2 focus:ring-ring"
+        onClick={() => setExpanded(true)}
+        aria-label="Ampliar contenido multimedia del lugar"
+      >
+        {selected.kind === "photo" ? (
+          <HeicImage storagePath={selected.item.storage_path} alt={selected.item.caption ?? "Fotografia del lugar"} className="h-48 w-full object-cover" />
+        ) : (
+          <iframe src={postUrl} title={selected.item.caption ?? "Post de Instagram del lugar"} loading="lazy" scrolling="no" className="pointer-events-none h-72 w-full border-0 bg-white" />
+        )}
+      </button>
+
+      <Dialog open={expanded} onOpenChange={setExpanded}>
+        <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col overflow-hidden p-2 sm:p-4">
+          <DialogTitle className="sr-only">Contenido multimedia del lugar</DialogTitle>
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
+            {selected.kind === "photo" ? (
+              <HeicImage storagePath={selected.item.storage_path} alt={selected.item.caption ?? "Fotografia ampliada del lugar"} className="max-h-full max-w-full object-contain" />
+            ) : (
+              <iframe src={postUrl} title={selected.item.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
