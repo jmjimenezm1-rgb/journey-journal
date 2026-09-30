@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -35,11 +35,14 @@ function extractJson(text: string): any | null {
 }
 
 export function CityRoutesSection({
-  cityId, cityName, country, canEdit, initialRouteId,
-}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; initialRouteId?: string | null }) {
+  cityId, cityName, country, canEdit, initialRouteId, initialAiOpen = false,
+}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; initialRouteId?: string | null; initialAiOpen?: boolean }) {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(initialAiOpen);
+  useEffect(() => {
+    if (initialAiOpen) setAiOpen(true);
+  }, [initialAiOpen]);
 
   const { data: routes } = useQuery({
     queryKey: ["city-routes", cityId],
