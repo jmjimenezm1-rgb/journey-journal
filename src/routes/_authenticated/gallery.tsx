@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3,
   ArrowUpFromLine, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
-  ArrowDownWideNarrow, Download, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
+  ArrowDownWideNarrow, Download, ImageDown, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
@@ -215,6 +215,7 @@ function GalleryPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [downloadingSelected, setDownloadingSelected] = useState(false);
 
   const [instaOpen, setInstaOpen] = useState(false);
   const [instaUrl, setInstaUrl] = useState("");
@@ -575,6 +576,44 @@ function GalleryPage() {
 
   const selectAllFiltered = () => setSelected(new Set(filtered.map((i) => `${i.kind}:${i.id}`)));
 
+  const downloadSelectedPhotos = async () => {
+    const photosToDownload = items.filter((item) => selected.has(`${item.kind}:${item.id}`) && item.kind === "photo" && item.storage_path);
+    if (!photosToDownload.length) {
+      toast.error("Selecciona al menos una fotografía para descargar.");
+      return;
+    }
+    setDownloadingSelected(true);
+    let downloaded = 0;
+    for (const [index, item] of photosToDownload.entries()) {
+      try {
+        const publicUrl = supabase.storage.from("travel-photos").getPublicUrl(item.storage_path!).data.publicUrl;
+        const response = await fetch(publicUrl);
+        if (!response.ok) throw new Error("No se pudo descargar la imagen");
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        const baseName = (item.caption?.trim() || item.storage_path!.split("/").pop() || `imagen-${index + 1}`)
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[^a-z0-9áéíóúüñ_-]+/gi, "-")
+          .replace(/^-+|-+$/g, "") || `imagen-${index + 1}`;
+        const extension = item.storage_path!.split(".").pop()?.toLowerCase() || "jpg";
+        anchor.href = objectUrl;
+        anchor.download = `${baseName}.${extension}`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        downloaded++;
+        await new Promise((resolve) => window.setTimeout(resolve, 120));
+      } catch {
+        // Se continúa con las demás imágenes para no interrumpir una descarga múltiple.
+      }
+    }
+    setDownloadingSelected(false);
+    if (downloaded) toast.success(`${downloaded} imagen${downloaded === 1 ? "" : "es"} descargada${downloaded === 1 ? "" : "s"}.`);
+    else toast.error("No se pudieron descargar las imágenes seleccionadas.");
+  };
+
   const deleteSelected = async () => {
     if (!selected.size) return;
     if (!confirm(`¿Eliminar ${selected.size} elemento(s)?`)) return;
@@ -910,6 +949,13 @@ function GalleryPage() {
           />
           {selectMode && (
             <>
+              <IconAction
+                icon={ImageDown}
+                label="Descarga tus imágenes"
+                labelFrom="lg"
+                disabled={selected.size === 0 || downloadingSelected}
+                onClick={() => void downloadSelectedPhotos()}
+              />
               <IconAction icon={LayoutGrid} label="Seleccionar todo" onClick={selectAllFiltered} />
               <IconAction icon={Eraser} label="Quitar selección" onClick={() => setSelected(new Set())} />
               <IconAction

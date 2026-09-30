@@ -557,7 +557,7 @@ function MapPage() {
             checked={showPlaces}
             onChange={setShowPlaces}
             icon={<Landmark className="h-4 w-4 text-amber-700" />}
-            label="Places"
+            label="Sitios"
             count={allPlacePoints.length}
           />
 
