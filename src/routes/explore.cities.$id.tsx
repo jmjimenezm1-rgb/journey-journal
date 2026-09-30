@@ -38,6 +38,18 @@ function PublicCityDetail() {
     queryKey: ["public-city-places", id],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", id)).data ?? [],
   });
+  const { data: placePhotoIds = new Set<string>() } = useQuery({
+    queryKey: ["public-place-photo-ids", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("photos")
+        .select("site_id")
+        .eq("site_type", "place")
+        .not("site_id", "is", null);
+      if (error) throw error;
+      return new Set((data ?? []).map((photo) => photo.site_id).filter((siteId): siteId is string => Boolean(siteId)));
+    },
+  });
   const { data: restaurants } = useQuery({
     queryKey: ["public-city-restaurants", id],
     queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", id)).data ?? [],
@@ -94,7 +106,7 @@ function PublicCityDetail() {
           </Link>
         </div>
 
-        <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
+          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
@@ -145,9 +157,15 @@ function PublicCityDetail() {
   );
 }
 
-function Section({ title, icon, items, render, mediaPreview }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean } }) {
+function Section({ title, icon, items, render, mediaPreview, photoIds }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean }; photoIds?: Set<string> }) {
   if (!items || items.length === 0) return null;
-  const groups = groupByRelevance(items);
+  const groups = groupByRelevance(items).map((group) => ({
+    ...group,
+    items: group.items
+      .map((item: any, index: number) => ({ item, index }))
+      .sort((a, b) => Number(photoIds?.has(b.item.id)) - Number(photoIds?.has(a.item.id)) || a.index - b.index)
+      .map(({ item }) => item),
+  }));
   return (
     <section className="mt-10">
       <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold">{icon}{title}</h2>
