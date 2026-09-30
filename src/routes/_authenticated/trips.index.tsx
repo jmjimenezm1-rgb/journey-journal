@@ -109,10 +109,19 @@ function TripsPage() {
 
       if (!user) return [];
 
+      const { data: accessRows, error: accessError } = await supabase
+        .from("resource_access")
+        .select("resource_id")
+        .eq("resource_type", "trip")
+        .eq("grantee_user_id", user.id);
+      if (accessError) throw accessError;
+      const sharedIds = (accessRows ?? []).map((row) => row.resource_id);
+      const visibilityFilter = [`user_id.eq.${user.id}`, ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : [])].join(",");
+
       const { data, error } = await supabase
         .from("trips")
         .select("*")
-        .eq("user_id", user.id)
+        .or(visibilityFilter)
         .order("created_at", { ascending: false });
 
       if (error) throw error;

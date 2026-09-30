@@ -106,11 +106,20 @@ function CitiesPage() {
       } = await supabase.auth.getUser();
 
       if (!user) return [];
+
+      const { data: accessRows, error: accessError } = await supabase
+        .from("resource_access")
+        .select("resource_id")
+        .eq("resource_type", "city")
+        .eq("grantee_user_id", user.id);
+      if (accessError) throw accessError;
+      const sharedIds = (accessRows ?? []).map((row) => row.resource_id);
+      const visibilityFilter = [`user_id.eq.${user.id}`, ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : [])].join(",");
       
       const { data, error } = await supabase
         .from("cities")
         .select("*")
-        .eq("user_id", user.id)
+        .or(visibilityFilter)
       //si quieron mostrar las ciudades propias y las públicas incluir
       //.or(`user_id.eq.${user.id},visibility.eq.public`)
         .order("name");

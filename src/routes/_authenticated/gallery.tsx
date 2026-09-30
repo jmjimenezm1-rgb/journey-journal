@@ -81,12 +81,20 @@ async function fetchAllInstagramEmbeds(userId: string) {
 async function fetchAllPhotos(userId: string, tripId?: string, cityId?: string) {
   const result: any[] = [];
   let from = 0;
+  const { data: accessRows, error: accessError } = await supabase
+    .from("resource_access")
+    .select("resource_id")
+    .eq("resource_type", "photo")
+    .eq("grantee_user_id", userId);
+  if (accessError) throw accessError;
+  const sharedIds = (accessRows ?? []).map((row) => row.resource_id);
+  const visibilityFilter = [`user_id.eq.${userId}`, ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : [])].join(",");
 
   while (true) {
     let query = supabase
       .from("photos")
       .select("*")
-      .eq("user_id", userId);
+      .or(visibilityFilter);
     if (tripId && tripId !== "all") query = query.eq("trip_id", tripId);
     if (cityId && cityId !== "all") query = query.eq("city_id", cityId);
 
