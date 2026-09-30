@@ -8,6 +8,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { resolveCopiedIds } from "@/lib/copied-media";
 import { IconAction } from "@/components/IconAction";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -47,9 +48,11 @@ function TripDetail() {
   });
 
   const { data: photos } = useQuery({
-    queryKey: ["trip-photos", id],
+    queryKey: ["trip-photos", id, (trip as any)?.copied_from_trip_id],
+    enabled: Boolean(trip),
     queryFn: async () => {
-      const { data } = await supabase.from("photos").select("*").eq("trip_id", id).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
+      const tripIds = await resolveCopiedIds("trips", id, "copied_from_trip_id");
+      const { data } = await supabase.from("photos").select("*").in("trip_id", tripIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
       return data ?? [];
     },
   });
@@ -401,10 +404,15 @@ function TripDetail() {
         )}
       </section>
 
-      <InstagramEmbeds tripId={id} canEdit={canEdit} />
+      <InstagramEmbeds tripId={id} sourceTripId={(trip as any)?.copied_from_trip_id} canEdit={canEdit} />
 
       <section>
-        <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías del viaje</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-semibold">Fotografías del viaje</h2>
+          <Link to="/gallery" search={{ trip: id, city: undefined, site: undefined, upload: true } as any} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
+            <ImageIcon className="h-4 w-4" /> Añadir fotos
+          </Link>
+        </div>
         {(() => {
           const gridPhotos = (photos ?? []).filter((p: any) => !p.is_favorite);
           return gridPhotos.length > 0 ? (
@@ -412,7 +420,7 @@ function TripDetail() {
             {gridPhotos.map((p: any) => (
               <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
                 <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
-                {canEdit && (
+                {canEdit && p.trip_id === id && (
                   <button
                     type="button"
                     onClick={() => toggleFavorite(p)}
@@ -430,7 +438,7 @@ function TripDetail() {
             ))}
           </div>
           ) : (
-          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{} as any} className="text-primary hover:underline">Sube algunas →</Link></p>
+          <p className="text-sm text-muted-foreground">Aún no hay fotografías. <Link to="/gallery" search={{ trip: id, city: undefined, site: undefined, upload: true } as any} className="text-primary hover:underline">Sube algunas →</Link></p>
           );
         })()}
       </section>
