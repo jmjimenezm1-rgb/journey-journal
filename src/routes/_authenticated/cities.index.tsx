@@ -46,7 +46,10 @@ import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
-  validateSearch: (search: Record<string, unknown>) => ({ new: search.new === true || search.new === "true" }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    new: search.new === true || search.new === "true",
+    trip: typeof search.trip === "string" ? search.trip : undefined,
+  }),
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
   component: CitiesPage,
 });
@@ -61,7 +64,7 @@ function normalizeCityName(value: unknown) {
 }
 
 function CitiesPage() {
-  const { new: openNew } = Route.useSearch();
+  const { new: openNew, trip: returnTripId } = Route.useSearch();
   const qc = useQueryClient();
   const [open, setOpen] = useState(openNew);
   const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
@@ -73,6 +76,35 @@ function CitiesPage() {
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"date" | "country" | "city">("city");
   const navigate = useNavigate();
+
+  const finishCreation = async (cityId: string) => {
+    if (!returnTripId) return;
+
+    const { data: lastRow, error: lastRowError } = await supabase
+      .from("trip_cities")
+      .select("position")
+      .eq("trip_id", returnTripId)
+      .order("position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lastRowError) {
+      toast.error(lastRowError.message);
+      return;
+    }
+
+    const { error: linkError } = await supabase.from("trip_cities").insert({
+      trip_id: returnTripId,
+      city_id: cityId,
+      position: Number(lastRow?.position ?? -1) + 1,
+    });
+    if (linkError && linkError.code !== "23505") {
+      toast.error(linkError.message);
+      return;
+    }
+
+    toast.success("Ciudad añadida al viaje");
+    navigate({ to: "/trips/$id", params: { id: returnTripId } });
+  };
 
   const handleExport = async () => {
     try {
@@ -288,6 +320,7 @@ function CitiesPage() {
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     qc.invalidateQueries({ queryKey: ["cities-map"] });
     qc.invalidateQueries({ queryKey: ["cities-options"] });
+    if (inserted?.id) await finishCreation(inserted.id);
     setGPlace(null);
     setOpen(false);
     setDuplicatesOpen(false);
@@ -382,6 +415,7 @@ function CitiesPage() {
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
       qc.invalidateQueries({ queryKey: ["cities-map"] });
       qc.invalidateQueries({ queryKey: ["cities-options"] });
+      if (inserted?.id) await finishCreation(inserted.id);
       setGPlace(null);
       setOpen(false);
     }

@@ -95,6 +95,14 @@ function CityDetail() {
     queryKey: ["city-photos", id],
     queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [],
   });
+  const { data: cityPlaces = [] } = useQuery({
+    queryKey: ["city-places-for-media", id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("places").select("id,name").eq("city_id", id).order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const { data: placeMediaSettings } = useQuery({
     queryKey: ["place-media-settings"],
     queryFn: async () => (await (supabase.from("home_media_settings") as any).select("show_place_photos,show_place_posts").eq("id", true).maybeSingle()).data,
@@ -159,9 +167,22 @@ function CityDetail() {
     qc.invalidateQueries({ queryKey: ["city-photos", id] });
   };
 
+  const assignPhotoPlace = async (photoId: string, placeId: string) => {
+    const { error } = await supabase.from("photos").update({
+      site_type: placeId === "none" ? null : "place",
+      site_id: placeId === "none" ? null : placeId,
+    }).eq("id", photoId);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(placeId === "none" ? "Lugar quitado" : "Foto asignada al lugar");
+      qc.invalidateQueries({ queryKey: ["city-photos", id] });
+      qc.invalidateQueries({ queryKey: ["place-media-preview"] });
+    }
+  };
+
   return (
     <div className="space-y-8">
-      <Link to="/cities" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/cities" search={{ new: false, trip: undefined } as any} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Volver a ciudades
       </Link>
 
@@ -250,7 +271,7 @@ function CityDetail() {
       <section>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-display text-2xl font-semibold">Fotografías</h2>
-          <Link to="/gallery" search={{ trip: undefined, city: id, site: undefined, upload: true }} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
+          <Link to="/gallery" search={{ trip: undefined, city: id, site: undefined, upload: true, instagram: false } as any} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
             <CameraIcon className="h-4 w-4" /> Añadir fotos
           </Link>
         </div>
@@ -265,6 +286,16 @@ function CityDetail() {
                   <Star className={`h-4 w-4 ${p.is_cover ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
                 </button>
                 {p.is_cover && <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>}
+                <select
+                  value={p.site_type === "place" && p.site_id ? p.site_id : "none"}
+                  onChange={(event) => void assignPhotoPlace(p.id, event.target.value)}
+                  onClick={(event) => event.stopPropagation()}
+                  className="absolute bottom-2 right-2 max-w-[calc(100%-1rem)] rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-soft backdrop-blur"
+                  aria-label="Asignar foto a un lugar"
+                >
+                  <option value="none">Sin lugar</option>
+                  {cityPlaces.map((place: any) => <option key={place.id} value={place.id}>{place.name}</option>)}
+                </select>
               </div>
             ))}
           </div>
@@ -807,7 +838,7 @@ function SitePhotosLink({ cityId, kind, id }: { cityId: string; kind: "place" | 
   return (
     <Link
       to="/gallery"
-      search={{ trip: undefined, city: cityId, site: `${kind}:${id}`, upload: false }}
+      search={{ trip: undefined, city: cityId, site: `${kind}:${id}`, upload: false, instagram: false } as any}
       title="Ver fotos de este sitio"
       aria-label="Ver fotos de este sitio"
       className="inline-flex h-8 items-center rounded-md px-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
