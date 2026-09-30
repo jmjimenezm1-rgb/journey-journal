@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
     tab: s.tab === "restaurants" || s.tab === "hotels" || s.tab === "routes" || s.tab === "trips" ? s.tab : "places",
+    newPlace: s.newPlace === true || s.newPlace === "true",
   }),
   component: CityDetail,
 });
@@ -76,7 +77,7 @@ function GoogleMeta({ item }: { item: any }) {
 
 function CityDetail() {
   const { id } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, newPlace } = Route.useSearch();
   const initialRouteId = useMemo(() => window.location.hash.startsWith("#route-") ? window.location.hash.slice(7) : null, []);
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
@@ -229,7 +230,7 @@ function CityDetail() {
           <TabsTrigger value="routes" aria-label="Rutas" title="Rutas" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Rutas</span></TabsTrigger>
           <TabsTrigger value="trips" aria-label="Viajes" title="Viajes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Plane className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Viajes</span></TabsTrigger>
         </TabsList>
-        <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} /></TabsContent>
+      <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} initialOpen={newPlace} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="routes" className="mt-6">
@@ -342,12 +343,15 @@ function ItemDialog({
 }
 
 // ---------- PLACES ----------
-function PlacesSection({ cityId, bias }: { cityId: string; bias: { lat: number; lng: number } | null }) {
+function PlacesSection({ cityId, bias, initialOpen = false }: { cityId: string; bias: { lat: number; lng: number } | null; initialOpen?: boolean }) {
   const qc = useQueryClient();
   const userId = useUserId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [editItem, setEditItem] = useState<any | null>(null);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ imprescindible: true });
+  useEffect(() => {
+    if (initialOpen) setOpen(true);
+  }, [initialOpen]);
   const { data: items } = useQuery({
     queryKey: ["places", cityId],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],

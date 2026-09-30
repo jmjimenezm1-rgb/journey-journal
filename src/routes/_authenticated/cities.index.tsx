@@ -46,6 +46,7 @@ import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
+  validateSearch: (search: Record<string, unknown>) => ({ new: search.new === true || search.new === "true" }),
   head: () => ({ meta: [{ title: "Ciudades · Atlas" }] }),
   component: CitiesPage,
 });
@@ -60,8 +61,9 @@ function normalizeCityName(value: unknown) {
 }
 
 function CitiesPage() {
+  const { new: openNew } = Route.useSearch();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openNew);
   const [gPlace, setGPlace] = useState<PlaceSuggestion | null>(null);
   const [duplicateCities, setDuplicateCities] = useState<any[]>([]);
   const [pendingCityPayload, setPendingCityPayload] = useState<any | null>(null);

@@ -39,6 +39,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
+  validateSearch: (search: Record<string, unknown>) => ({ new: search.new === true || search.new === "true" }),
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
   component: TripsPage,
 });
@@ -62,9 +63,10 @@ const STATUS_ORDER: Record<string, number> = {
 };
 
 function TripsPage() {
+  const { new: openNew } = Route.useSearch();
   const qc = useQueryClient();
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openNew);
   const [sortBy, setSortBy] = useState<
     "date" | "dateAsc" | "status" | "countries"
   >("date");
