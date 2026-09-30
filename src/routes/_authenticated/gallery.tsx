@@ -590,10 +590,8 @@ function GalleryPage() {
     let downloaded = 0;
     for (const [index, item] of photosToDownload.entries()) {
       try {
-        const publicUrl = supabase.storage.from("travel-photos").getPublicUrl(item.storage_path!).data.publicUrl;
-        const response = await fetch(publicUrl);
-        if (!response.ok) throw new Error("No se pudo descargar la imagen");
-        const blob = await response.blob();
+        const { data: blob, error: downloadError } = await supabase.storage.from("travel-photos").download(item.storage_path!);
+        if (downloadError || !blob) throw downloadError ?? new Error("No se pudo descargar la imagen");
         const objectUrl = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         const baseName = (item.caption?.trim() || item.storage_path!.split("/").pop() || `imagen-${index + 1}`)

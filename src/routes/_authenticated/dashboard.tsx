@@ -14,7 +14,10 @@ import { GettingStartedFlow } from "@/components/GettingStartedFlow";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({ start: search.start === true || search.start === "true" }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    start: search.start === true || search.start === "true",
+    allowEmpty: search.allowEmpty === true || search.allowEmpty === "true",
+  }),
   component: Dashboard,
 });
 
@@ -49,7 +52,7 @@ function Stat({ icon: Icon, label, value, to, bg }: any) {
 }
 
 function Dashboard() {
-  const { start } = Route.useSearch();
+  const { start, allowEmpty } = Route.useSearch();
   const { data: stats } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
@@ -102,7 +105,7 @@ function Dashboard() {
   const { data: covers } = useTripCovers();
 
   const isEmpty = Boolean(stats && stats.trips === 0 && stats.cities === 0 && stats.photos === 0 && stats.countries === 0 && stats.places === 0);
-  if (start || isEmpty) return <GettingStartedFlow />;
+  if (start || (isEmpty && !allowEmpty)) return <GettingStartedFlow />;
 
   return (
     <div className="space-y-10">
