@@ -105,8 +105,10 @@ async function copyCityRow(sourceCity: Row, newUserId: string) {
   return newCityId;
 }
 
-export async function copyPublicCity(sourceCityId: string, newUserId: string, selection: PublicCopySelection = { newSourceIds: [sourceCityId] }) {
-  const { data: sourceCity, error } = await supabase.from("cities").select("*").eq("id", sourceCityId).eq("visibility", "public").single();
+export async function copyPublicCity(sourceCityId: string, newUserId: string, selection: PublicCopySelection = { newSourceIds: [sourceCityId] }, allowShared = false) {
+  let cityQuery = supabase.from("cities").select("*").eq("id", sourceCityId);
+  if (!allowShared) cityQuery = cityQuery.eq("visibility", "public");
+  const { data: sourceCity, error } = await cityQuery.single();
   if (error) throw error;
   if (!selection.newSourceIds.includes(sourceCityId)) {
     const matches = await findPublicCopyMatches({ kind: "city", id: sourceCityId }, newUserId);
@@ -116,11 +118,13 @@ export async function copyPublicCity(sourceCityId: string, newUserId: string, se
   return copyCityRow(sourceCity as Row, newUserId);
 }
 
-export async function copyPublicTrip(sourceTripId: string, newUserId: string, selection: PublicCopySelection = { newSourceIds: [sourceTripId] }) {
-  const { data: sourceTrip, error: tripError } = await supabase.from("trips").select("*").eq("id", sourceTripId).eq("visibility", "public").single();
+export async function copyPublicTrip(sourceTripId: string, newUserId: string, selection: PublicCopySelection = { newSourceIds: [sourceTripId] }, allowShared = false) {
+  let tripQuery = supabase.from("trips").select("*").eq("id", sourceTripId);
+  if (!allowShared) tripQuery = tripQuery.eq("visibility", "public");
+  const { data: sourceTrip, error: tripError } = await tripQuery.single();
   if (tripError) throw tripError;
 
-  const matches = await findPublicCopyMatches({ kind: "trip", id: sourceTripId }, newUserId);
+  const matches = allowShared ? [] : await findPublicCopyMatches({ kind: "trip", id: sourceTripId }, newUserId);
   const newSourceIds = new Set(selection.newSourceIds);
   const existingTrip = matches.find((match) => match.scope === "main");
   if (existingTrip && !newSourceIds.has(sourceTripId)) return existingTrip.existingId;
@@ -154,6 +158,14 @@ export async function copyPublicTrip(sourceTripId: string, newUserId: string, se
     });
   }
   return newTripId;
+}
+
+export function copySharedCity(sourceCityId: string, newUserId: string) {
+  return copyPublicCity(sourceCityId, newUserId, { newSourceIds: [sourceCityId] }, true);
+}
+
+export function copySharedTrip(sourceTripId: string, newUserId: string) {
+  return copyPublicTrip(sourceTripId, newUserId, { newSourceIds: [sourceTripId] }, true);
 }
 
 export type PendingPublicCopy = { kind: "city" | "trip"; id: string };
