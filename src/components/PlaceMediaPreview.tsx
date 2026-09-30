@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { resolveCopiedIds } from "@/lib/copied-media";
 
 type PlaceMediaPreviewProps = {
   placeId: string;
@@ -24,7 +25,8 @@ export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPost
     queryKey: ["place-media-preview", placeId, sourcePlaceId, publicOnly],
     enabled: showPhotos || showPosts,
     queryFn: async () => {
-      const sourceIds = [...new Set([placeId, sourcePlaceId].filter(Boolean))] as string[];
+      const sourceIds = await resolveCopiedIds("places", placeId, "copied_from_place_id");
+      if (sourcePlaceId && !sourceIds.includes(sourcePlaceId)) sourceIds.push(sourcePlaceId);
       const [photosResult, postsResult] = await Promise.all([
         showPhotos
           ? supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,visibility").eq("site_type", "place").in("site_id", sourceIds)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { resolveCopiedIds } from "@/lib/copied-media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -43,8 +44,8 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     queryKey: key,
     queryFn: async () => {
       let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
-      if (tripId) q = q.in("trip_id", [...new Set([tripId, sourceTripId].filter(Boolean))] as string[]);
-      if (cityId) q = q.in("city_id", [...new Set([cityId, sourceCityId].filter(Boolean))] as string[]);
+      if (tripId) q = q.in("trip_id", await resolveCopiedIds("trips", tripId, "copied_from_trip_id"));
+      if (cityId) q = q.in("city_id", await resolveCopiedIds("cities", cityId, "copied_from_city_id"));
       const { data } = await q;
       return data ?? [];
     },
