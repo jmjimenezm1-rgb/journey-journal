@@ -44,6 +44,7 @@ import {
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
+import { CopySharedButton } from "@/components/CopySharedButton";
 
 export const Route = createFileRoute("/_authenticated/cities/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -159,7 +160,11 @@ function CitiesPage() {
 
       if (error) throw error;
 
-      return data ?? [];
+      const rows = data ?? [];
+      const ownNames = new Set(rows.filter((row: any) => row.user_id === user.id).map((row: any) => normalizeCityName(row.name)));
+      return rows
+        .filter((row: any) => row.user_id === user.id || !ownNames.has(normalizeCityName(row.name)))
+        .map((row: any) => ({ ...row, __shared: row.user_id !== user.id && sharedIds.includes(row.id) }));
     },
   });
 
@@ -661,6 +666,12 @@ function CitiesPage() {
                       >
                         Lo principal
                       </button>
+
+                      {c.__shared && (
+                        <div className="absolute bottom-3 right-3 z-20">
+                          <CopySharedButton kind="city" id={c.id} onCopied={() => qc.invalidateQueries({ queryKey: ["cities"] })} />
+                        </div>
+                      )}
 
                       <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
                         <h3 className="font-display text-2xl font-semibold">{c.name}</h3>

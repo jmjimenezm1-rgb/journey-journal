@@ -37,6 +37,7 @@ import {
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
+import { CopySharedButton } from "@/components/CopySharedButton";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
   validateSearch: (search: Record<string, unknown>) => ({ new: search.new === true || search.new === "true" }),
@@ -61,6 +62,10 @@ const STATUS_ORDER: Record<string, number> = {
   planned: 1,
   finished: 2,
 };
+
+function normalizeTripName(value: unknown) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
 
 function TripsPage() {
   const { new: openNew } = Route.useSearch();
@@ -126,7 +131,11 @@ function TripsPage() {
 
       if (error) throw error;
 
-      return data ?? [];
+      const rows = data ?? [];
+      const ownNames = new Set(rows.filter((row: any) => row.user_id === user.id).map((row: any) => normalizeTripName(row.name)));
+      return rows
+        .filter((row: any) => row.user_id === user.id || !ownNames.has(normalizeTripName(row.name)))
+        .map((row: any) => ({ ...row, __shared: row.user_id !== user.id && sharedIds.includes(row.id) }));
     },
   });
 
@@ -615,6 +624,12 @@ function TripsPage() {
                       >
                         Lo principal
                       </button>
+
+                      {t.__shared && (
+                        <div className="absolute bottom-3 right-3 z-20">
+                          <CopySharedButton kind="trip" id={t.id} onCopied={() => qc.invalidateQueries({ queryKey: ["trips"] })} />
+                        </div>
+                      )}
 
                       <div className="relative z-10 flex h-full flex-col justify-between p-5 text-cream">
                         <div className="flex items-center gap-2">
