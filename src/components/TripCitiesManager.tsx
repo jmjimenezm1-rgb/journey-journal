@@ -207,7 +207,7 @@ export function TripCitiesManager({ tripId, canEdit }: { tripId: string; canEdit
             <Plus className="h-4 w-4" /> Añadir
           </Button>
           <Button asChild variant="outline">
-            <Link to="/cities">Crear nueva ciudad</Link>
+            <Link to="/cities" search={{ new: true, trip: tripId } as any}>Crear nueva ciudad</Link>
           </Button>
         </div>
       )}

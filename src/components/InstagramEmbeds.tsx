@@ -35,6 +35,7 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
   const [caption, setCaption] = useState("");
   const [selectedTripId, setSelectedTripId] = useState("none");
   const [selectedCityId, setSelectedCityId] = useState("none");
+  const [selectedPlaceId, setSelectedPlaceId] = useState("none");
   const [saving, setSaving] = useState(false);
 
   const key = ["instagram-embeds", tripId ?? null, cityId ?? null];
@@ -75,6 +76,20 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
     },
   });
 
+  const { data: cityPlaces } = useQuery({
+    queryKey: ["instagram-city-places", cityId],
+    enabled: Boolean(cityId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("places")
+        .select("id,name")
+        .eq("city_id", cityId!)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   useEffect(() => { if ((items?.length ?? 0) > 0) loadInstagramScript(); }, [items]);
 
   const add = async () => {
@@ -87,6 +102,7 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
     if (!user) { setSaving(false); return; }
     const linkedTripId = tripId ?? (selectedTripId !== "none" && cityTrips?.some((trip) => trip.id === selectedTripId) ? selectedTripId : null);
     const linkedCityId = cityId ?? (selectedCityId !== "none" && tripCities?.some((city) => city.id === selectedCityId) ? selectedCityId : null);
+    const linkedPlaceId = cityId && selectedPlaceId !== "none" && cityPlaces?.some((place) => place.id === selectedPlaceId) ? selectedPlaceId : null;
     if (cityId && selectedTripId !== "none" && !cityTrips?.some((trip) => trip.id === selectedTripId)) {
       setSaving(false);
       toast.error("El viaje seleccionado no pertenece a esta ciudad");
@@ -103,6 +119,8 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
       caption: caption.trim().slice(0, 500) || null,
       trip_id: linkedTripId,
       city_id: linkedCityId,
+      site_type: linkedPlaceId ? "place" : null,
+      site_id: linkedPlaceId,
       visibility: "private",
     });
     setSaving(false);
@@ -120,6 +138,15 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
     const next = item.visibility === "public" ? "private" : "public";
     await supabase.from("instagram_embeds").update({ visibility: next }).eq("id", item.id);
     qc.invalidateQueries({ queryKey: key });
+  };
+
+  const assignPlace = async (itemId: string, placeId: string) => {
+    const { error } = await supabase.from("instagram_embeds").update({
+      site_type: placeId === "none" ? null : "place",
+      site_id: placeId === "none" ? null : placeId,
+    }).eq("id", itemId);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: key });
   };
 
   return (
@@ -155,6 +182,15 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
                 </SelectContent>
               </Select>
             )}
+            {cityId && (
+              <Select value={selectedPlaceId} onValueChange={setSelectedPlaceId}>
+                <SelectTrigger><SelectValue placeholder="Lugar de esta ciudad (opcional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin lugar</SelectItem>
+                  {cityPlaces?.map((place) => <SelectItem key={place.id} value={place.id}>{place.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
             {tripId && (
               <Select value={selectedCityId} onValueChange={setSelectedCityId}>
                 <SelectTrigger><SelectValue placeholder="Ciudad de este viaje (opcional)" /></SelectTrigger>
@@ -181,7 +217,16 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
               />
               {it.caption && <p className="mt-2 text-sm text-foreground/80">{it.caption}</p>}
               {canEdit && (
-                <div className="mt-2 flex justify-between">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  {cityId && (
+                    <Select value={it.site_type === "place" && it.site_id ? it.site_id : "none"} onValueChange={(value) => void assignPlace(it.id, value)}>
+                      <SelectTrigger className="h-8 min-w-36 text-xs"><SelectValue placeholder="Asignar lugar" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Sin lugar</SelectItem>
+                        {cityPlaces?.map((place) => <SelectItem key={place.id} value={place.id}>{place.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => toggleVis(it)}>
                     {it.visibility === "public" ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
                     {it.visibility === "public" ? "Público" : "Privado"}
