@@ -5,6 +5,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
+import { resolveCopiedIds } from "@/lib/copied-media";
 import { Calendar, Clock, Coins, Languages, MapPin, Plane, Sun, Wallet } from "lucide-react";
 
 const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
@@ -29,9 +30,10 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
   });
 
   const { data: cover } = useQuery({
-    queryKey: ["overview-trip-cover", tripId],
+    queryKey: ["overview-trip-cover", tripId, (trip as any)?.copied_from_trip_id],
+    enabled: Boolean(trip),
     queryFn: async () =>
-      (await supabase.from("photos").select("storage_path").eq("trip_id", tripId).eq("is_favorite", true).limit(1).maybeSingle()).data,
+      (await supabase.from("photos").select("storage_path").in("trip_id", await resolveCopiedIds("trips", tripId, "copied_from_trip_id")).eq("is_favorite", true).order("created_at", { ascending: false }).limit(1).maybeSingle()).data,
   });
 
   const { data: cities } = useQuery({
@@ -47,14 +49,18 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
   });
 
   const cityIds = (cities ?? []).map((city: any) => city.id).filter(Boolean);
+  const cityPhotoIds = [...new Set([
+    ...cityIds,
+    ...(cities ?? []).map((city: any) => city.copied_from_city_id).filter(Boolean),
+  ])];
   const { data: cityCovers } = useQuery({
-    queryKey: ["overview-trip-city-covers", tripId, cityIds],
-    enabled: cityIds.length > 0,
+    queryKey: ["overview-trip-city-covers", tripId, cityPhotoIds],
+    enabled: cityPhotoIds.length > 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("photos")
         .select("city_id, storage_path, created_at")
-        .in("city_id", cityIds)
+        .in("city_id", cityPhotoIds)
         .eq("is_cover", true)
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -63,8 +69,11 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
   });
 
   const cityCoverById = new Map<string, { storage_path: string }>();
-  for (const photo of cityCovers ?? []) {
-    if (photo.city_id && !cityCoverById.has(photo.city_id)) cityCoverById.set(photo.city_id, photo);
+  for (const city of cities ?? []) {
+    const cover = (cityCovers ?? []).find((photo) =>
+      photo.city_id === city.id || photo.city_id === (city as any).copied_from_city_id,
+    );
+    if (cover) cityCoverById.set(city.id, cover);
   }
 
   if (isLoading) return <p className="text-muted-foreground">Cargando…</p>;
