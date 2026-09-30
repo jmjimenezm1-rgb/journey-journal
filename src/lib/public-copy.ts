@@ -38,7 +38,9 @@ async function copyCityContent(sourceCityId: string, newUserId: string, newCityI
       user_id: newUserId,
       city_id: newCityId,
       trip_id: null,
-      copied_from_place_id: item.id,
+      // Keep the original place id so media remains reachable even when the
+      // source city was itself copied previously.
+      copied_from_place_id: item.copied_from_place_id ?? item.id,
       visibility: "private",
     });
     placeIds.set(item.id, id);
@@ -100,7 +102,9 @@ async function copyCityRow(sourceCity: Row, newUserId: string) {
   const newCityId = await insertRow("cities", {
     ...copyFields(sourceCity),
     user_id: newUserId,
-    copied_from_city_id: sourceCity.id,
+    // Flatten the origin chain: media belongs to the original city, not to
+    // an intermediate copy that may later be copied again.
+    copied_from_city_id: sourceCity.copied_from_city_id ?? sourceCity.id,
     visibility: "private",
   });
   await copyCityContent(sourceCity.id, newUserId, newCityId);
@@ -142,7 +146,8 @@ export async function copyPublicTrip(sourceTripId: string, newUserId: string, se
   const newTripId = await insertRow("trips", {
     ...copyFields(sourceTrip as Row),
     user_id: newUserId,
-    copied_from_trip_id: sourceTrip.id,
+    // Flatten the origin chain for trip-level photos and Instagram posts.
+    copied_from_trip_id: (sourceTrip as Row).copied_from_trip_id ?? sourceTrip.id,
     visibility: "private",
   });
   const cityIds = new Map<string, string>();
