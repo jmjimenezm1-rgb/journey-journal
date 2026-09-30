@@ -206,18 +206,18 @@ function Index() {
         </Dialog>
       )}
 
-      <section id="mapamundi" className="scroll-mt-24 container mx-auto px-6 py-24 md:py-32">
+      <section id="mapamundi" className="container mx-auto scroll-mt-0 px-6 py-24 md:py-32">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Tu cuaderno digital</span>
-          <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo que viviste, en un solo lugar</h2>
+          <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Cuaderno digital de nuestros viajeros</span>
+          <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo vivido, en un solo lugar</h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Olvida las notas dispersas. Todos tus viajes, las ciudades y experiencias para que vuelvas a vivirlos cuando quieras.
+            Olvida las notas dispersas. Todos los viajes, las ciudades y experiencias para que volver a vivirlos y compartirlos cuando quieras.
           </p>
         </div>
         <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
           {[
             { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
-            { icon: Plane, bg: bgTrips, title: "Tus viajes", desc: "Todas tus aventuras, las que viviste y las que están a punto de llegar.", to: "/explore/trips" as const},
+            { icon: Plane, bg: bgTrips, title: "Los viajes", desc: "Todas tus aventuras, las que viviste y las que est\u00e1n a punto de llegar.", to: "/explore/trips" as const},
             { icon: MapPin, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
             { icon: Landmark, bg: bgPlaces, title: "Lugares imprescindibles", desc: "Descubre los lugares que no deberías perderte.", to: "/explore/essential-places" as const},
             { icon: Camera, bg: bgGallery, title: "Las imágenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
