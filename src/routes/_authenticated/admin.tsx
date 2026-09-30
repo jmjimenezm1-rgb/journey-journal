@@ -84,7 +84,20 @@ function AdminPage() {
         .select("button_pulse,show_country_figures_web,show_country_figures_mobile,show_place_photos,show_place_posts")
         .eq("id", true)
         .maybeSingle();
-      if (error) throw error;
+      // Mantener la pantalla operativa si el despliegue de la migración de
+      // multimedia de lugares aún no se ha aplicado en el proyecto remoto.
+      // En ese caso los checks nuevos quedan activos por defecto y podrán
+      // persistirse cuando exista la columna correspondiente.
+      if (error) {
+        console.warn("No se pudieron cargar los parámetros multimedia de lugares:", error.message);
+        return {
+          button_pulse: false,
+          show_country_figures_web: true,
+          show_country_figures_mobile: true,
+          show_place_photos: true,
+          show_place_posts: true,
+        };
+      }
       return data as any;
     },
   });
