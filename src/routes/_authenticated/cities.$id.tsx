@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_authenticated/cities/$id")({
   validateSearch: (s: Record<string, unknown>) => ({
     tab: s.tab === "restaurants" || s.tab === "hotels" || s.tab === "routes" || s.tab === "trips" ? s.tab : "places",
     newPlace: s.newPlace === true || s.newPlace === "true",
+    aiRoute: s.aiRoute === true || s.aiRoute === "true",
   }),
   component: CityDetail,
 });
@@ -77,7 +78,7 @@ function GoogleMeta({ item }: { item: any }) {
 
 function CityDetail() {
   const { id } = Route.useParams();
-  const { tab, newPlace } = Route.useSearch();
+  const { tab, newPlace, aiRoute } = Route.useSearch();
   const initialRouteId = useMemo(() => window.location.hash.startsWith("#route-") ? window.location.hash.slice(7) : null, []);
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
@@ -235,7 +236,7 @@ function CityDetail() {
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="routes" className="mt-6">
           <AIManagerProvider>
-            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} initialRouteId={initialRouteId} />
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} initialRouteId={initialRouteId} initialAiOpen={aiRoute} />
           </AIManagerProvider>
         </TabsContent>
         <TabsContent value="trips" className="mt-6"><CityTripsSection cityId={id} /></TabsContent>

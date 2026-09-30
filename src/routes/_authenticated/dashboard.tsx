@@ -108,10 +108,12 @@ function Dashboard() {
     <div className="space-y-10">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
-        <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Buenos días, explorador</h1>
-        <Link to="/dashboard" search={{ start: true }} aria-label="Abrir guía para comenzar" title="Abrir guía para comenzar" className="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary">
-          <RouteIcon className="h-5 w-5" />
-        </Link>
+        <div className="mt-2 flex items-center gap-3">
+          <h1 className="font-display text-4xl font-bold md:text-5xl">Buenos días, viajero</h1>
+          <Link to="/dashboard" search={{ start: true }} aria-label="Abrir guía para comenzar" title="Abrir guía para comenzar" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary">
+            <RouteIcon className="h-5 w-5" />
+          </Link>
+        </div>
         <p className="mt-2 flex items-center gap-2 text-muted-foreground">
           Aquí está el resumen de tu diario de viajes.
           <Link
