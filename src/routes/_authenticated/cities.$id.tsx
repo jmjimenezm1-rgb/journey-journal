@@ -362,6 +362,18 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
     queryKey: ["places", cityId],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
   });
+  const { data: placePhotoIds = new Set<string>() } = useQuery({
+    queryKey: ["place-photo-ids", cityId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("photos")
+        .select("site_id")
+        .eq("site_type", "place")
+        .not("site_id", "is", null);
+      if (error) throw error;
+      return new Set((data ?? []).map((photo) => photo.site_id).filter((siteId): siteId is string => Boolean(siteId)));
+    },
+  });
 
   const del = async (pid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("places").delete().eq("id", pid); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
   const toggleVisited = async (p: any) => { await supabase.from("places").update({ visited: !p.visited }).eq("id", p.id); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
@@ -370,7 +382,13 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["places", cityId] });
   };
-  const groups = groupByRelevance((items ?? []) as any[]);
+  const groups = groupByRelevance((items ?? []) as any[]).map((group) => ({
+    ...group,
+    items: group.items
+      .map((item: any, index: number) => ({ item, index }))
+      .sort((a, b) => Number(placePhotoIds.has(b.item.id)) - Number(placePhotoIds.has(a.item.id)) || a.index - b.index)
+      .map(({ item }) => item),
+  }));
 
   return (
     <div className="space-y-4">
