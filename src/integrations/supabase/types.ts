@@ -113,6 +113,8 @@ export type Database = {
           id: boolean
           show_country_figures_mobile: boolean
           show_country_figures_web: boolean
+          show_place_photos: boolean
+          show_place_posts: boolean
           updated_at: string
         }
         Insert: {
@@ -120,6 +122,8 @@ export type Database = {
           id?: boolean
           show_country_figures_mobile?: boolean
           show_country_figures_web?: boolean
+          show_place_photos?: boolean
+          show_place_posts?: boolean
           updated_at?: string
         }
         Update: {
@@ -127,6 +131,8 @@ export type Database = {
           id?: boolean
           show_country_figures_mobile?: boolean
           show_country_figures_web?: boolean
+          show_place_photos?: boolean
+          show_place_posts?: boolean
           updated_at?: string
         }
         Relationships: []
