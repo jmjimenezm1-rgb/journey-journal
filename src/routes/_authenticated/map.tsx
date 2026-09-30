@@ -338,6 +338,7 @@ function MapPage() {
       ),
     [places]
   );
+  const registeredPlaceCount = places?.length ?? 0;
 
   const allRestaurantPoints = useMemo(
     () =>
@@ -540,7 +541,7 @@ function MapPage() {
 
         <p className="mt-2 text-muted-foreground">
           <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades ·{" "}
-          {placePoints.length} lugares · {restaurantPoints.length} restaurantes ·{" "}
+          {registeredPlaceCount} Sitios · {restaurantPoints.length} restaurantes ·{" "}
           {hotelPoints.length} hoteles · {totalVisiblePoints} puntos visibles
          {(tripFilter || cityFilter) && (
           <>
@@ -558,7 +559,7 @@ function MapPage() {
             onChange={setShowPlaces}
             icon={<Landmark className="h-4 w-4 text-amber-700" />}
             label="Sitios"
-            count={allPlacePoints.length}
+            count={registeredPlaceCount}
           />
 
           <HeaderCheckbox
@@ -603,7 +604,7 @@ function MapPage() {
 
         <span className="flex items-center gap-1">
           <Landmark className="h-4 w-4 text-amber-700" />
-          Place
+          Sitios
         </span>
 
         <span className="flex items-center gap-1">

@@ -334,7 +334,7 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
     queryKey: ["profile-dashboard"],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return { cities: [] as any[], trips: [] as any[], favs: [] as any[], places: [] as any[], rests: [] as any[], hotels: [] as any[] };
+      if (!user) return { cities: [] as any[], trips: [] as any[], favs: [] as any[], places: [] as any[], rests: [] as any[], hotels: [] as any[], placeCities: [] as any[] };
       const [cities, trips, favs, places, rests, hotels] = await Promise.all([
         supabase.from("cities").select("id,name,country,dias,relevance").eq("user_id", user.id),
         supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("user_id", user.id),
@@ -343,9 +343,14 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
         supabase.from("restaurants").select("id,name,city_id,relevance").eq("user_id", user.id),
         supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
+      const placeCityIds = [...new Set((places.data ?? []).map((place: any) => place.city_id).filter(Boolean))];
+      const { data: placeCities } = placeCityIds.length
+        ? await supabase.from("cities").select("id,name,country").in("id", placeCityIds)
+        : { data: [] };
       return {
         cities: (cities.data ?? []) as any[], trips: (trips.data ?? []) as any[], favs: (favs.data ?? []) as any[],
         places: (places.data ?? []) as any[], rests: (rests.data ?? []) as any[], hotels: (hotels.data ?? []) as any[],
+        placeCities: (placeCities ?? []) as any[],
       };
     },
   });
@@ -390,12 +395,26 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   const walkingWorldRounds = walkingKm / 40000;
 
   const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
+  const cityKey = (name: unknown, country: unknown) => `${String(name ?? "").trim().toLocaleLowerCase()}|${String(country ?? "").trim().toLocaleLowerCase()}`;
   const favoritePlaceByCity = useMemo(() => {
     const result = new Map<string, any>();
+    const placeCitiesById = new Map(((data?.placeCities ?? []) as any[]).map((city) => [city.id, city]));
+    const currentCityIdsByKey = new Map<string, string[]>();
+    for (const city of (data?.cities ?? []) as any[]) {
+      const key = cityKey(city.name, city.country);
+      currentCityIdsByKey.set(key, [...(currentCityIdsByKey.get(key) ?? []), city.id]);
+    }
     for (const place of (data?.places ?? []) as any[]) {
       if (place.relevance !== "imprescindible" || !place.city_id) continue;
-      const current = result.get(place.city_id);
-      if (!current || Number(place.rating ?? 0) > Number(current.rating ?? 0)) result.set(place.city_id, place);
+      const relatedCity = placeCitiesById.get(place.city_id);
+      const targetCityIds = new Set<string>([place.city_id]);
+      if (relatedCity) {
+        for (const id of currentCityIdsByKey.get(cityKey(relatedCity.name, relatedCity.country)) ?? []) targetCityIds.add(id);
+      }
+      for (const cityId of targetCityIds) {
+        const current = result.get(cityId);
+        if (!current || Number(place.rating ?? 0) > Number(current.rating ?? 0)) result.set(cityId, place);
+      }
     }
     return result;
   }, [data]);
