@@ -19,6 +19,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { Route as RouteIcon } from "lucide-react";
+import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -93,6 +94,10 @@ function CityDetail() {
   const { data: photos } = useQuery({
     queryKey: ["city-photos", id],
     queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [],
+  });
+  const { data: placeMediaSettings } = useQuery({
+    queryKey: ["place-media-settings"],
+    queryFn: async () => (await (supabase.from("home_media_settings") as any).select("show_place_photos,show_place_posts").eq("id", true).maybeSingle()).data,
   });
 
   if (!city) return <p>Cargando…</p>;
@@ -231,7 +236,7 @@ function CityDetail() {
           <TabsTrigger value="routes" aria-label="Rutas" title="Rutas" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><RouteIcon className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Rutas</span></TabsTrigger>
           <TabsTrigger value="trips" aria-label="Viajes" title="Viajes" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm"><Plane className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Viajes</span></TabsTrigger>
         </TabsList>
-      <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} initialOpen={newPlace} /></TabsContent>
+      <TabsContent value="places" className="mt-6"><PlacesSection cityId={id} bias={cityBias} initialOpen={newPlace} showPhotos={placeMediaSettings?.show_place_photos !== false} showPosts={placeMediaSettings?.show_place_posts !== false} /></TabsContent>
         <TabsContent value="restaurants" className="mt-6"><RestaurantsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="routes" className="mt-6">
@@ -344,7 +349,7 @@ function ItemDialog({
 }
 
 // ---------- PLACES ----------
-function PlacesSection({ cityId, bias, initialOpen = false }: { cityId: string; bias: { lat: number; lng: number } | null; initialOpen?: boolean }) {
+function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPosts }: { cityId: string; bias: { lat: number; lng: number } | null; initialOpen?: boolean; showPhotos: boolean; showPosts: boolean }) {
   const qc = useQueryClient();
   const userId = useUserId();
   const [open, setOpen] = useState(initialOpen);
@@ -401,6 +406,7 @@ function PlacesSection({ cityId, bias, initialOpen = false }: { cityId: string; 
                 <div className="mt-2 grid gap-3 md:grid-cols-2">
                   {group.items.map((p: any) => (
                     <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                      <PlaceMediaPreview placeId={p.id} showPhotos={showPhotos} showPosts={showPosts} />
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h3 className="font-display text-lg font-semibold">{p.name}</h3>

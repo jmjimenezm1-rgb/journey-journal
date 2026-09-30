@@ -81,11 +81,11 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse,show_country_figures_web,show_country_figures_mobile")
+        .select("button_pulse,show_country_figures_web,show_country_figures_mobile,show_place_photos,show_place_posts")
         .eq("id", true)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      return data as any;
     },
   });
 
@@ -187,6 +187,15 @@ function AdminPage() {
     const { error } = await supabase.from("home_media_settings").update(update).eq("id", true);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+  };
+
+  const setPlaceMediaVisibility = async (field: "show_place_photos" | "show_place_posts", enabled: boolean) => {
+    const { error } = await (supabase.from("home_media_settings") as any).update({ [field]: enabled, updated_at: new Date().toISOString() }).eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["place-media-settings"] });
+    }
   };
 
   const deleteHomeMedia = async (media: { id: string; storage_path: string }) => {
@@ -366,6 +375,23 @@ function AdminPage() {
           <label className="inline-flex items-center gap-2">
             <input type="checkbox" checked={homeMediaSettings?.show_country_figures_mobile !== false} onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)} />
             Mostrar figuras en datos · Móvil
+          </label>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div>
+          <h2 className="font-display text-xl font-semibold">Contenido multimedia de los lugares</h2>
+          <p className="text-sm text-muted-foreground">Controla qué contenido asociado a cada lugar aparece en sus cuadros.</p>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-6 text-sm">
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={(homeMediaSettings as any)?.show_place_photos !== false} onChange={(event) => void setPlaceMediaVisibility("show_place_photos", event.target.checked)} />
+            Mostrar fotografías de lugar
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={(homeMediaSettings as any)?.show_place_posts !== false} onChange={(event) => void setPlaceMediaVisibility("show_place_posts", event.target.checked)} />
+            Mostrar post de lugar
           </label>
         </div>
       </section>
