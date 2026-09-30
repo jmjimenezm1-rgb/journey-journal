@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 type PlaceMediaPreviewProps = {
   placeId: string;
+  sourcePlaceId?: string | null;
   showPhotos: boolean;
   showPosts: boolean;
   publicOnly?: boolean;
@@ -17,18 +18,19 @@ function newestFirst(a: any, b: any) {
   return String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
 }
 
-export function PlaceMediaPreview({ placeId, showPhotos, showPosts, publicOnly = false }: PlaceMediaPreviewProps) {
+export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPosts, publicOnly = false }: PlaceMediaPreviewProps) {
   const [expanded, setExpanded] = useState(false);
   const { data } = useQuery({
-    queryKey: ["place-media-preview", placeId, publicOnly],
+    queryKey: ["place-media-preview", placeId, sourcePlaceId, publicOnly],
     enabled: showPhotos || showPosts,
     queryFn: async () => {
+      const sourceIds = [...new Set([placeId, sourcePlaceId].filter(Boolean))] as string[];
       const [photosResult, postsResult] = await Promise.all([
         showPhotos
-          ? supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,visibility").eq("site_type", "place").eq("site_id", placeId)
+          ? supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,visibility").eq("site_type", "place").in("site_id", sourceIds)
           : Promise.resolve({ data: [], error: null }),
         showPosts
-          ? supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,visibility").eq("site_type", "place").eq("site_id", placeId)
+          ? supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,visibility").eq("site_type", "place").in("site_id", sourceIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (photosResult.error) throw photosResult.error;

@@ -27,9 +27,9 @@ function isValidInstagramUrl(url: string) {
   return /^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(url.trim());
 }
 
-type Props = { tripId?: string; cityId?: string; canEdit: boolean };
+type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean };
 
-export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
+export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit }: Props) {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [caption, setCaption] = useState("");
@@ -38,13 +38,13 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
   const [selectedPlaceId, setSelectedPlaceId] = useState("none");
   const [saving, setSaving] = useState(false);
 
-  const key = ["instagram-embeds", tripId ?? null, cityId ?? null];
+  const key = ["instagram-embeds", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
   const { data: items } = useQuery({
     queryKey: key,
     queryFn: async () => {
       let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
-      if (tripId) q = q.eq("trip_id", tripId);
-      if (cityId) q = q.eq("city_id", cityId);
+      if (tripId) q = q.in("trip_id", [...new Set([tripId, sourceTripId].filter(Boolean))] as string[]);
+      if (cityId) q = q.in("city_id", [...new Set([cityId, sourceCityId].filter(Boolean))] as string[]);
       const { data } = await q;
       return data ?? [];
     },
@@ -216,7 +216,7 @@ export function InstagramEmbeds({ tripId, cityId, canEdit }: Props) {
                 className="h-[520px] w-full rounded-xl border-0 bg-white"
               />
               {it.caption && <p className="mt-2 text-sm text-foreground/80">{it.caption}</p>}
-              {canEdit && (
+              {canEdit && ((cityId && it.city_id === cityId) || (tripId && it.trip_id === tripId)) && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   {cityId && (
                     <Select value={it.site_type === "place" && it.site_id ? it.site_id : "none"} onValueChange={(value) => void assignPlace(it.id, value)}>
