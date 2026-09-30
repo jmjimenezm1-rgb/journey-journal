@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
+import { resolveCopiedIds } from "@/lib/copied-media";
 
 type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
@@ -54,11 +55,13 @@ function chooseMedia(
   photos: any[],
   embeds: any[],
   favoriteKeys: Set<string>,
+  sourcePlaceIds: string[] = [],
 ): Media | null {
+  const placeIds = new Set([placeId, ...sourcePlaceIds]);
   const candidates: Media[] = [
-    ...photos.filter((p) => p.site_id === placeId).map((p) => ({ ...p, kind: "photo" as const })),
+    ...photos.filter((p) => placeIds.has(p.site_id)).map((p) => ({ ...p, kind: "photo" as const })),
     ...embeds
-      .filter((p) => p.site_id === placeId)
+      .filter((p) => placeIds.has(p.site_id))
       .map((p) => ({ ...p, kind: "instagram" as const })),
   ].sort(
     (a, b) =>
@@ -122,6 +125,13 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
       }
       if (!placeRows.length) return [];
       const placeIds = placeRows.map((p: any) => p.id);
+      const sourcePlaceIdsByPlace = new Map<string, string[]>();
+      const mediaPlaceIds = new Set<string>(placeIds);
+      for (const place of placeRows as any[]) {
+        const sourceIds = await resolveCopiedIds("places", place.id, "copied_from_place_id");
+        sourcePlaceIdsByPlace.set(place.id, sourceIds.filter((sourceId) => sourceId !== place.id));
+        sourceIds.forEach((sourceId) => mediaPlaceIds.add(sourceId));
+      }
 
       const { data: links, error: linksError } = await supabase
         .from("trip_cities")
@@ -151,18 +161,15 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
         .from("photos")
         .select("id,storage_path,caption,is_favorite,created_at,site_id")
         .eq("site_type", "place")
-        .in("site_id", placeIds);
+        .in("site_id", [...mediaPlaceIds]);
       let embedQuery = supabase
         .from("instagram_embeds")
         .select("id,url,caption,is_favorite,created_at,site_id")
         .eq("site_type", "place")
-        .in("site_id", placeIds);
+        .in("site_id", [...mediaPlaceIds]);
       if (publicMode) {
         photoQuery = photoQuery.eq("visibility", "public");
         embedQuery = embedQuery.eq("visibility", "public");
-      } else if (userId) {
-        photoQuery = photoQuery.eq("user_id", userId);
-        embedQuery = embedQuery.eq("user_id", userId);
       }
       const [{ data: photos, error: photosError }, { data: embeds, error: embedsError }] =
         await Promise.all([photoQuery, embedQuery]);
@@ -206,7 +213,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
           place,
           city,
           trips: associatedTrips,
-          media: chooseMedia(place.id, photos ?? [], embeds ?? [], favoriteKeys),
+          media: chooseMedia(place.id, photos ?? [], embeds ?? [], favoriteKeys, sourcePlaceIdsByPlace.get(place.id) ?? []),
           year: firstYear ?? null,
         };
       });
