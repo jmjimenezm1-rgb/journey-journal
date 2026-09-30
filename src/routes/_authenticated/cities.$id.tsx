@@ -20,6 +20,7 @@ import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { Route as RouteIcon } from "lucide-react";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
+import { resolveCopiedIds } from "@/lib/copied-media";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -92,8 +93,12 @@ function CityDetail() {
   });
 
   const { data: photos } = useQuery({
-    queryKey: ["city-photos", id],
-    queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [],
+    queryKey: ["city-photos", id, (city as any)?.copied_from_city_id],
+    enabled: Boolean(city),
+    queryFn: async () => {
+      const cityIds = await resolveCopiedIds("cities", id, "copied_from_city_id");
+      return (await supabase.from("photos").select("*").in("city_id", cityIds).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [];
+    },
   });
   const { data: cityPlaces = [] } = useQuery({
     queryKey: ["city-places-for-media", id],
@@ -282,9 +287,9 @@ function CityDetail() {
             {gridPhotos.map((p: any) => (
               <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
                 <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
-                <button type="button" onClick={() => toggleCover(p)} title={p.is_cover ? "Portada" : "Marcar como portada"} className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur hover:bg-background">
+                {p.city_id === id && <button type="button" onClick={() => toggleCover(p)} title={p.is_cover ? "Portada" : "Marcar como portada"} className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur hover:bg-background">
                   <Star className={`h-4 w-4 ${p.is_cover ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
-                </button>
+                </button>}
                 {p.is_cover && <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>}
                 <select
                   value={p.site_type === "place" && p.site_id ? p.site_id : "none"}
@@ -305,7 +310,7 @@ function CityDetail() {
         })()}
       </section>
 
-      <InstagramEmbeds cityId={id} canEdit={true} />
+      <InstagramEmbeds cityId={id} sourceCityId={(city as any)?.copied_from_city_id} canEdit={true} />
     </div>
   );
 }
@@ -455,7 +460,7 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
                 <div className="mt-2 grid gap-3 md:grid-cols-2">
                   {group.items.map((p: any) => (
                     <article key={p.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-                      <PlaceMediaPreview placeId={p.id} showPhotos={showPhotos} showPosts={showPosts} />
+                      <PlaceMediaPreview placeId={p.id} sourcePlaceId={p.copied_from_place_id} showPhotos={showPhotos} showPosts={showPosts} />
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h3 className="font-display text-lg font-semibold">{p.name}</h3>
