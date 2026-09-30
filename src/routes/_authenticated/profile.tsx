@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>) => ({ open: search.open === true || search.open === "true" }),
   component: ProfilePage,
 });
 
@@ -41,6 +42,7 @@ const KM_FIELDS = [
 type Form = Record<string, string>;
 
 function ProfilePage() {
+  const { open } = Route.useSearch();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userDataOpen, setUserDataOpen] = useState(false);
@@ -67,6 +69,11 @@ function ProfilePage() {
     setLoading(false);
   };
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (!open) return;
+    setUserDataOpen(true);
+    window.setTimeout(() => document.getElementById("user-data")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  }, [open]);
 
   const profile: ProfileLite = {
     birth_date: form.birth_date || null,
@@ -115,7 +122,7 @@ function ProfilePage() {
 
       <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
 
-      <form onSubmit={save} className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
+      <form id="user-data" onSubmit={save} className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
         <div className="flex items-center gap-3">
           <button
             type="button"

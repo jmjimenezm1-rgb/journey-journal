@@ -32,6 +32,7 @@ export const Route = createFileRoute("/_authenticated/gallery")({
     city: typeof s.city === "string" ? s.city : undefined,
     site: typeof s.site === "string" ? s.site : undefined,
     upload: s.upload === true || s.upload === "true",
+    instagram: s.instagram === true || s.instagram === "true",
   }),
   component: GalleryPage,
 });
@@ -201,7 +202,6 @@ function GalleryPage() {
     if (search.trip) setUploadTripId(search.trip);
     if (search.city) setUploadCityId(search.city);
   }, [search.upload, search.trip, search.city]);
-
   const [lightbox, setLightbox] = useState<Item | null>(null);
   const [editingCaption, setEditingCaption] = useState("");
   const [editingCountry, setEditingCountry] = useState("");
@@ -223,6 +223,10 @@ function GalleryPage() {
   const [instaCountry, setInstaCountry] = useState("");
   const [instaCityName, setInstaCityName] = useState("");
   const [instaTakenAt, setInstaTakenAt] = useState("");
+
+  useEffect(() => {
+    if (search.instagram) setInstaOpen(true);
+  }, [search.instagram]);
 
   useEffect(() => {
     setTripFilter(search.trip ?? "all");

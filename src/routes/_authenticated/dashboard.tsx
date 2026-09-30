@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plane, MapPin, Camera, Globe2, Landmark, Map as MapIcon, Sparkles } from "lucide-react";
+import { Plane, MapPin, Camera, Globe2, Landmark, Map as MapIcon, Sparkles, Route as RouteIcon } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 import bgTrips from "@/assets/viajes.jpg";
@@ -10,9 +10,11 @@ import bgMap from "@/assets/paises.jpg";
 import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
 import bgPlaces from "@/assets/lugares.jpg";
+import { GettingStartedFlow } from "@/components/GettingStartedFlow";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({ start: search.start === true || search.start === "true" }),
   component: Dashboard,
 });
 
@@ -47,6 +49,7 @@ function Stat({ icon: Icon, label, value, to, bg }: any) {
 }
 
 function Dashboard() {
+  const { start } = Route.useSearch();
   const { data: stats } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
@@ -98,11 +101,17 @@ function Dashboard() {
   });
   const { data: covers } = useTripCovers();
 
+  const isEmpty = Boolean(stats && stats.trips === 0 && stats.cities === 0 && stats.photos === 0 && stats.countries === 0 && stats.places === 0);
+  if (start || isEmpty) return <GettingStartedFlow />;
+
   return (
     <div className="space-y-10">
       <div>
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu atlas</p>
         <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Buenos días, explorador</h1>
+        <Link to="/dashboard" search={{ start: true }} aria-label="Abrir guía para comenzar" title="Abrir guía para comenzar" className="mt-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary">
+          <RouteIcon className="h-5 w-5" />
+        </Link>
         <p className="mt-2 flex items-center gap-2 text-muted-foreground">
           Aquí está el resumen de tu diario de viajes.
           <Link
