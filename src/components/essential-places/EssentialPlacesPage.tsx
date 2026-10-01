@@ -58,17 +58,20 @@ function chooseMedia(
   sourcePlaceIds: string[] = [],
 ): Media | null {
   const placeIds = new Set([placeId, ...sourcePlaceIds]);
-  const candidates: Media[] = [
-    ...photos.filter((p) => placeIds.has(p.site_id)).map((p) => ({ ...p, kind: "photo" as const })),
-    ...embeds
-      .filter((p) => placeIds.has(p.site_id))
-      .map((p) => ({ ...p, kind: "instagram" as const })),
-  ].sort(
+  const sortMedia = (candidates: Media[]) => candidates.sort(
     (a, b) =>
       Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
   );
-  return candidates[0] ?? null;
+  const photoCandidates = sortMedia(
+    photos.filter((p) => placeIds.has(p.site_id)).map((p) => ({ ...p, kind: "photo" as const })),
+  );
+  if (photoCandidates[0]) return photoCandidates[0];
+  return sortMedia(
+    embeds
+      .filter((p) => placeIds.has(p.site_id))
+      .map((p) => ({ ...p, kind: "instagram" as const })),
+  )[0] ?? null;
 }
 
 export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPlacesPageProps) {
@@ -540,6 +543,25 @@ export function PlaceDetail({
             {categoryIcon(card.place.category)}
             {card.place.visited && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />}
           </div>
+          {card.media && (
+            <div className="mt-5 overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft">
+              {card.media.kind === "photo" && card.media.storage_path ? (
+                <HeicImage
+                  storagePath={card.media.storage_path}
+                  alt={`Imagen de ${card.place.name}`}
+                  className="max-h-[26rem] w-full object-cover"
+                />
+              ) : card.media.kind === "instagram" && card.media.url ? (
+                <iframe
+                  src={`${card.media.url.replace(/\/$/, "")}/embed`}
+                  title={`Publicación de Instagram de ${card.place.name}`}
+                  loading="lazy"
+                  scrolling="no"
+                  className="h-[26rem] w-full border-0 bg-white"
+                />
+              ) : null}
+            </div>
+          )}
           {card.place.description && (
             <p className="mt-5 leading-relaxed text-foreground/85">{card.place.description}</p>
           )}
