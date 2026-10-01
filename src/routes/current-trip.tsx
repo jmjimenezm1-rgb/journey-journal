@@ -30,6 +30,7 @@ function CurrentTripRedirect() {
         const { data } = await supabase
           .from("trips")
           .select("id")
+          .eq("user_id", user.id)
           .eq("status", status)
           .order("start_date", { ascending: false, nullsFirst: false })
           .order("created_at", { ascending: false })
