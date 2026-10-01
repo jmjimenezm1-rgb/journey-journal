@@ -169,7 +169,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       // 1) Mutaciones que NO deben alterar la altura del documento clonado:
       //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
       clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
-        if (element instanceof HTMLElement) element.style.visibility = "hidden";
+        (element as HTMLElement).style.visibility = "hidden";
       });
       clonedDocument.querySelectorAll("img").forEach((element: Element) => {
         if (element instanceof HTMLImageElement) element.loading = "eager";
@@ -183,7 +183,7 @@ export async function shareOrDownloadPagePdf(title: string) {
 
       // La cabecera de navegacion pertenece a la aplicacion: se oculta sin colapsar su espacio.
       clonedDocument.querySelectorAll('header, nav, [role="navigation"]').forEach((element) => {
-        if (element instanceof HTMLElement) element.style.visibility = "hidden";
+        (element as HTMLElement).style.visibility = "hidden";
       });
 
       // Los embeds de Instagram no son capturables: se ocultan y se muestran las tarjetas
@@ -218,8 +218,8 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (rect.width > 0 && rect.height > 0) clickableLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
       };
       clonedDocument.querySelectorAll("a[href]").forEach((element) => {
-        if (!(element instanceof HTMLAnchorElement)) return;
-        const href = element.href;
+        // Los nodos del documento clonado pertenecen a otro iframe: instanceof no es fiable.
+        const href = (element as HTMLAnchorElement).href;
         if (!href || href.startsWith("javascript:") || isHidden(element)) return;
         addLink(href, element);
       });
@@ -239,7 +239,6 @@ export async function shareOrDownloadPagePdf(title: string) {
     },
   });
 
-  console.log("PDFDBG", JSON.stringify(clickableLinks.filter(l=>l.href.includes("instagram")).slice(0,3)), contentHeight);
   if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
 
   const pageCuts = [0];
