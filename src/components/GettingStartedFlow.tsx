@@ -29,11 +29,23 @@ export function GettingStartedFlow() {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [selectedCity, setSelectedCity] = useState<PublicOption | null>(null);
   const [aiIntroOpen, setAiIntroOpen] = useState(false);
+  const { data: currentUser } = useQuery({ queryKey: ["getting-started-current-user"], queryFn: async () => (await supabase.auth.getUser()).data.user });
+  const { data: ownPublishedIds = [] } = useQuery({
+    queryKey: ["getting-started-own-published", currentUser?.id, copyKind],
+    enabled: Boolean(currentUser) && copyKind !== null,
+    queryFn: async () => {
+      if (!currentUser || !copyKind) return [] as string[];
+      const table = copyKind === "trip" ? "trips" : "cities";
+      const { data, error } = await (supabase.from(table as any) as any).select("id").eq("user_id", currentUser.id).eq("visibility", "public");
+      if (error) throw error;
+      return (data ?? []).map((row: any) => row.id) as string[];
+    },
+  });
 
   const { data: publicTrips = [] } = useQuery({ queryKey: ["getting-started-public-trips"], enabled: copyKind === "trip", queryFn: async () => { const { data } = await supabase.from("trips").select("id,name,description,countries").eq("visibility", "public").order("created_at", { ascending: false }).limit(100); return (data ?? []).map((item: any) => ({ id: item.id, name: item.name, subtitle: item.description || (item.countries ?? []).join(" · ") })) as PublicOption[]; } });
   const { data: publicCities = [] } = useQuery({ queryKey: ["getting-started-public-cities"], enabled: copyKind === "city", queryFn: async () => { const { data } = await supabase.from("cities").select("id,name,country,description").eq("visibility", "public").order("name"); return (data ?? []).map((item: any) => ({ id: item.id, name: item.name, subtitle: item.country || item.description })) as PublicOption[]; } });
   const { data: myCities = [], isLoading: citiesLoading, error: citiesError } = useQuery({ queryKey: ["getting-started-my-cities"], enabled: true, refetchOnMount: "always", queryFn: async () => { const { data: { user }, error: userError } = await supabase.auth.getUser(); if (userError) throw userError; if (!user) return []; const { data, error } = await supabase.from("cities").select("id,name,country").eq("user_id", user.id).order("name"); if (error) throw error; return (data ?? []).map((item: any) => ({ id: item.id, name: item.name, subtitle: item.country })) as PublicOption[]; } });
-  const publicOptions = copyKind === "trip" ? publicTrips : publicCities;
+  const publicOptions = (copyKind === "trip" ? publicTrips : publicCities).filter((item) => !ownPublishedIds.includes(item.id));
   const visibleOptions = useMemo(() => { const query = copySearch.trim().toLocaleLowerCase(); return query ? publicOptions.filter((item) => `${item.name} ${item.subtitle ?? ""}`.toLocaleLowerCase().includes(query)) : publicOptions; }, [copySearch, publicOptions]);
   const { data: sharedOptions = [], isLoading: sharedLoading } = useQuery({
     queryKey: ["getting-started-shared-options", sharedKind],
