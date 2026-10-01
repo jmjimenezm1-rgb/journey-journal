@@ -239,6 +239,7 @@ export async function shareOrDownloadPagePdf(title: string) {
     },
   });
 
+  console.log("PDFDBG", JSON.stringify(clickableLinks.filter(l=>l.href.includes("instagram")).slice(0,3)), contentHeight);
   if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
 
   const pageCuts = [0];
