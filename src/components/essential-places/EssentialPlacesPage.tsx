@@ -627,8 +627,6 @@ export function PlaceDetail({
             {Number.isFinite(cityPoint.lat) && Number.isFinite(cityPoint.lng) ? (
               <PointsMap
                 points={[cityPoint]}
-                zoom={4}
-                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (
@@ -644,8 +642,6 @@ export function PlaceDetail({
             {cityMapPoints.length > 0 ? (
               <PointsMap
                 points={cityMapPoints}
-                zoom={14}
-                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (

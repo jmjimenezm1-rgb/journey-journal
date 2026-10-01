@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
       { name: "description", content: "Diseña tu próximo viaje con IA: ciudades, alojamientos, transportes y presupuesto en minutos." },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tripId?: string } => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
   component: () => (
     <AIManagerProvider>
       <TripGeneratorPage />

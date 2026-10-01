@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>) => ({ open: search.open === true || search.open === "true" }),
+  validateSearch: (search: Record<string, unknown>): { open?: boolean } => ({ open: search.open === true || search.open === "true" || undefined }),
   component: ProfilePage,
 });
 

@@ -40,7 +40,7 @@ import { useTripCovers } from "@/lib/covers";
 import { CopySharedButton } from "@/components/CopySharedButton";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
-  validateSearch: (search: Record<string, unknown>) => ({ new: search.new === true || search.new === "true" }),
+  validateSearch: (search: Record<string, unknown>): { new?: boolean } => ({ new: search.new === true || search.new === "true" || undefined }),
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
   component: TripsPage,
 });
