@@ -54,7 +54,7 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
               className="hidden rounded-xl border border-border bg-card px-3 py-2 no-underline"
             >
               <strong className="block text-sm text-primary">Post {idx + 1} · Abrir en Instagram</strong>
-              {it.caption && <span className="mt-1 block break-words text-xs leading-snug text-foreground">{it.caption}</span>}
+              {it.caption && <span className="mt-1 block break-words text-xs leading-snug text-foreground">{String(it.caption).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s{2,}/g, " ")}</span>}
             </a>
             <div data-ig-embed>
               <blockquote
