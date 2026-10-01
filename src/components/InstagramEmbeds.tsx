@@ -5,7 +5,7 @@ import { resolveCopiedIds } from "@/lib/copied-media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Instagram, Trash2, Lock, Globe } from "lucide-react";
+import { Instagram, Trash2, Lock, Globe, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 declare global {
@@ -28,9 +28,9 @@ function isValidInstagramUrl(url: string) {
   return /^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(url.trim());
 }
 
-type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean };
+type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean; collapsible?: boolean; defaultOpen?: boolean };
 
-export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit }: Props) {
+export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit, collapsible = false, defaultOpen = true }: Props) {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [caption, setCaption] = useState("");
@@ -38,6 +38,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
   const [selectedCityId, setSelectedCityId] = useState("none");
   const [selectedPlaceId, setSelectedPlaceId] = useState("none");
   const [saving, setSaving] = useState(false);
+  const [sectionOpen, setSectionOpen] = useState(defaultOpen);
 
   const key = ["instagram-embeds", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
   const { data: items } = useQuery({
@@ -154,7 +155,20 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     <section className="space-y-4">
       <h2 className="flex items-center gap-2 font-display text-2xl font-semibold">
         <Instagram className="h-5 w-5 text-primary" /> Instagram
+        {collapsible && (
+          <button
+            type="button"
+            onClick={() => setSectionOpen((open) => !open)}
+            aria-expanded={sectionOpen}
+            aria-label={sectionOpen ? "Ocultar Instagram" : "Mostrar Instagram"}
+            title={sectionOpen ? "Ocultar Instagram" : "Mostrar Instagram"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform ${sectionOpen ? "rotate-180" : ""}`} />
+          </button>
+        )}
       </h2>
+      {(!collapsible || sectionOpen) && <>
       {canEdit && (
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
@@ -243,6 +257,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
       ) : (
         <p className="text-sm text-muted-foreground">Todavía no hay enlaces de Instagram.</p>
       )}
+      </>}
     </section>
   );
 }
