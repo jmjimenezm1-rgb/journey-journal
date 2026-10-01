@@ -186,76 +186,15 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (element instanceof HTMLElement) element.style.visibility = "hidden";
       });
 
-      // Los iframes de Instagram no son capturables: se sustituyen por tarjetas compactas
-      // cuyo alto depende exclusivamente del rotulo, el texto y el enlace.
-      let postNumber = 0;
-      clonedDocument.querySelectorAll("[data-ig-url], .instagram-media, [data-instgrm-permalink]").forEach((element) => {
-        if (!(element instanceof HTMLElement)) return;
-        if (element.closest("[data-ig-url]") !== element && element.closest("[data-ig-url]")) return;
-        const rawHref =
-          element.getAttribute("data-ig-url") ||
-          element.getAttribute("data-instgrm-permalink") ||
-          element.querySelector("a")?.getAttribute("href");
-        if (!rawHref) return;
-        const href = new URL(rawHref, window.location.href).href;
-
-        postNumber += 1;
-        const text = (element.getAttribute("data-ig-caption") || element.querySelector("a")?.textContent || "").trim();
-        const card = clonedDocument.createElement("a");
-        card.href = href;
-        card.target = "_blank";
-        card.rel = "noopener noreferrer";
-        card.setAttribute("data-pdf-avoid-break", "post");
-        card.style.display = "block";
-        card.style.width = "100%";
-        card.style.boxSizing = "border-box";
-        card.style.padding = "12px";
-        card.style.background = "#ffffff";
-        card.style.border = "1px solid #dfcdb6";
-        card.style.borderRadius = "12px";
-        card.style.color = "#3b241d";
-        card.style.textDecoration = "none";
-
-        const number = clonedDocument.createElement("strong");
-        number.textContent = `Post ${postNumber} · Abrir en Instagram`;
-        number.style.display = "block";
-        number.style.marginBottom = "4px";
-        number.style.fontSize = "15px";
-        number.style.color = "#a84d2c";
-        card.appendChild(number);
-
-        if (text) {
-          const caption = clonedDocument.createElement("span");
-          caption.textContent = text;
-          caption.style.display = "block";
-          caption.style.marginBottom = "4px";
-          caption.style.fontSize = "12px";
-          caption.style.lineHeight = "1.4";
-          caption.style.overflowWrap = "anywhere";
-          caption.style.color = "#3b241d";
-          card.appendChild(caption);
-        }
-
-        const link = clonedDocument.createElement("span");
-        link.textContent = href;
-        link.style.display = "block";
-        link.style.fontSize = "12px";
-        link.style.lineHeight = "1.4";
-        link.style.overflowWrap = "anywhere";
-        link.style.color = "#a84d2c";
-        card.appendChild(link);
-
-        element.replaceChildren(card);
-        element.style.minHeight = "0px";
-        element.style.height = "auto";
-        element.style.overflow = "visible";
-        element.style.background = "transparent";
-        element.style.border = "0";
-        element.style.margin = "0";
-      });
-      clonedDocument.querySelectorAll('iframe[src*="instagram."]').forEach((element) => {
-        if (element instanceof HTMLElement) element.style.visibility = "hidden";
-      });
+      // Los embeds de Instagram no son capturables: se ocultan y se muestran las tarjetas
+      // compactas (rotulo + texto + enlace) que TopInstagram renderiza solo para el PDF.
+      const igStyle = clonedDocument.createElement("style");
+      igStyle.textContent = `
+        [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
+        [data-pdf-only] { display: block !important; }
+        [data-ig-grid] { grid-template-columns: 1fr !important; gap: 8px !important; }
+      `;
+      clonedDocument.head.appendChild(igStyle);
 
       // 2) Medicion posterior a las mutaciones: cortes de pagina y enlaces.
       const addRegion = (element: Element) => {

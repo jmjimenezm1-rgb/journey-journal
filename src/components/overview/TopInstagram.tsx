@@ -37,31 +37,35 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
   if (!items || items.length === 0) return null;
 
   return (
-    <section>
+    <section data-ig-section>
       <h2 className="mb-4 flex items-center gap-2 font-display text-2xl font-semibold">
         <Instagram className="h-5 w-5" /> Lo mejor en Instagram
       </h2>
-      <div className="grid auto-rows-max grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {items.map((it: any) => (
-          <div key={`wrap-${it.id}`} data-ig-url={it.url} data-ig-caption={it.caption ?? ""} className="min-w-0">
-          <blockquote
-            key={it.id}
-            className="instagram-media min-w-0 w-full overflow-hidden [&>iframe]:!m-0 [&>iframe]:!block [&>iframe]:!h-auto [&>iframe]:!min-w-0 [&>iframe]:!max-w-full [&>iframe]:!w-full"
-            data-instgrm-permalink={it.url}
-            data-instgrm-version="14"
-            style={{
-              background: "#FFF",
-              border: 0,
-              boxSizing: "border-box",
-              margin: 0,
-              maxWidth: "100%",
-              minHeight: 540,
-              overflow: "hidden",
-              width: "100%",
-            }}
-          >
-            <a href={it.url} target="_blank" rel="noopener noreferrer">{it.caption ?? "Ver en Instagram"}</a>
-          </blockquote>
+      <div data-ig-grid className="grid auto-rows-max grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((it: any, idx: number) => (
+          <div key={`wrap-${it.id}`} className="min-w-0">
+            {/* Tarjeta compacta solo para el PDF (los embeds de Instagram no se pueden capturar) */}
+            <a
+              data-pdf-only
+              data-pdf-avoid-break="post"
+              href={it.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden rounded-xl border border-border bg-card px-3 py-2 no-underline"
+            >
+              <strong className="block text-sm text-primary">Post {idx + 1} · Abrir en Instagram</strong>
+              {it.caption && <span className="mt-1 block break-words text-xs leading-snug text-foreground">{it.caption}</span>}
+            </a>
+            <div data-ig-embed>
+              <blockquote
+                className="instagram-media min-w-0 w-full overflow-hidden [&>iframe]:!m-0 [&>iframe]:!block [&>iframe]:!h-auto [&>iframe]:!min-w-0 [&>iframe]:!max-w-full [&>iframe]:!w-full"
+                data-instgrm-permalink={it.url}
+                data-instgrm-version="14"
+                style={{ background: "#FFF", border: 0, boxSizing: "border-box", margin: 0, maxWidth: "100%", minHeight: 540, overflow: "hidden", width: "100%" }}
+              >
+                <a href={it.url} target="_blank" rel="noopener noreferrer">{it.caption ?? "Ver en Instagram"}</a>
+              </blockquote>
+            </div>
           </div>
         ))}
       </div>
