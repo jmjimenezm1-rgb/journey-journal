@@ -14,9 +14,9 @@ import { GettingStartedFlow } from "@/components/GettingStartedFlow";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({
-    start: search.start === true || search.start === "true",
-    allowEmpty: search.allowEmpty === true || search.allowEmpty === "true",
+  validateSearch: (search: Record<string, unknown>): { start?: boolean; allowEmpty?: boolean } => ({
+    start: search.start === true || search.start === "true" || undefined,
+    allowEmpty: search.allowEmpty === true || search.allowEmpty === "true" || undefined,
   }),
   component: Dashboard,
 });
