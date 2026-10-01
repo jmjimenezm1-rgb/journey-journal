@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search, CalendarDays, Plane } from "lucide-react";
+import { ArrowLeft, Plus, Star, Trash2, Check, MapPin, Utensils, Hotel as HotelIcon, Landmark, Share2, Lock, Globe, Pencil, Globe2, ExternalLink, Phone, Link as LinkIcon, Camera as CameraIcon, Search, CalendarDays, Plane, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { ShareDialog } from "@/components/ShareDialog";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
@@ -84,6 +84,7 @@ function CityDetail() {
   const initialRouteId = useMemo(() => window.location.hash.startsWith("#route-") ? window.location.hash.slice(7) : null, []);
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editG, setEditG] = useState<PlaceSuggestion | null>(null);
 
@@ -275,12 +276,24 @@ function CityDetail() {
 
       <section>
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-semibold">Fotografías</h2>
+          <h2 className="flex items-center gap-2 font-display text-2xl font-semibold">
+            Fotografías
+            <button
+              type="button"
+              onClick={() => setPhotosOpen((open) => !open)}
+              aria-expanded={photosOpen}
+              aria-label={photosOpen ? "Ocultar fotografías" : "Mostrar fotografías"}
+              title={photosOpen ? "Ocultar fotografías" : "Mostrar fotografías"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform ${photosOpen ? "rotate-180" : ""}`} />
+            </button>
+          </h2>
           <Link to="/gallery" search={{ trip: undefined, city: id, site: undefined, upload: true, instagram: false } as any} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-2 text-sm text-primary transition hover:bg-muted">
             <CameraIcon className="h-4 w-4" /> Añadir fotos
           </Link>
         </div>
-        {(() => {
+        {photosOpen && (() => {
           const gridPhotos = (photos ?? []).filter((p: any) => !p.is_cover);
           return gridPhotos.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
@@ -310,7 +323,7 @@ function CityDetail() {
         })()}
       </section>
 
-      <InstagramEmbeds cityId={id} sourceCityId={(city as any)?.copied_from_city_id} canEdit={true} />
+      <InstagramEmbeds cityId={id} sourceCityId={(city as any)?.copied_from_city_id} canEdit={true} collapsible defaultOpen={false} />
     </div>
   );
 }
