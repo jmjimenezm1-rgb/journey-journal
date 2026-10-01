@@ -13,9 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3,
+  Upload, Camera, X, Share2, Lock, Globe, Star, Grid3x3, MapPin,
   ArrowUpFromLine, Instagram, Mail, MessageCircle, Trash2, SlidersHorizontal,
   ArrowDownWideNarrow, Download, ImageDown, Type, Rows3, LayoutGrid, Eraser, CheckSquare, Square, Pencil,
+  Sparkles, Save,
 } from "lucide-react";
 import { toast } from "sonner";
 import { HeicImage } from "@/components/HeicImage";
@@ -138,6 +139,37 @@ type Item = {
   url?: string;
 };
 
+type AssignmentStrength = "exact" | "partial" | "weak";
+
+function normalizedSearch(value: unknown) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function assignmentMatch(text: string, sites: Site[]): { site: Site; strength: AssignmentStrength } | null {
+  const source = normalizedSearch(text);
+  if (!source) return null;
+  const sourceTokens = source.split(" ").filter((token) => token.length >= 3);
+  if (!sourceTokens.length) return null;
+
+  const ranked = sites.map((site) => {
+    const name = normalizedSearch(site.name);
+    const nameTokens = name.split(" ").filter((token) => token.length >= 3);
+    const exact = source === name || source.includes(name) || name.includes(source);
+    const shared = sourceTokens.filter((token) => nameTokens.some((nameToken) => nameToken === token || nameToken.includes(token) || token.includes(nameToken)));
+    const ratio = shared.length / Math.max(sourceTokens.length, nameTokens.length, 1);
+    const strength: AssignmentStrength | null = exact ? "exact" : ratio >= 0.5 ? "partial" : ratio > 0 ? "weak" : null;
+    return { site, strength, score: exact ? 3 : ratio >= 0.5 ? 2 : ratio > 0 ? 1 : 0 };
+  }).filter((candidate) => candidate.strength).sort((a, b) => b.score - a.score || a.site.name.localeCompare(b.site.name));
+
+  const best = ranked[0];
+  return best ? { site: best.site, strength: best.strength! } : null;
+}
+
 const CATEGORIES = [
   { value: "all", label: "Todas" },
   { value: "monument", label: "Monumentos" },
@@ -190,6 +222,9 @@ function GalleryPage() {
   const [tripFilter, setTripFilter] = useState<string>(search.trip ?? "all");
   const [cityFilter, setCityFilter] = useState<string>(search.city ?? "all");
   const [siteFilter, setSiteFilter] = useState<string>(search.site ?? "all");
+  const [unassignedCityMediaOnly, setUnassignedCityMediaOnly] = useState(false);
+  const [pendingSiteAssignments, setPendingSiteAssignments] = useState<Record<string, string>>({});
+  const [assignmentStrengths, setAssignmentStrengths] = useState<Record<string, AssignmentStrength>>({});
   // Los valores de la URL ya están disponibles en el primer render. La consulta
   // no debe esperar a un segundo render para aplicar el filtro recibido.
   const [filtersReady, setFiltersReady] = useState(true);
@@ -322,6 +357,22 @@ function GalleryPage() {
     });
   };
 
+  const toggleUnassignedCityMediaFilter = () => {
+    setUnassignedCityMediaOnly((current) => {
+      const next = !current;
+      if (next) {
+        setFavoritesOnly(false);
+        setTypeFilter(new Set(["photo", "instagram"]));
+        setSiteFilter("all");
+      }
+      if (!next) {
+        setPendingSiteAssignments({});
+        setAssignmentStrengths({});
+      }
+      return next;
+    });
+  };
+
   const toggleTypeFilter = (next: "photo" | "instagram") => {
     if (next === "instagram" && !hasInstagramRequiredFilter) {
       toast.error("Para mostrar publicaciones de Instagram introduce antes una búsqueda o selecciona un viaje, una ciudad o un sitio.");
@@ -406,6 +457,7 @@ function GalleryPage() {
     let out = items;
     out = out.filter((it) => typeFilter.has(it.kind));
     if (favoritesOnly) out = out.filter((it) => favSet.has(`${it.kind}:${it.id}`));
+    if (unassignedCityMediaOnly) out = out.filter((it) => Boolean(it.city_id) && !it.site_id);
     if (category !== "all") out = out.filter((it) => it.kind === "photo" && it.category === category);
     if (tripFilter !== "all") out = out.filter((it) => it.trip_id === tripFilter);
     if (cityFilter !== "all") out = out.filter((it) => it.city_id === cityFilter);
@@ -429,7 +481,7 @@ function GalleryPage() {
     );
     else if (sort === "favorites") out = out.slice().sort((a, b) => Number(isFav(b)) - Number(isFav(a)) || dateKey(b) - dateKey(a));
     return out;
-  }, [items, typeFilter, favoritesOnly, category, tripFilter, cityFilter, siteFilter, textFilter, sort, favSet]);
+  }, [items, typeFilter, favoritesOnly, unassignedCityMediaOnly, category, tripFilter, cityFilter, siteFilter, textFilter, sort, favSet]);
 
   useEffect(() => {
     if (filtered.some((i) => i.kind === "instagram")) loadInstagramScript();
@@ -437,11 +489,12 @@ function GalleryPage() {
 
   const activeFilterCount =
     (favoritesOnly ? 1 : 0) + (!(typeFilter.size === 1 && typeFilter.has("photo")) ? 1 : 0) + (category !== "all" ? 1 : 0) + (tripFilter !== "all" ? 1 : 0) +
-    (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0);
+    (cityFilter !== "all" ? 1 : 0) + (siteFilter !== "all" ? 1 : 0) + (textFilter.trim() ? 1 : 0) + (unassignedCityMediaOnly ? 1 : 0);
 
   const clearFilters = () => {
     setFavoritesOnly(true); setTypeFilter(new Set(["photo", "instagram"])); setCategory("all"); setTripFilter("all");
-    setCityFilter("all"); setSiteFilter("all"); setTextFilter("");
+    setCityFilter("all"); setSiteFilter("all"); setTextFilter(""); setUnassignedCityMediaOnly(false);
+    setPendingSiteAssignments({}); setAssignmentStrengths({});
   };
 
   const toggleFavorite = async (it: Item) => {
@@ -649,6 +702,56 @@ function GalleryPage() {
     setSelected(new Set());
     qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["embeds-all"] });
+  };
+
+  const assignmentOptionsFor = (it: Item) => (sites ?? []).filter((site) => site.city_id === it.city_id);
+  const assignmentValueFor = (it: Item) => pendingSiteAssignments[`${it.kind}:${it.id}`] ?? "none";
+
+  const saveSiteAssignments = async () => {
+    if (!userId) return;
+    const changes = filtered
+      .map((it) => ({ it, value: pendingSiteAssignments[`${it.kind}:${it.id}`] }))
+      .filter(({ it, value }) => it.user_id === userId && value && value !== "none");
+    if (!changes.length) {
+      toast.info("Selecciona al menos un lugar antes de guardar.");
+      return;
+    }
+
+    const failures: string[] = [];
+    for (const { it, value } of changes) {
+      const table = it.kind === "photo" ? "photos" : "instagram_embeds";
+      const patch = sitePatch(value!, assignmentOptionsFor(it));
+      const { error } = await (supabase.from(table) as any).update(patch).eq("id", it.id).eq("user_id", userId);
+      if (error) failures.push(error.message);
+    }
+    if (failures.length) {
+      toast.error(failures[0]);
+      return;
+    }
+    toast.success(`${changes.length} asignación${changes.length === 1 ? "" : "es"} guardada${changes.length === 1 ? "" : "s"}.`);
+    setPendingSiteAssignments({});
+    setAssignmentStrengths({});
+    qc.invalidateQueries({ queryKey: ["photos"] });
+    qc.invalidateQueries({ queryKey: ["embeds-all"] });
+    qc.invalidateQueries({ queryKey: ["sites-all"] });
+  };
+
+  const preassignInstagramPlaces = () => {
+    const nextAssignments: Record<string, string> = {};
+    const nextStrengths: Record<string, AssignmentStrength> = {};
+    let matches = 0;
+    for (const it of filtered) {
+      if (it.kind !== "instagram") continue;
+      const match = assignmentMatch([it.site_name, it.caption].filter(Boolean).join(" "), assignmentOptionsFor(it));
+      if (!match) continue;
+      const key = `${it.kind}:${it.id}`;
+      nextAssignments[key] = siteKey(match.site.kind, match.site.id);
+      nextStrengths[key] = match.strength;
+      matches += 1;
+    }
+    setPendingSiteAssignments((current) => ({ ...current, ...nextAssignments }));
+    setAssignmentStrengths((current) => ({ ...current, ...nextStrengths }));
+    toast.success(matches ? `${matches} post${matches === 1 ? "" : "s"} preasignado${matches === 1 ? "" : "s"}. Revisa y guarda los cambios.` : "No se encontraron coincidencias de lugares.");
   };
 
   const addInstagram = async () => {
@@ -864,6 +967,14 @@ function GalleryPage() {
                   >
                     <Star className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} /> Solo favoritos
                   </button>
+                  <button
+                    type="button"
+                    onClick={toggleUnassignedCityMediaFilter}
+                    aria-pressed={unassignedCityMediaOnly}
+                    className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${unassignedCityMediaOnly ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+                  >
+                    <MapPin className="h-3.5 w-3.5" /> Fotos y posts con ciudad sin lugar
+                  </button>
                 </div>
                 <div>
                   <Label>Tipo</Label>
@@ -957,6 +1068,12 @@ function GalleryPage() {
             active={selectMode}
             onClick={() => { setSelectMode((v) => !v); setSelected(new Set()); }}
           />
+          {unassignedCityMediaOnly && (
+            <>
+              <IconAction icon={Save} label="Guardar lugares seleccionados" onClick={() => void saveSiteAssignments()} />
+              <IconAction icon={Sparkles} label="Preasignar lugares en posts" onClick={preassignInstagramPlaces} />
+            </>
+          )}
           {selectMode && (
             <>
               <IconAction
@@ -1098,6 +1215,19 @@ function GalleryPage() {
               key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
               onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
               selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
+              assignmentMode={unassignedCityMediaOnly}
+              assignmentOptions={assignmentOptionsFor(it)}
+              assignmentValue={assignmentValueFor(it)}
+              assignmentStrength={assignmentStrengths[`${it.kind}:${it.id}`]}
+              onAssignmentChange={(value) => {
+                const key = `${it.kind}:${it.id}`;
+                setPendingSiteAssignments((current) => ({ ...current, [key]: value }));
+                setAssignmentStrengths((current) => {
+                  const next = { ...current };
+                  delete next[key];
+                  return next;
+                });
+              }}
             />
           ))}
         </div>
@@ -1189,6 +1319,7 @@ function signedOrPublicUrl(it: Item): string {
 
 function CardItem({
   it, favSet, showCaption, onOpen, onFav, onShare, onToggleVisibility, selectMode, selected, onToggleSelect,
+  assignmentMode, assignmentOptions, assignmentValue, assignmentStrength, onAssignmentChange,
 }: {
   it: Item;
   favSet: Set<string>;
@@ -1200,6 +1331,11 @@ function CardItem({
   selectMode?: boolean;
   selected?: boolean;
   onToggleSelect?: (it: Item) => void;
+  assignmentMode?: boolean;
+  assignmentOptions?: Site[];
+  assignmentValue?: string;
+  assignmentStrength?: AssignmentStrength;
+  onAssignmentChange?: (value: string) => void;
 }) {
   const isFav = favSet.has(`${it.kind}:${it.id}`);
   const meta = [it.site_name, it.city_name, it.country].filter(Boolean).join(" · ");
@@ -1256,6 +1392,33 @@ function CardItem({
             )}
           </div>
         </button>
+      )}
+      {assignmentMode && (
+        <div className="border-t border-border/60 bg-card p-2" onClick={(event) => event.stopPropagation()}>
+          <Select value={assignmentValue ?? "none"} onValueChange={(value) => onAssignmentChange?.(value)}>
+            <SelectTrigger
+              className={`h-8 w-full text-xs ${
+                assignmentStrength === "exact"
+                  ? "border-emerald-600 bg-emerald-100 text-emerald-900"
+                  : assignmentStrength === "partial"
+                    ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                    : assignmentStrength === "weak"
+                      ? "border-amber-400 bg-amber-50 text-amber-900"
+                      : ""
+              }`}
+            >
+              <SelectValue placeholder="Asignar lugar" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin lugar</SelectItem>
+              {(assignmentOptions ?? []).map((site) => (
+                <SelectItem key={siteKey(site.kind, site.id)} value={siteKey(site.kind, site.id)}>
+                  {SITE_KIND_LABEL[site.kind]} · {site.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
       {selectMode && (
         <button
