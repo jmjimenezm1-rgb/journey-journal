@@ -202,7 +202,17 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       };
       clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], h1, h2, h3, table, thead, tr").forEach(addRegion);
+      // Un titulo nunca queda solo al final de una pagina: se agrupa con el inicio de lo que sigue.
+      clonedDocument.querySelectorAll("h1, h2, h3").forEach((heading) => {
+        const rect = documentRect(heading, clonedDocument);
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom + 140 });
+      });
 
+      const cloneWindow = clonedDocument.defaultView ?? window;
+      const isHidden = (element: Element) => {
+        const style = cloneWindow.getComputedStyle(element);
+        return style.visibility === "hidden" || style.display === "none" || element.getClientRects().length === 0;
+      };
       const addLink = (href: string, element: Element) => {
         const rect = documentRect(element, clonedDocument);
         if (rect.width > 0 && rect.height > 0) clickableLinks.push({ href, left: rect.left, top: rect.top, width: rect.width, height: rect.height });
@@ -210,7 +220,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       clonedDocument.querySelectorAll("a[href]").forEach((element) => {
         if (!(element instanceof HTMLAnchorElement)) return;
         const href = element.href;
-        if (!href || href.startsWith("javascript:") || getComputedStyle(element).visibility === "hidden" || getComputedStyle(element).display === "none") return;
+        if (!href || href.startsWith("javascript:") || isHidden(element)) return;
         addLink(href, element);
       });
       // Tarjetas que abren un destino por JavaScript (no son anclas en el DOM).
