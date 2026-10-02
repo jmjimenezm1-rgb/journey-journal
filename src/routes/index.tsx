@@ -85,7 +85,7 @@ function Index() {
       if (!contentId) return null;
       if (welcomeType === "trip") return (await supabase.from("trips").select("id,name,description,countries").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       if (welcomeType === "city") return (await supabase.from("cities").select("id,name,country,description").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
-       if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).maybeSingle()).data;
+    if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).maybeSingle()).data;
       if (welcomeType === "photo") return (await supabase.from("photos").select("id,storage_path,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       if (welcomeType === "instagram") return (await supabase.from("instagram_embeds").select("id,url,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       return null;
@@ -174,7 +174,7 @@ function Index() {
                   setMediaButtonRipple((current) => current + 1);
                   if (welcomeType === "trip" && selectedWelcomeItem) return void navigate({ to: "/explore/trips/$id", params: { id: selectedWelcomeItem.id } });
                   if (welcomeType === "city" && selectedWelcomeItem) return void navigate({ to: "/explore/cities/$id", params: { id: selectedWelcomeItem.id } });
-                  if (welcomeType === "place" && selectedWelcomeItem) return void navigate({ to: "/explore/essential-places", search: { placeId: selectedWelcomeItem.id } });
+                  if (welcomeType === "place" && selectedWelcomeItem) return void navigate({ to: "/explore/essential-places", search: { placeId: selectedWelcomeItem.id, cityId: selectedWelcomeItem.city_id } });
                   setMediaMaximized(false);
                   setMediaOpen(true);
                 }}
@@ -238,7 +238,7 @@ function Index() {
                 <div className="max-w-xl space-y-4 p-8 text-center">
                   <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
                   {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
-                  <Button asChild><Link to="/explore/essential-places" search={{ placeId: selectedWelcomeItem.id }}>Ver lugar</Link></Button>
+                  <Button asChild><Link to="/explore/essential-places" search={{ placeId: selectedWelcomeItem.id, cityId: selectedWelcomeItem.city_id }}>Ver lugar</Link></Button>
                 </div>
               ) : (
                 <p className="p-8 text-muted-foreground">No se pudo cargar el contenido.</p>

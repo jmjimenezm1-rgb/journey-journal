@@ -111,7 +111,7 @@ function PublicCityDetail() {
           </Link>
         </div>
 
-          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
+          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id, cityId: id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
