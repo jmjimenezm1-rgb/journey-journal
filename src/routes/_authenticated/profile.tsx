@@ -80,11 +80,11 @@ function advanceTransport(records: TransportRecord[], now = new Date(), resetDat
     const last = new Date(record.last_updated_at || now.toISOString());
     const elapsedDays = Math.max(0, (now.getTime() - last.getTime()) / 86400000);
     const units = record.average_period === "weekly" ? elapsedDays / 7 : record.average_period === "monthly" ? elapsedDays / 30.4375 : elapsedDays;
-    const total = Math.max(0, Number(record.km_until_update || 0) + Number(record.average_km || 0) * units);
+    const total = Math.max(0, Math.trunc(Number(record.km_until_update || 0)) + Number(record.average_km || 0) * units);
     return {
       ...record,
       total_km: total,
-      ...(resetDate ? { km_until_update: total, last_updated_at: now.toISOString() } : {}),
+      ...(resetDate ? { km_until_update: Math.trunc(total), last_updated_at: now.toISOString() } : {}),
     };
   });
 }
@@ -126,7 +126,7 @@ function ProfilePage() {
         ? storedTransport.map((record: any) => ({
             key: String(record.key),
             total_km: Number(record.total_km ?? record.km_until_update ?? 0) || 0,
-            km_until_update: Number(record.km_until_update ?? record.total_km ?? 0) || 0,
+            km_until_update: Math.trunc(Number(record.km_until_update ?? record.total_km ?? 0) || 0),
             average_km: Number(record.average_km ?? 0) || 0,
             average_period: record.average_period === "weekly" || record.average_period === "monthly" ? record.average_period : "daily",
             last_updated_at: String(record.last_updated_at ?? new Date().toISOString()),
@@ -152,6 +152,8 @@ function ProfilePage() {
 
   const firstResidence = residenceRecords[0];
   const currentResidence = [...residenceRecords].reverse().find((record) => !record.date_to) ?? residenceRecords[residenceRecords.length - 1];
+  const lastTransportUpdate = transportRecords.reduce((latest, record) => record.last_updated_at > latest ? record.last_updated_at : latest, "");
+  const lastTransportUpdateLabel = lastTransportUpdate ? new Date(lastTransportUpdate).toLocaleDateString("es-ES") : "sin actualizar";
   const profile: ProfileLite = {
     birth_date: firstResidence?.date_from || form.birth_date || null,
     birth_city: firstResidence?.city || form.birth_city || null,
@@ -228,8 +230,8 @@ function ProfilePage() {
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
 
   return (
-    <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-2 sm:px-4 lg:space-y-10">
-      <div>
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 sm:px-4 lg:space-y-10">
+      <div className="order-1">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
           <h1 className="font-display text-3xl font-bold sm:text-4xl">Donde me ha llevado la vida</h1>
@@ -237,9 +239,9 @@ function ProfilePage() {
         </div>
       </div>
 
-      <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: transportRecords.find((record) => record.key === f.key)?.total_km ?? (Number(form[f.field] || 0) || 0) }))} />
+      <div className="order-3"><ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: transportRecords.find((record) => record.key === f.key)?.total_km ?? (Number(form[f.field] || 0) || 0) }))} /></div>
 
-      <form id="user-data" onSubmit={save} className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
+      <form id="user-data" onSubmit={save} className="order-2 w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -247,7 +249,7 @@ function ProfilePage() {
             aria-expanded={userDataOpen}
             className="inline-flex min-w-0 flex-1 items-center gap-2 text-left font-display text-lg font-semibold hover:text-primary"
           >
-            <span>Datos del usuario</span>
+            <span>Los datos de {form.display_name || email || "usuario"}</span>
             {userDataOpen ? <Minus className="h-5 w-5 shrink-0 text-primary" /> : <Plus className="h-5 w-5 shrink-0 text-primary" />}
           </button>
           <PrintPdfButton title="Donde me ha llevado la vida" />
@@ -293,10 +295,10 @@ function ProfilePage() {
         </section>
         <section className="space-y-3 rounded-xl border border-border/70 bg-secondary/20 p-4">
           <div><h2 className="font-display text-lg font-semibold">Datos de desplazamiento</h2><p className="text-xs text-muted-foreground">El total se actualiza con el promedio desde la última actualización.</p></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="p-2">Registro</th><th className="p-2">Total</th><th className="p-2">Km hasta la última actualización</th><th className="p-2">Km promedio</th><th className="p-2">Tipo de promedio</th></tr></thead><tbody>
+          <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="p-2">Registro</th><th className="p-2">Total</th><th className="p-2">Km hasta la última actualización<br /><span className="font-normal normal-case">{lastTransportUpdateLabel}</span></th><th className="p-2">Km promedio</th><th className="p-2">Tipo de promedio</th></tr></thead><tbody>
             {transportRecords.map((record, index) => { const field = KM_FIELDS.find((item) => item.key === record.key); return <tr key={record.key} className="border-t border-border/50">
               <td className="p-2 font-medium">{field?.label ?? record.key}</td><td className="p-2 tabular-nums">{Math.round(record.total_km).toLocaleString("es-ES")} km</td>
-              <td className="p-2"><Input type="number" min="0" step="0.1" value={record.km_until_update} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, km_until_update: Number(event.target.value) || 0, total_km: Number(event.target.value) || 0 } : item))} /></td>
+              <td className="p-2"><Input type="number" min="0" step="1" inputMode="numeric" value={record.km_until_update} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, km_until_update: Math.trunc(Number(event.target.value) || 0), total_km: Math.trunc(Number(event.target.value) || 0) } : item))} /></td>
               <td className="p-2"><Input type="number" min="0" step="0.1" value={record.average_km} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, average_km: Number(event.target.value) || 0 } : item))} /></td>
               <td className="p-2"><select value={record.average_period} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, average_period: event.target.value as TransportRecord["average_period"] } : item))} className="w-full rounded-md border border-input bg-background px-3 py-2"><option value="daily">Diario</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option></select></td>
             </tr>; })}
