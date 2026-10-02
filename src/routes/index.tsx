@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, MapPin, Globe2, Plane, Landmark, BookOpen, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -31,6 +30,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const navigate = useNavigate();
   const [displayTarget, setDisplayTarget] = useState<"web" | "mobile">("web");
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaMaximized, setMediaMaximized] = useState(false);
@@ -85,7 +85,7 @@ function Index() {
       if (!contentId) return null;
       if (welcomeType === "trip") return (await supabase.from("trips").select("id,name,description,countries").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       if (welcomeType === "city") return (await supabase.from("cities").select("id,name,country,description").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
-      if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").maybeSingle()).data;
+       if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).maybeSingle()).data;
       if (welcomeType === "photo") return (await supabase.from("photos").select("id,storage_path,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       if (welcomeType === "instagram") return (await supabase.from("instagram_embeds").select("id,url,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
       return null;
@@ -170,7 +170,14 @@ function Index() {
                 type="button"
                 variant="outline"
                 size="lg"
-                onClick={() => { setMediaButtonRipple((current) => current + 1); setMediaMaximized(false); setMediaOpen(true); }}
+                onClick={() => {
+                  setMediaButtonRipple((current) => current + 1);
+                  if (welcomeType === "trip" && selectedWelcomeItem) return void navigate({ to: "/explore/trips/$id", params: { id: selectedWelcomeItem.id } });
+                  if (welcomeType === "city" && selectedWelcomeItem) return void navigate({ to: "/explore/cities/$id", params: { id: selectedWelcomeItem.id } });
+                  if (welcomeType === "place" && selectedWelcomeItem) return void navigate({ to: "/explore/essential-places", search: { placeId: selectedWelcomeItem.id } });
+                  setMediaMaximized(false);
+                  setMediaOpen(true);
+                }}
                 className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
                 style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
