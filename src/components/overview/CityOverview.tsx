@@ -4,6 +4,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
+import { BackButton } from "@/components/BackButton";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { fetchCityRoutes } from "@/lib/city-routes";
 import { RELEVANCE_ORDER, type Relevance } from "@/lib/relevance";
@@ -32,7 +33,6 @@ function ItemCard({ item, extra }: { item: any; extra?: React.ReactNode }) {
       type="button"
       onClick={() => openTarget(item)}
       data-pdf-avoid-break="item"
-      data-pdf-href={item?.google_maps_url || item?.website || undefined}
       className="rounded-xl border border-border bg-card p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
     >
       <div className="flex items-start justify-between gap-2">
@@ -151,10 +151,13 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
   return (
     <div className="space-y-10">
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="flex items-start gap-3">
+          {publicMode && <BackButton className="mt-1 border-primary text-primary hover:bg-primary/10" />}
+          <div>
           <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
           <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{city.country}</p>
+          </div>
         </div>
         <PrintPdfButton title={`Ciudad ${city.name}`} />
       </div>
