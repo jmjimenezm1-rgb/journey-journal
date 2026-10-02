@@ -82,7 +82,7 @@ function CountryDetail() {
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
-      return (await supabase.from("profiles").select("birth_date,residence_city,residence_country").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
+      return (await supabase.from("profiles").select("birth_date,birth_city,residence_city,residence_country,residence_records").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
     },
   });
 

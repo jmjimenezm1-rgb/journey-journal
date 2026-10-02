@@ -11,7 +11,7 @@ import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Footprints, Pers
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
-  TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite,
+  TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite, type ResidenceRecord,
 } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/_authenticated/profile")({
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { open?: boolean } => ({ open: search.open === true || search.open === "true" || undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ open: search.open === true || search.open === "true" }),
   component: ProfilePage,
 });
 
@@ -59,12 +59,44 @@ async function fetchAllProfilePlaces(userId: string) {
 
 type Form = Record<string, string>;
 
+type TransportRecord = {
+  key: string;
+  total_km: number;
+  km_until_update: number;
+  average_km: number;
+  average_period: "daily" | "weekly" | "monthly";
+  last_updated_at: string;
+};
+
+const emptyResidence = (form: Form): ResidenceRecord => ({
+  city: form.birth_city,
+  country: form.country,
+  date_from: form.birth_date,
+  date_to: "",
+});
+
+function advanceTransport(records: TransportRecord[], now = new Date(), resetDate = false) {
+  return records.map((record) => {
+    const last = new Date(record.last_updated_at || now.toISOString());
+    const elapsedDays = Math.max(0, (now.getTime() - last.getTime()) / 86400000);
+    const units = record.average_period === "weekly" ? elapsedDays / 7 : record.average_period === "monthly" ? elapsedDays / 30.4375 : elapsedDays;
+    const total = Math.max(0, Number(record.km_until_update || 0) + Number(record.average_km || 0) * units);
+    return {
+      ...record,
+      total_km: total,
+      ...(resetDate ? { km_until_update: total, last_updated_at: now.toISOString() } : {}),
+    };
+  });
+}
+
 function ProfilePage() {
   const { open } = Route.useSearch();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userDataOpen, setUserDataOpen] = useState(false);
   const [email, setEmail] = useState("");
+  const [residenceRecords, setResidenceRecords] = useState<ResidenceRecord[]>([]);
+  const [transportRecords, setTransportRecords] = useState<TransportRecord[]>([]);
   const [form, setForm] = useState<Form>({
     display_name: "", bio: "", country: "", avatar_url: "",
     birth_date: "", birth_city: "", residence_city: "", residence_country: "",
@@ -83,6 +115,31 @@ function ProfilePage() {
         for (const k of Object.keys(f)) next[k] = d[k] == null ? (k.startsWith("km_") ? "0" : "") : String(d[k]);
         return next;
       });
+      const storedResidences = Array.isArray(d.residence_records) ? d.residence_records : [];
+      setResidenceRecords(storedResidences.length ? storedResidences : [emptyResidence({
+        birth_city: String(d.birth_city ?? ""),
+        country: String(d.country ?? d.residence_country ?? ""),
+        birth_date: String(d.birth_date ?? ""),
+      } as Form)]);
+      const storedTransport = Array.isArray(d.transport_records) ? d.transport_records : [];
+      const initialTransport: TransportRecord[] = storedTransport.length
+        ? storedTransport.map((record: any) => ({
+            key: String(record.key),
+            total_km: Number(record.total_km ?? record.km_until_update ?? 0) || 0,
+            km_until_update: Number(record.km_until_update ?? record.total_km ?? 0) || 0,
+            average_km: Number(record.average_km ?? 0) || 0,
+            average_period: record.average_period === "weekly" || record.average_period === "monthly" ? record.average_period : "daily",
+            last_updated_at: String(record.last_updated_at ?? new Date().toISOString()),
+          }))
+        : KM_FIELDS.map((field) => ({ key: field.key, total_km: Number(d[field.field] ?? 0) || 0, km_until_update: Number(d[field.field] ?? 0) || 0, average_km: 0, average_period: "daily" as const, last_updated_at: new Date().toISOString() }));
+      const advancedTransport = advanceTransport(initialTransport);
+      setTransportRecords(advancedTransport);
+      if (storedTransport.length) {
+        void supabase.from("profiles").update({
+          transport_records: advancedTransport,
+          ...Object.fromEntries(KM_FIELDS.map((field) => [field.field, advancedTransport.find((record) => record.key === field.key)?.total_km ?? 0])),
+        } as any).eq("id", user.id);
+      }
     }
     setLoading(false);
   };
@@ -93,10 +150,14 @@ function ProfilePage() {
     window.setTimeout(() => document.getElementById("user-data")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   }, [open]);
 
+  const firstResidence = residenceRecords[0];
+  const currentResidence = [...residenceRecords].reverse().find((record) => !record.date_to) ?? residenceRecords[residenceRecords.length - 1];
   const profile: ProfileLite = {
-    birth_date: form.birth_date || null,
-    residence_city: form.residence_city || null,
-    residence_country: form.residence_country || null,
+    birth_date: firstResidence?.date_from || form.birth_date || null,
+    birth_city: firstResidence?.city || form.birth_city || null,
+    residence_city: currentResidence?.city || form.residence_city || null,
+    residence_country: currentResidence?.country || form.residence_country || null,
+    residence_records: residenceRecords,
   };
 
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -107,23 +168,61 @@ function ProfilePage() {
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
+    const orderedResidences = residenceRecords.map((record) => ({ ...record, date_to: record.date_to || null }));
+    if (!orderedResidences.length || !orderedResidences[0].city || !orderedResidences[0].country || !orderedResidences[0].date_from) {
+      toast.error("El primer registro de residencia debe incluir ciudad, país y fecha de nacimiento.");
+      setSaving(false);
+      return;
+    }
+    for (let index = 0; index < orderedResidences.length; index += 1) {
+      const record = orderedResidences[index];
+      if (record.date_to && record.date_to < record.date_from) {
+        toast.error("La fecha hasta no puede ser anterior a la fecha desde.");
+        setSaving(false);
+        return;
+      }
+      if (index > 0) {
+        const previous = orderedResidences[index - 1];
+        if (!previous.date_to) {
+          toast.error("Solo el último registro de residencia puede quedar abierto.");
+          setSaving(false);
+          return;
+        }
+        const nextDay = new Date(`${previous.date_to}T00:00:00`);
+        nextDay.setDate(nextDay.getDate() + 1);
+        const expected = nextDay.toISOString().slice(0, 10);
+        if (record.date_from !== expected) {
+          toast.error(`La fecha desde del registro ${index + 1} debe ser ${expected}.`);
+          setSaving(false);
+          return;
+        }
+      }
+    }
+    const materializedTransport = advanceTransport(transportRecords, new Date(), true);
     const payload: Record<string, unknown> = {
       id: user.id,
       display_name: form.display_name || null,
       bio: form.bio || null,
       country: form.country || null,
       avatar_url: form.avatar_url || null,
-      birth_date: form.birth_date || null,
-      birth_city: form.birth_city || null,
-      residence_city: form.residence_city || null,
-      residence_country: form.residence_country || null,
+      residence_country: currentResidence?.country || form.residence_country || null,
+      birth_date: firstResidence?.date_from || form.birth_date || null,
+      birth_city: firstResidence?.city || form.birth_city || null,
+      residence_city: currentResidence?.city || form.residence_city || null,
+      residence_records: orderedResidences,
+      transport_records: materializedTransport,
       updated_at: new Date().toISOString(),
     };
-    for (const f of KM_FIELDS) payload[f.field] = Number(form[f.field] || 0) || 0;
+    for (const f of KM_FIELDS) payload[f.field] = materializedTransport.find((record) => record.key === f.key)?.total_km ?? (Number(form[f.field] || 0) || 0);
     const { error } = await supabase.from("profiles").upsert(payload as any);
     setSaving(false);
     if (error) toast.error(error.message);
-    else toast.success("Perfil guardado");
+    else {
+      setResidenceRecords(orderedResidences);
+      setTransportRecords(materializedTransport);
+      setForm((current) => ({ ...current, ...Object.fromEntries(KM_FIELDS.map((field) => [field.field, String(materializedTransport.find((record) => record.key === field.key)?.total_km ?? 0)])) }));
+      toast.success("Perfil guardado");
+    }
   };
 
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
@@ -138,7 +237,7 @@ function ProfilePage() {
         </div>
       </div>
 
-      <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: Number(form[f.field] || 0) || 0 }))} />
+      <ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: transportRecords.find((record) => record.key === f.key)?.total_km ?? (Number(form[f.field] || 0) || 0) }))} />
 
       <form id="user-data" onSubmit={save} className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
         <div className="flex items-center gap-3">
@@ -166,16 +265,44 @@ function ProfilePage() {
         <div className="grid gap-5 md:grid-cols-2">
           <div><Label>Email</Label><Input value={email} disabled /></div>
           <div><Label htmlFor="display_name">Nombre</Label><Input id="display_name" value={form.display_name} onChange={set("display_name")} maxLength={120} /></div>
-          <div><Label htmlFor="birth_date">Fecha de nacimiento</Label><Input id="birth_date" type="date" value={form.birth_date} onChange={set("birth_date")} /></div>
-          <div><Label htmlFor="country">País de residencia</Label><Input id="country" value={form.country} onChange={set("country")} maxLength={80} /></div>
-          <CityField id="birth_city" label="Ciudad de nacimiento" value={form.birth_city} onChange={set("birth_city")} />
-          <CityField id="residence_city" label="Ciudad de residencia" value={form.residence_city} onChange={set("residence_city")} />
         </div>
         <div>
           <Label htmlFor="bio">Biografía</Label>
           <Textarea id="bio" value={form.bio} onChange={set("bio")} rows={4} maxLength={500} />
         </div>
-        <div>
+        <section className="space-y-3 rounded-xl border border-border/70 bg-secondary/20 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-display text-lg font-semibold">Datos de residencia</h2><p className="text-xs text-muted-foreground">El primer registro representa tu nacimiento. Los siguientes periodos deben ser continuos.</p></div>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              const previous = residenceRecords[residenceRecords.length - 1];
+              if (!previous?.date_to) { toast.error("Completa la fecha hasta del último registro antes de añadir otro."); return; }
+              const nextDay = new Date(`${previous.date_to}T00:00:00`);
+              nextDay.setDate(nextDay.getDate() + 1);
+              setResidenceRecords((records) => [...records, { city: "", country: "", date_from: nextDay.toISOString().slice(0, 10), date_to: "" }]);
+            }}>+ Añadir residencia</Button>
+          </div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-sm"><thead className="text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="p-2">Ciudad</th><th className="p-2">País</th><th className="p-2">Fecha desde</th><th className="p-2">Fecha hasta</th><th className="p-2" /></tr></thead><tbody>
+            {residenceRecords.map((record, index) => <tr key={`${index}-${record.date_from}`} className="border-t border-border/50">
+              <td className="p-2"><Input value={record.city} list="profile-city-options" onChange={(event) => setResidenceRecords((records) => records.map((item, i) => i === index ? { ...item, city: event.target.value } : item))} placeholder={index === 0 ? "Ciudad de nacimiento" : "Ciudad"} /></td>
+              <td className="p-2"><Input value={record.country} onChange={(event) => setResidenceRecords((records) => records.map((item, i) => i === index ? { ...item, country: event.target.value } : item))} placeholder="País" /></td>
+              <td className="p-2"><Input type="date" value={record.date_from} disabled={index > 0} onChange={(event) => setResidenceRecords((records) => records.map((item, i) => i === index ? { ...item, date_from: event.target.value } : item))} /></td>
+              <td className="p-2"><Input type="date" value={record.date_to ?? ""} onChange={(event) => setResidenceRecords((records) => records.map((item, i) => i === index ? { ...item, date_to: event.target.value } : item))} /></td>
+              <td className="p-2 text-right">{index > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => setResidenceRecords((records) => records.filter((_, i) => i !== index))}>Eliminar</Button>}</td>
+            </tr>)}
+          </tbody></table></div>
+        </section>
+        <section className="space-y-3 rounded-xl border border-border/70 bg-secondary/20 p-4">
+          <div><h2 className="font-display text-lg font-semibold">Datos de desplazamiento</h2><p className="text-xs text-muted-foreground">El total se actualiza con el promedio desde la última actualización.</p></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead className="text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="p-2">Registro</th><th className="p-2">Total</th><th className="p-2">Km hasta la última actualización</th><th className="p-2">Km promedio</th><th className="p-2">Tipo de promedio</th></tr></thead><tbody>
+            {transportRecords.map((record, index) => { const field = KM_FIELDS.find((item) => item.key === record.key); return <tr key={record.key} className="border-t border-border/50">
+              <td className="p-2 font-medium">{field?.label ?? record.key}</td><td className="p-2 tabular-nums">{Math.round(record.total_km).toLocaleString("es-ES")} km</td>
+              <td className="p-2"><Input type="number" min="0" step="0.1" value={record.km_until_update} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, km_until_update: Number(event.target.value) || 0, total_km: Number(event.target.value) || 0 } : item))} /></td>
+              <td className="p-2"><Input type="number" min="0" step="0.1" value={record.average_km} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, average_km: Number(event.target.value) || 0 } : item))} /></td>
+              <td className="p-2"><select value={record.average_period} onChange={(event) => setTransportRecords((records) => records.map((item, i) => i === index ? { ...item, average_period: event.target.value as TransportRecord["average_period"] } : item))} className="w-full rounded-md border border-input bg-background px-3 py-2"><option value="daily">Diario</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option></select></td>
+            </tr>; })}
+          </tbody></table></div>
+        </section>
+        <div className="hidden">
           <p className="mb-2 text-sm font-medium">Kilómetros recorridos</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {KM_FIELDS.map((f) => (
