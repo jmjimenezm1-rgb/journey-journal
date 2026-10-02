@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { HeicImage } from "@/components/HeicImage";
-import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, ExternalLink, Hotel, UtensilsCrossed, Route as RouteIcon } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, Hotel, UtensilsCrossed, Route as RouteIcon } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { fetchSites, SITE_KIND_LABEL, type Site } from "@/lib/sites";
 import { fetchCityRoutes, type CityRoute } from "@/lib/city-routes";
@@ -40,6 +41,7 @@ url: window.location.href
   
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
+  const [selectedMedia, setSelectedMedia] = useState<any | null>(null);
 
  const { data: city } = useQuery({
     queryKey: ["cc-city", cityId],
@@ -58,8 +60,8 @@ console.log("CITY ID =", cityId);
     queryKey: ["cc-media", cityId],
     queryFn: async () => {
       const [photos, embeds] = await Promise.all([
-        supabase.from("photos").select("id,caption,storage_path,lat,lng,site_name,city_name,taken_at").eq("city_id", cityId),
-        supabase.from("instagram_embeds").select("id,caption,url,site_name,city_name,taken_at").eq("city_id", cityId),
+        supabase.from("photos").select("id,caption,storage_path,lat,lng,site_id,site_type,site_name,city_name,taken_at").eq("city_id", cityId),
+        supabase.from("instagram_embeds").select("id,caption,url,site_id,site_type,site_name,city_name,taken_at").eq("city_id", cityId),
       ]);
       return [
         ...((photos.data ?? []) as any[]).map((p) => ({ ...p, kind: "photo" as const })),
@@ -75,6 +77,32 @@ console.log("CITY ID =", cityId);
 
   const setTab = (next: "sites" | "media" | "routes") =>
     navigate({ to: "/countries/$country/cities/$cityId", params: { country, cityId }, search: { tab: next } });
+
+  const siteByMedia = useMemo(() => {
+    const byKey = new Map<string, Site>();
+    const byId = new Map<string, Site>();
+    (sites ?? []).forEach((site) => {
+      byKey.set(`${site.kind}:${site.id}`, site);
+      byId.set(site.id, site);
+    });
+    return (item: any) => item.site_id
+      ? byKey.get(`${item.site_type ?? "place"}:${item.site_id}`) ?? byId.get(item.site_id)
+      : undefined;
+  }, [sites]);
+  const mediaWithSites = useMemo(() => (media ?? []).map((item: any) => ({ ...item, site: siteByMedia(item) })), [media, siteByMedia]);
+  const mediaMapPoints = useMemo(() => {
+    const grouped = new Map<string, { id: string; title: string; lat: number; lng: number; mediaIds: string[]; mediaCount: number }>();
+    mediaWithSites.forEach((item: any) => {
+      const site = item.site;
+      if (!site || site.lat == null || site.lng == null) return;
+      const key = `${site.kind}:${site.id}`;
+      const point = grouped.get(key) ?? { id: key, title: site.name, lat: Number(site.lat), lng: Number(site.lng), mediaIds: [], mediaCount: 0 };
+      point.mediaIds.push(`${item.kind}:${item.id}`);
+      point.mediaCount += 1;
+      grouped.set(key, point);
+    });
+    return [...grouped.values()];
+  }, [mediaWithSites]);
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -104,10 +132,14 @@ console.log("CITY ID =", cityId);
       ) : tab === "sites" ? (
         view === "table" ? <SitesTable sites={sites ?? []} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
       ) : view === "table" ? (
-        <MediaTable media={media ?? []} />
+        <MediaTable media={mediaWithSites} onOpenMedia={setSelectedMedia} />
       ) : (
-        <PointsMap points={(media ?? []).map((m: any) => ({ id: m.id, title: m.caption ?? m.site_name ?? "Imagen", lat: m.lat, lng: m.lng }))} fallback={city} />
+        <PointsMap points={mediaMapPoints} fallback={city} connectPoints={false} onPointDoubleClick={(point) => {
+          const item = mediaWithSites.find((mediaItem: any) => `${mediaItem.kind}:${mediaItem.id}` === point.mediaIds?.[0]);
+          if (item) setSelectedMedia(item);
+        }} />
       )}
+      <MediaViewer media={selectedMedia} onClose={() => setSelectedMedia(null)} />
     </div>
   );
 }
@@ -115,6 +147,7 @@ console.log("CITY ID =", cityId);
 const SITE_KIND_ORDER: Record<Site["kind"], number> = { place: 0, hotel: 1, restaurant: 2 };
 
 function SitesTable({ sites }: { sites: Site[] }) {
+  const navigate = useNavigate();
   if (!sites.length) return <Empty text="No hay sitios registrados en esta ciudad." />;
   const orderedSites = [...sites].sort((a, b) => SITE_KIND_ORDER[a.kind] - SITE_KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
   return (
@@ -138,7 +171,7 @@ function SitesTable({ sites }: { sites: Site[] }) {
                   {s.kind === "place" ? <Landmark className="h-4 w-4" /> : s.kind === "hotel" ? <Hotel className="h-4 w-4" /> : <UtensilsCrossed className="h-4 w-4" />}
                 </a>
               </td>
-              <td className="p-3 font-medium">{s.name}</td>
+              <td className="p-3 font-medium"><button type="button" onClick={() => void navigate({ to: "/essential-places", search: { placeId: s.id } })} className="text-left text-primary hover:underline">{s.name}</button></td>
               <td className="p-3 text-muted-foreground">{s.address ?? "-"}</td>
             </tr>
           ))}
@@ -148,28 +181,27 @@ function SitesTable({ sites }: { sites: Site[] }) {
   );
 }
 
-function MediaTable({ media }: { media: any[] }) {
+function MediaTable({ media, onOpenMedia }: { media: any[]; onOpenMedia: (media: any) => void }) {
   if (!media.length) return <Empty text="No hay imágenes ni publicaciones en esta ciudad." />;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm [&>thead>tr>th:nth-child(2)]:hidden">
+      <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Vista previa</th><th className="p-3">Tipo</th><th className="p-3">Descripción</th><th className="p-3">Ubicación</th><th className="p-3">Fecha</th></tr>
+          <tr><th className="p-3">Vista previa</th><th className="p-3">Lugar</th><th className="p-3">Descripción</th><th className="p-3">Ubicación</th><th className="p-3">Fecha</th></tr>
         </thead>
         <tbody>
           {media.map((m) => (
-            <tr key={`${m.kind}:${m.id}`} className="border-t border-border/60 align-top hover:bg-secondary/40">
+            <tr key={`${m.kind}:${m.id}`} onClick={() => onOpenMedia(m)} className="cursor-pointer border-t border-border/60 align-top hover:bg-secondary/40">
               <td className="p-3">
                 {m.kind === "photo" ? (
                   <div className="h-16 w-16 overflow-hidden rounded-md bg-secondary">
                     <HeicImage storagePath={m.storage_path} alt={m.caption ?? ""} className="h-full w-full object-cover" />
                   </div>
                 ) : (
-                  <a href={m.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                    <ExternalLink className="h-3.5 w-3.5" /> Ver post
-                  </a>
+                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-md bg-secondary text-xs text-primary">Instagram</div>
                 )}
               </td>
+              <td className="p-3 font-medium">{m.site?.name ?? m.site_name ?? "Sin lugar"}</td>
               <td className="p-3">{m.caption ?? "-"}</td>
               <td className="p-3 text-muted-foreground">{[m.site_name, m.city_name].filter(Boolean).join(" · ") || "—"}</td>
               <td className="p-3 text-muted-foreground">{m.taken_at ? new Date(m.taken_at).toLocaleDateString() : "—"}</td>
@@ -178,6 +210,24 @@ function MediaTable({ media }: { media: any[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function MediaViewer({ media, onClose }: { media: any | null; onClose: () => void }) {
+  const postUrl = media?.kind === "instagram" && media.url ? `${String(media.url).replace(/\/$/, "")}/embed` : "";
+  return (
+    <Dialog open={Boolean(media)} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col overflow-hidden p-2 sm:p-4">
+        <DialogTitle className="sr-only">{media?.caption ?? "Visor de imagen"}</DialogTitle>
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
+          {media?.kind === "photo" && media.storage_path ? (
+            <HeicImage storagePath={media.storage_path} alt={media.caption ?? "Fotografía"} className="max-h-full max-w-full object-contain" />
+          ) : media?.kind === "instagram" && postUrl ? (
+            <iframe src={postUrl} title={media.caption ?? "Post de Instagram"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -207,7 +257,7 @@ function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
   );
 }
 
-function PointsMap({ points, fallback, connectPoints = true }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null }>; fallback: any; connectPoints?: boolean }) {
+function PointsMap({ points, fallback, connectPoints = true, onPointDoubleClick }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null; mediaIds?: string[]; mediaCount?: number }>; fallback: any; connectPoints?: boolean; onPointDoubleClick?: (point: any) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -220,9 +270,17 @@ function PointsMap({ points, fallback, connectPoints = true }: { points: Array<{
         const center = fallback?.lat != null ? { lat: Number(fallback.lat), lng: Number(fallback.lng) } : { lat: 40, lng: 0 };
         const map = new g.maps.Map(ref.current, { zoom: 12, center, mapTypeControl: false, streetViewControl: false });
         const bounds = new g.maps.LatLngBounds();
+        const infoWindow = new g.maps.InfoWindow();
         points.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
           const pos = { lat: Number(p.lat), lng: Number(p.lng) };
-          new g.maps.Marker({ map, position: pos, title: p.title });
+          const marker = new g.maps.Marker({ map, position: pos, title: p.title, label: p.mediaCount && p.mediaCount > 1 ? { text: String(p.mediaCount), color: "#fff", fontSize: "12px" } : undefined });
+          marker.addListener("click", () => {
+            const suffix = p.mediaCount && p.mediaCount > 1 ? `<div>Imágenes: ${Array.from({ length: p.mediaCount }, (_, index) => index + 1).join(", ")}</div>` : "";
+            const safeTitle = String(p.title).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
+            infoWindow.setContent(`<div style="font-weight:600;padding:4px 8px">${safeTitle}${suffix}</div>`);
+            infoWindow.open({ map, anchor: marker });
+          });
+          marker.addListener("dblclick", () => onPointDoubleClick?.(p));
           bounds.extend(pos);
         });
         if (connectPoints && points.length > 1) {
@@ -237,7 +295,7 @@ function PointsMap({ points, fallback, connectPoints = true }: { points: Array<{
       })
       .catch((e) => setError(e.message));
     return () => { cancelled = true; };
-  }, [points, fallback, connectPoints]);
+  }, [points, fallback, connectPoints, onPointDoubleClick]);
   if (error) return <Empty text={error} />;
   return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
 }
