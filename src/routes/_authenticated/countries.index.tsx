@@ -379,46 +379,178 @@ function countryFigure(country: string) {
   return countryFigures[normCountry(country).replace(/\s+/g, "")];
 }
 
-function createCountryFlagOverlay(g: any, map: any, row: CountryRow, metrics: Set<DisplayMetric>, onClick: () => void) {
+function createCountryFlagOverlays(
+  g: any,
+  map: any,
+  rows: CountryRow[],
+  metrics: Set<DisplayMetric>,
+  onClick: (row: CountryRow) => void,
+) {
   const OverlayView = g.maps.OverlayView;
-  class CountryFlagOverlay extends OverlayView {
-    private element: HTMLButtonElement | null = null;
+  const labelWidth = 48;
+  const labelHeight = 30;
+  const collisionGap = 5;
+  const candidateOffsets = [
+    { x: 0, y: -32 },
+    { x: 31, y: -27 },
+    { x: -31, y: -27 },
+    { x: 42, y: 0 },
+    { x: -42, y: 0 },
+    { x: 35, y: 28 },
+    { x: -35, y: 28 },
+    { x: 0, y: 34 },
+    { x: 62, y: -22 },
+    { x: -62, y: -22 },
+    { x: 62, y: 24 },
+    { x: -62, y: 24 },
+    { x: 0, y: -66 },
+  ];
+
+  type FlagElement = {
+    row: CountryRow;
+    button: HTMLButtonElement;
+    label: HTMLSpanElement;
+    leader: HTMLSpanElement;
+  };
+
+  class CountryFlagsOverlay extends OverlayView {
+    private elements: FlagElement[] = [];
 
     onAdd() {
-      const element = document.createElement("button");
-      element.type = "button";
-      element.title = `${row.country}${metricText(row, metrics) ? ` - ${metricText(row, metrics)}` : ""}`;
-      element.style.position = "absolute";
-      element.style.transform = "translate(-50%, -100%)";
-      element.style.width = "64px";
-      element.style.height = "52px";
-      element.style.padding = "0";
-      element.style.border = "0";
-      element.style.background = "transparent";
-      element.style.cursor = "pointer";
-      element.style.filter = "drop-shadow(0 2px 2px rgba(15,23,42,.25))";
-      const image = flagUrl(row.country);
-      element.innerHTML = `<span style="position:absolute;left:11px;top:3px;width:2px;height:43px;background:#334155;border-radius:3px"></span><span style="position:absolute;left:13px;top:5px;width:36px;height:23px;border:1px solid rgba(51,65,85,.55);border-radius:1px;overflow:hidden;background:#e2e8f0"><img src="${image ?? ""}" alt="" style="display:block;width:100%;height:100%;object-fit:cover" /></span><span style="position:absolute;right:0;bottom:0;max-width:58px;padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.86);color:#0f172a;font:700 9px/1.1 Arial,sans-serif;white-space:nowrap">${metricText(row, metrics)}</span>`;
-      element.addEventListener("click", onClick);
-      this.element = element;
-      this.getPanes().overlayMouseTarget.appendChild(element);
+      const pane = this.getPanes().overlayMouseTarget;
+      this.elements = rows.map((row) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = `${row.country}${metricText(row, metrics) ? ` · ${metricText(row, metrics)}` : ""}`;
+        button.setAttribute("aria-label", button.title);
+        button.style.position = "absolute";
+        button.style.width = "1px";
+        button.style.height = "1px";
+        button.style.padding = "0";
+        button.style.border = "0";
+        button.style.background = "transparent";
+        button.style.color = "var(--foreground)";
+        button.style.cursor = "pointer";
+
+        const leader = document.createElement("span");
+        leader.style.position = "absolute";
+        leader.style.left = "0";
+        leader.style.top = "0";
+        leader.style.height = "1px";
+        leader.style.background = "color-mix(in oklch, var(--foreground) 58%, transparent)";
+        leader.style.transformOrigin = "0 50%";
+        leader.style.pointerEvents = "auto";
+
+        const anchor = document.createElement("span");
+        anchor.style.position = "absolute";
+        anchor.style.left = "-3px";
+        anchor.style.top = "-3px";
+        anchor.style.width = "7px";
+        anchor.style.height = "7px";
+        anchor.style.border = "1px solid var(--card)";
+        anchor.style.borderRadius = "999px";
+        anchor.style.background = statusColor(row.status);
+        anchor.style.boxShadow = "0 1px 3px color-mix(in oklch, var(--foreground) 28%, transparent)";
+
+        const label = document.createElement("span");
+        label.style.position = "absolute";
+        label.style.display = "flex";
+        label.style.alignItems = "center";
+        label.style.gap = "3px";
+        label.style.width = `${labelWidth}px`;
+        label.style.height = `${labelHeight}px`;
+        label.style.padding = "3px";
+        label.style.border = "1px solid color-mix(in oklch, var(--foreground) 24%, transparent)";
+        label.style.borderRadius = "5px";
+        label.style.background = "color-mix(in oklch, var(--card) 92%, transparent)";
+        label.style.boxShadow = "0 2px 6px color-mix(in oklch, var(--foreground) 18%, transparent)";
+        label.style.backdropFilter = "blur(3px)";
+        label.style.transition = "box-shadow 150ms ease, transform 150ms ease";
+
+        const image = flagUrl(row.country);
+        if (image) {
+          const flag = document.createElement("img");
+          flag.src = image;
+          flag.alt = "";
+          flag.style.display = "block";
+          flag.style.width = "25px";
+          flag.style.height = "16px";
+          flag.style.flex = "0 0 auto";
+          flag.style.borderRadius = "2px";
+          flag.style.objectFit = "cover";
+          label.appendChild(flag);
+        }
+
+        const value = document.createElement("span");
+        value.textContent = metricText(row, metrics) || "•";
+        value.style.minWidth = "13px";
+        value.style.overflow = "hidden";
+        value.style.color = "var(--foreground)";
+        value.style.font = "700 9px/1 var(--font-sans)";
+        value.style.textAlign = "center";
+        value.style.whiteSpace = "nowrap";
+        label.appendChild(value);
+
+        button.addEventListener("mouseenter", () => {
+          label.style.boxShadow = "0 3px 10px color-mix(in oklch, var(--foreground) 28%, transparent)";
+        });
+        button.addEventListener("mouseleave", () => {
+          label.style.boxShadow = "0 2px 6px color-mix(in oklch, var(--foreground) 18%, transparent)";
+        });
+        button.addEventListener("click", () => onClick(row));
+        button.append(leader, anchor, label);
+        pane.appendChild(button);
+        return { row, button, label, leader };
+      });
     }
 
     draw() {
-      if (!this.element) return;
       const projection = this.getProjection();
-      const point = projection?.fromLatLngToDivPixel(new g.maps.LatLng(row.lat, row.lng));
-      if (!point) return;
-      this.element.style.left = `${point.x}px`;
-      this.element.style.top = `${point.y}px`;
+      if (!projection) return;
+      const placed: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+
+      const projected = this.elements.flatMap((item) => {
+        const point = projection.fromLatLngToDivPixel(new g.maps.LatLng(item.row.lat, item.row.lng));
+        return point ? [{ item, point }] : [];
+      });
+
+      projected.sort((a, b) => a.point.x - b.point.x || a.point.y - b.point.y);
+      projected.forEach(({ item, point }, index) => {
+        const rotatedCandidates = candidateOffsets.map((_, offsetIndex) => candidateOffsets[(offsetIndex + index) % candidateOffsets.length]);
+        const offset = rotatedCandidates.find((candidate) => {
+          const box = {
+            left: point.x + candidate.x - labelWidth / 2 - collisionGap,
+            right: point.x + candidate.x + labelWidth / 2 + collisionGap,
+            top: point.y + candidate.y - labelHeight / 2 - collisionGap,
+            bottom: point.y + candidate.y + labelHeight / 2 + collisionGap,
+          };
+          return !placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
+        }) ?? rotatedCandidates[rotatedCandidates.length - 1];
+
+        if (!offset) return;
+        placed.push({
+          left: point.x + offset.x - labelWidth / 2 - collisionGap,
+          right: point.x + offset.x + labelWidth / 2 + collisionGap,
+          top: point.y + offset.y - labelHeight / 2 - collisionGap,
+          bottom: point.y + offset.y + labelHeight / 2 + collisionGap,
+        });
+
+        const distance = Math.hypot(offset.x, offset.y);
+        const angle = Math.atan2(offset.y, offset.x) * 180 / Math.PI;
+        item.button.style.left = `${point.x}px`;
+        item.button.style.top = `${point.y}px`;
+        item.label.style.transform = `translate(${offset.x - labelWidth / 2}px, ${offset.y - labelHeight / 2}px)`;
+        item.leader.style.width = `${Math.max(0, distance - 10)}px`;
+        item.leader.style.transform = `rotate(${angle}deg)`;
+      });
     }
 
     onRemove() {
-      this.element?.remove();
-      this.element = null;
+      this.elements.forEach(({ button }) => button.remove());
+      this.elements = [];
     }
   }
-  const overlay = new CountryFlagOverlay();
+  const overlay = new CountryFlagsOverlay();
   overlay.setMap(map);
   return overlay;
 }
@@ -439,6 +571,7 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
   useEffect(() => {
     if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
     let cancelled = false;
+    let flagsOverlay: { setMap: (nextMap: any) => void } | null = null;
     loadMaps().then(async () => {
       if (cancelled || !ref.current) return;
       const g = (window as any).google;
@@ -459,11 +592,15 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
         const row = byCountry.get(key);
         if (row) navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any });
       });
-      if (showFlags) rows.filter((row) => row.lat != null && row.lng != null && (row.status === "visited" || row.status === "ongoing")).forEach((row) => {
-        createCountryFlagOverlay(g, map, row, metrics, () => navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any }));
-      });
+      if (showFlags) {
+        const flagRows = rows.filter((row) => row.lat != null && row.lng != null && (row.status === "visited" || row.status === "ongoing"));
+        flagsOverlay = createCountryFlagOverlays(g, map, flagRows, metrics, (row) => navigate({ to: "/countries/$country", params: { country: row.country }, search: { countryTab: "trips" } as any }));
+      }
     }).catch((e) => { if (!cancelled) setError(e.message); });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      flagsOverlay?.setMap(null);
+    };
   }, [rows, navigate, metrics, showFlags]);
 
   if (error) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{error}</div>;
