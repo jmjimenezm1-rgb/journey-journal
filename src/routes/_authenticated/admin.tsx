@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
+type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
+
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin · Atlas" }] }),
   beforeLoad: async () => {
@@ -81,7 +83,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse,show_country_figures_web,show_country_figures_mobile,show_place_photos,show_place_posts")
+        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,show_place_photos,show_place_posts")
         .eq("id", true)
         .maybeSingle();
       // Mantener la pantalla operativa si el despliegue de la migración de
@@ -92,6 +94,9 @@ function AdminPage() {
         console.warn("No se pudieron cargar los parámetros multimedia de lugares:", error.message);
         return {
           button_pulse: false,
+          welcome_button_label: "Mensaje de bienvenida",
+          welcome_content_type: "home_media" as WelcomeContentType,
+          welcome_content_id: null,
           show_country_figures_web: true,
           show_country_figures_mobile: true,
           show_place_photos: true,
@@ -101,6 +106,36 @@ function AdminPage() {
       return data as any;
     },
   });
+
+  const { data: welcomeTargets } = useQuery({
+    queryKey: ["admin-welcome-targets"],
+    queryFn: async () => {
+      const [trips, cities, places, photos, instagram] = await Promise.all([
+        supabase.from("trips").select("id,name,start_date").eq("visibility", "public").order("name"),
+        supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name"),
+        supabase.from("places").select("id,name,city_id").eq("visibility", "public").eq("relevance", "imprescindible").order("name"),
+        supabase.from("photos").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
+        supabase.from("instagram_embeds").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
+      ]);
+      return {
+        trips: trips.data ?? [],
+        cities: cities.data ?? [],
+        places: places.data ?? [],
+        photos: photos.data ?? [],
+        instagram: instagram.data ?? [],
+      };
+    },
+  });
+
+  const setWelcomeContent = async (update: { welcome_button_label?: string; welcome_content_type?: WelcomeContentType; welcome_content_id?: string | null }) => {
+    const { error } = await (supabase.from("home_media_settings") as any).update({ ...update, updated_at: new Date().toISOString() }).eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-welcome-content"] });
+    }
+  };
 
   const uploadHomeMedia = async () => {
     if (!mediaFile) {
@@ -253,7 +288,7 @@ function AdminPage() {
     const { error } = await supabase.rpc("review_access_request", {
       _request_id: request.id,
       _decision: approved ? "approved" : "rejected",
-      _role: approved ? "collaborator" : undefined,
+      _role: approved ? "collaborator" : null,
     });
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
@@ -328,6 +363,52 @@ function AdminPage() {
             <input type="checkbox" checked={Boolean(homeMediaSettings?.button_pulse)} onChange={(event) => setGlobalButtonPulse(event.target.checked)} />
             Efecto rojo parpadeante
           </label>
+        </div>
+
+        <div className="mt-5 grid gap-4 rounded-xl border border-border bg-background/50 p-4 md:grid-cols-3">
+          <label className="text-sm font-medium">
+            Literal del botón
+            <input
+              value={homeMediaSettings?.welcome_button_label ?? "Mensaje de bienvenida"}
+              onChange={(event) => queryClient.setQueryData(["admin-home-media-settings"], (current: any) => current ? { ...current, welcome_button_label: event.target.value } : current)}
+              onBlur={(event) => void setWelcomeContent({ welcome_button_label: event.target.value.trim() || "Mensaje de bienvenida" })}
+              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              maxLength={80}
+            />
+          </label>
+          <label className="text-sm font-medium">
+            Tipo de contenido
+            <select
+              value={(homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media"}
+              onChange={(event) => void setWelcomeContent({ welcome_content_type: event.target.value as WelcomeContentType, welcome_content_id: null })}
+              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="home_media">Contenido almacenado</option>
+              <option value="trip">Viaje público</option>
+              <option value="city">Ciudad pública</option>
+              <option value="place">Lugar imprescindible</option>
+              <option value="photo">Fotografía pública</option>
+              <option value="instagram">Post de Instagram público</option>
+            </select>
+          </label>
+          {homeMediaSettings?.welcome_content_type && homeMediaSettings.welcome_content_type !== "home_media" && (
+            <label className="text-sm font-medium">
+              Elemento
+              <select
+                value={homeMediaSettings.welcome_content_id ?? ""}
+                onChange={(event) => void setWelcomeContent({ welcome_content_id: event.target.value || null })}
+                className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Selecciona un elemento</option>
+                {(welcomeTargets?.[homeMediaSettings.welcome_content_type as keyof typeof welcomeTargets] as any[] ?? []).map((item: any) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}{item.country ? ` · ${item.country}` : item.city_name ? ` · ${item.city_name}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {homeMediaSettings?.welcome_content_type === "home_media" && <p className="self-end text-xs text-muted-foreground">Usa las casillas “Inicio” de los contenidos almacenados para elegir el contenido actual.</p>}
         </div>
 
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
