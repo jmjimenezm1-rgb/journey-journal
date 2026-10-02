@@ -571,7 +571,7 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
   useEffect(() => {
     if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
     let cancelled = false;
-    let flagsOverlay: { setMap: (nextMap: any) => void } | null = null;
+    let flagsOverlay: any = null;
     loadMaps().then(async () => {
       if (cancelled || !ref.current) return;
       const g = (window as any).google;
