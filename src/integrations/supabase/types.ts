@@ -802,6 +802,8 @@ export type Database = {
           km_tren: number
           residence_city: string | null
           residence_country: string | null
+          residence_records: Json
+          transport_records: Json
           social_links: Json | null
           updated_at: string
         }
@@ -823,6 +825,8 @@ export type Database = {
           km_tren?: number
           residence_city?: string | null
           residence_country?: string | null
+          residence_records?: Json
+          transport_records?: Json
           social_links?: Json | null
           updated_at?: string
         }
@@ -844,6 +848,8 @@ export type Database = {
           km_tren?: number
           residence_city?: string | null
           residence_country?: string | null
+          residence_records?: Json
+          transport_records?: Json
           social_links?: Json | null
           updated_at?: string
         }
