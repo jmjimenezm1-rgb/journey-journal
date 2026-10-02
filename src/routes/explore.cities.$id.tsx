@@ -13,6 +13,9 @@ import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 
 export const Route = createFileRoute("/explore/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    placeId: typeof s.placeId === "string" ? s.placeId : undefined,
+  }),
   ssr: false,
   component: PublicCityDetail,
 });
@@ -45,6 +48,8 @@ function PublicCityDetail() {
         .from("photos")
         .select("site_id")
         .eq("site_type", "place")
+        .eq("city_id", id)
+        .eq("visibility", "public")
         .not("site_id", "is", null);
       if (error) throw error;
       return new Set((data ?? []).map((photo) => photo.site_id).filter((siteId): siteId is string => Boolean(siteId)));
@@ -106,7 +111,7 @@ function PublicCityDetail() {
           </Link>
         </div>
 
-          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
+          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
@@ -157,7 +162,7 @@ function PublicCityDetail() {
   );
 }
 
-function Section({ title, icon, items, render, mediaPreview, photoIds }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean }; photoIds?: Set<string> }) {
+function Section({ title, icon, items, render, mediaPreview, photoIds, onOpenPlace }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean }; photoIds?: Set<string>; onOpenPlace?: (item: any) => { to: string; search: Record<string, unknown> } }) {
   if (!items || items.length === 0) return null;
   const groups = groupByRelevance(items).map((group) => ({
     ...group,
@@ -178,7 +183,7 @@ function Section({ title, icon, items, render, mediaPreview, photoIds }: { title
                 <article key={it.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
                   {mediaPreview && <PlaceMediaPreview placeId={it.id} showPhotos={mediaPreview.showPhotos} showPosts={mediaPreview.showPosts} publicOnly />}
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-display text-lg font-semibold">{it.name}</h4>
+                    {onOpenPlace ? <Link to={onOpenPlace(it).to as any} search={onOpenPlace(it).search as any} className="font-display text-lg font-semibold text-primary hover:underline">{it.name}</Link> : <h4 className="font-display text-lg font-semibold">{it.name}</h4>}
                     <Rating value={it.rating ?? null} />
                   </div>
                   {render(it)}
