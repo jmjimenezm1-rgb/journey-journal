@@ -107,23 +107,34 @@ function AdminPage() {
     },
   });
 
-  const { data: welcomeTargets } = useQuery({
-    queryKey: ["admin-welcome-targets"],
+  const welcomeType = (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
+  const { data: welcomeTargets = [], isLoading: welcomeTargetsLoading, error: welcomeTargetsError } = useQuery({
+    queryKey: ["admin-welcome-targets", welcomeType],
+    enabled: welcomeType !== "home_media",
     queryFn: async () => {
-      const [trips, cities, places, photos, instagram] = await Promise.all([
-        supabase.from("trips").select("id,name,start_date").eq("visibility", "public").order("name"),
-        supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name"),
-        supabase.from("places").select("id,name,city_id").eq("visibility", "public").eq("relevance", "imprescindible").order("name"),
-        supabase.from("photos").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
-        supabase.from("instagram_embeds").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
-      ]);
-      return {
-        trips: trips.data ?? [],
-        cities: cities.data ?? [],
-        places: places.data ?? [],
-        photos: photos.data ?? [],
-        instagram: instagram.data ?? [],
-      };
+      if (welcomeType === "trip") {
+        const { data, error } = await supabase.from("trips").select("id,name,start_date").eq("visibility", "public").order("name");
+        if (error) throw error;
+        return data ?? [];
+      }
+      if (welcomeType === "city") {
+        const { data, error } = await supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name");
+        if (error) throw error;
+        return data ?? [];
+      }
+      if (welcomeType === "place") {
+        const { data, error } = await supabase.from("places").select("id,name,city_id").eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).order("name");
+        if (error) throw error;
+        return data ?? [];
+      }
+      if (welcomeType === "photo") {
+        const { data, error } = await supabase.from("photos").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500);
+        if (error) throw error;
+        return data ?? [];
+      }
+      const { data, error } = await supabase.from("instagram_embeds").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -131,6 +142,7 @@ function AdminPage() {
     const { error } = await (supabase.from("home_media_settings") as any).update({ ...update, updated_at: new Date().toISOString() }).eq("id", true);
     if (error) toast.error(error.message);
     else {
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) => current ? { ...current, ...update } : current);
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-welcome-content"] });
@@ -391,7 +403,7 @@ function AdminPage() {
               <option value="instagram">Post de Instagram público</option>
             </select>
           </label>
-          {homeMediaSettings?.welcome_content_type && homeMediaSettings.welcome_content_type !== "home_media" && (
+          {welcomeType !== "home_media" && (
             <label className="text-sm font-medium">
               Elemento
               <select
@@ -399,16 +411,18 @@ function AdminPage() {
                 onChange={(event) => void setWelcomeContent({ welcome_content_id: event.target.value || null })}
                 className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
-                <option value="">Selecciona un elemento</option>
-                {(welcomeTargets?.[homeMediaSettings.welcome_content_type as keyof typeof welcomeTargets] as any[] ?? []).map((item: any) => (
+                <option value="">{welcomeTargetsLoading ? "Cargando elementos..." : "Selecciona un elemento"}</option>
+                {(welcomeTargets as any[]).map((item: any) => (
                   <option key={item.id} value={item.id}>
                     {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}{item.country ? ` · ${item.country}` : item.city_name ? ` · ${item.city_name}` : ""}
                   </option>
                 ))}
               </select>
+              {welcomeTargetsError && <span className="mt-1 block text-xs text-destructive">No se pudieron cargar los elementos públicos.</span>}
+              {!welcomeTargetsLoading && !welcomeTargetsError && welcomeTargets.length === 0 && <span className="mt-1 block text-xs text-muted-foreground">No hay elementos públicos disponibles.</span>}
             </label>
           )}
-          {homeMediaSettings?.welcome_content_type === "home_media" && <p className="self-end text-xs text-muted-foreground">Usa las casillas “Inicio” de los contenidos almacenados para elegir el contenido actual.</p>}
+          {welcomeType === "home_media" && <p className="self-end text-xs text-muted-foreground">Usa las casillas "Inicio" de los contenidos almacenados para elegir el contenido actual.</p>}
         </div>
 
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
