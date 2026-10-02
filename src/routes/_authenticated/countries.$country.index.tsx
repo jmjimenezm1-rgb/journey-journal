@@ -67,6 +67,28 @@ function CountryDetail() {
     },
   });
 
+  const countryPlaceIds = useMemo(() => (countryPlaces ?? []).map((place) => place.id), [countryPlaces]);
+  const { data: countryPlaceMedia } = useQuery({
+    queryKey: ["country-place-media", country, countryPlaceIds],
+    enabled: countryPlaceIds.length > 0,
+    queryFn: async () => {
+      const [photos, embeds] = await Promise.all([
+        supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,site_id").eq("site_type", "place").in("site_id", countryPlaceIds),
+        supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,site_id").eq("site_type", "place").in("site_id", countryPlaceIds),
+      ]);
+      if (photos.error) throw photos.error;
+      if (embeds.error) throw embeds.error;
+      const mediaByPlace = new Map<string, any>();
+      const chooseNewest = (items: any[]) => [...items].sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+      for (const placeId of countryPlaceIds) {
+        const placePhotos = (photos.data ?? []).filter((photo: any) => photo.site_id === placeId).map((photo: any) => ({ ...photo, kind: "photo" as const }));
+        const placeEmbeds = (embeds.data ?? []).filter((embed: any) => embed.site_id === placeId).map((embed: any) => ({ ...embed, kind: "instagram" as const }));
+        mediaByPlace.set(placeId, chooseNewest(placePhotos) ?? chooseNewest(placeEmbeds) ?? null);
+      }
+      return mediaByPlace;
+    },
+  });
+
   const { data: allCities } = useQuery({
     queryKey: ["all-cities-days"],
     queryFn: async () => 
@@ -157,7 +179,7 @@ function CountryDetail() {
       </div>
 
       {countryTab === "places" ? (
-        <CountryPlaces country={country} cities={cities ?? []} places={countryPlaces ?? []} view={view} />
+        <CountryPlaces country={country} cities={cities ?? []} places={countryPlaces ?? []} mediaByPlace={countryPlaceMedia ?? new Map()} view={view} />
       ) : countryTab === "cities" ? (
         view === "table"
           ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
@@ -388,11 +410,13 @@ function CountryPlaces({
   country,
   cities,
   places,
+  mediaByPlace,
   view,
 }: {
   country: string;
   cities: City[];
   places: CountryPlace[];
+  mediaByPlace: Map<string, any>;
   view: "table" | "map";
 }) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
@@ -414,10 +438,10 @@ function CountryPlaces({
       place,
       city: { id: city.id, name: city.name, country: city.country ?? country, lat: city.lat, lng: city.lng },
       trips: [],
-      media: null,
+      media: mediaByPlace.get(place.id) ?? null,
       year: null,
     });
-  }, [cityMap, country]);
+  }, [cityMap, country, mediaByPlace]);
   const filterBar = (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 text-sm">
       {PLACE_CATEGORY_ORDER.map((category) => (
