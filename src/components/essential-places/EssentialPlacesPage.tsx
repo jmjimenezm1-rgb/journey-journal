@@ -17,7 +17,7 @@ import {
 import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
 import { resolveCopiedIds } from "@/lib/copied-media";
 
-type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string };
+type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string; initialCityId?: string };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
 type Trip = {
   id: string;
@@ -74,7 +74,7 @@ function chooseMedia(
   )[0] ?? null;
 }
 
-export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPlacesPageProps) {
+export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId }: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [text, setText] = useState("");
   const [country] = useState("all");
@@ -90,13 +90,14 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
   });
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["essential-places", publicMode, userId, initialPlaceId],
+    queryKey: ["essential-places", publicMode, userId, initialPlaceId, initialCityId],
     enabled: publicMode || userId !== undefined,
     queryFn: async (): Promise<PlaceCard[]> => {
       let cityQuery = supabase.from("cities").select("id,name,country,lat,lng");
       if (publicMode) cityQuery = cityQuery.eq("visibility", "public");
       else if (userId) cityQuery = cityQuery.eq("user_id", userId);
       else return [];
+      if (initialCityId) cityQuery = cityQuery.eq("id", initialCityId);
       const { data: cities, error: cityError } = await cityQuery.order("name");
       if (cityError) throw cityError;
       const cityRows = (cities ?? []) as City[];
