@@ -224,6 +224,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
   });
 
   const allCards = data ?? [];
+  const directCard = initialPlaceId ? allCards.find((card) => card.place.id === initialPlaceId) ?? null : null;
   useEffect(() => {
     if (!initialPlaceId || !allCards.length) return;
     const focused = allCards.find((card) => card.place.id === initialPlaceId);
@@ -293,8 +294,12 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
   const publicTripPath = (id: string) => (publicMode ? "/explore/trips/$id" : "/trips/$id");
   const galleryPath = publicMode ? "/explore/gallery" : "/gallery";
 
+  const dialogCard = selected ?? directCard;
   return (
     <div className={publicMode ? "min-h-screen bg-background" : "space-y-8"}>
+      {initialPlaceId && isLoading && <p className="p-8 text-muted-foreground">Cargando el lugar.</p>}
+      {initialPlaceId && error && <p className="p-8 text-destructive">No se pudo cargar el lugar.</p>}
+      {!initialPlaceId && <>
       {publicMode ? (
         <div className="bg-ink">
           <div className="container mx-auto px-6 pb-12 pt-28">
@@ -409,12 +414,18 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId }: EssentialPla
           </div>
         )}
       </main>
-      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        {selected && (
+      </>}
+      <Dialog open={!!dialogCard} onOpenChange={(open) => {
+        if (!open) {
+          setSelected(null);
+          if (initialPlaceId) window.history.back();
+        }
+      }}>
+        {dialogCard && (
           <PlaceDetail
-            card={selected}
+            card={dialogCard}
             publicMode={publicMode}
-            cityPath={publicCityPath(selected.city.id)}
+            cityPath={publicCityPath(dialogCard.city.id)}
             tripPath={publicTripPath}
             galleryPath={galleryPath}
           />
@@ -627,6 +638,8 @@ export function PlaceDetail({
             {Number.isFinite(cityPoint.lat) && Number.isFinite(cityPoint.lng) ? (
               <PointsMap
                 points={[cityPoint]}
+                zoom={4}
+                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (
@@ -642,6 +655,8 @@ export function PlaceDetail({
             {cityMapPoints.length > 0 ? (
               <PointsMap
                 points={cityMapPoints}
+                zoom={14}
+                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (
