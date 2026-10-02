@@ -94,15 +94,24 @@ console.log("CITY ID =", cityId);
     const grouped = new Map<string, { id: string; title: string; lat: number; lng: number; mediaIds: string[]; mediaCount: number }>();
     mediaWithSites.forEach((item: any) => {
       const site = item.site;
-      if (!site || site.lat == null || site.lng == null) return;
-      const key = `${site.kind}:${site.id}`;
-      const point = grouped.get(key) ?? { id: key, title: site.name, lat: Number(site.lat), lng: Number(site.lng), mediaIds: [], mediaCount: 0 };
-      point.mediaIds.push(`${item.kind}:${item.id}`);
+      const hasSiteCoordinates = site?.lat != null && site?.lng != null;
+      const hasCityCoordinates = city?.lat != null && city?.lng != null;
+      if (!hasSiteCoordinates && !hasCityCoordinates) return;
+      const key = hasSiteCoordinates ? site.kind + ":" + site.id : "city:" + city.id;
+      const point = grouped.get(key) ?? {
+        id: key,
+        title: hasSiteCoordinates ? site.name : city.name,
+        lat: hasSiteCoordinates ? Number(site.lat) : Number(city.lat),
+        lng: hasSiteCoordinates ? Number(site.lng) : Number(city.lng),
+        mediaIds: [],
+        mediaCount: 0,
+      };
+      point.mediaIds.push(item.kind + ":" + item.id);
       point.mediaCount += 1;
       grouped.set(key, point);
     });
     return [...grouped.values()];
-  }, [mediaWithSites]);
+  }, [mediaWithSites, city]);
 
   return (
     <div className="container mx-auto space-y-6 px-6 py-8">
@@ -134,10 +143,15 @@ console.log("CITY ID =", cityId);
       ) : view === "table" ? (
         <MediaTable media={mediaWithSites} onOpenMedia={setSelectedMedia} />
       ) : (
-        <PointsMap points={mediaMapPoints} fallback={city} connectPoints={false} onPointDoubleClick={(point) => {
-          const item = mediaWithSites.find((mediaItem: any) => `${mediaItem.kind}:${mediaItem.id}` === point.mediaIds?.[0]);
-          if (item) setSelectedMedia(item);
-        }} />
+        <PointsMap
+          points={mediaMapPoints}
+          fallback={city}
+          connectPoints={false}
+          onPointMediaSelect={(mediaId) => {
+            const item = mediaWithSites.find((mediaItem: any) => mediaItem.kind + ":" + mediaItem.id === mediaId);
+            if (item) setSelectedMedia(item);
+          }}
+        />
       )}
       <MediaViewer media={selectedMedia} onClose={() => setSelectedMedia(null)} />
     </div>
@@ -257,7 +271,7 @@ function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
   );
 }
 
-function PointsMap({ points, fallback, connectPoints = true, onPointDoubleClick }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null; mediaIds?: string[]; mediaCount?: number }>; fallback: any; connectPoints?: boolean; onPointDoubleClick?: (point: any) => void }) {
+function PointsMap({ points, fallback, connectPoints = true, onPointMediaSelect }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null; mediaIds?: string[]; mediaCount?: number }>; fallback: any; connectPoints?: boolean; onPointMediaSelect?: (mediaId: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -275,12 +289,40 @@ function PointsMap({ points, fallback, connectPoints = true, onPointDoubleClick 
           const pos = { lat: Number(p.lat), lng: Number(p.lng) };
           const marker = new g.maps.Marker({ map, position: pos, title: p.title, label: p.mediaCount && p.mediaCount > 1 ? { text: String(p.mediaCount), color: "#fff", fontSize: "12px" } : undefined });
           marker.addListener("click", () => {
-            const suffix = p.mediaCount && p.mediaCount > 1 ? `<div>Imágenes: ${Array.from({ length: p.mediaCount }, (_, index) => index + 1).join(", ")}</div>` : "";
             const safeTitle = String(p.title).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
-            infoWindow.setContent(`<div style="font-weight:600;padding:4px 8px">${safeTitle}${suffix}</div>`);
+            const content = document.createElement("div");
+            content.style.padding = "4px 8px";
+            const title = document.createElement("div");
+            title.textContent = safeTitle;
+            title.style.fontWeight = "600";
+            if (p.mediaIds?.[0]) {
+              title.style.cursor = "pointer";
+              title.title = "Abrir la primera imagen";
+              title.addEventListener("click", () => onPointMediaSelect?.(p.mediaIds![0]));
+            }
+            content.appendChild(title);
+            if (p.mediaIds?.length) {
+              const mediaList = document.createElement("div");
+              mediaList.style.display = "flex";
+              mediaList.style.gap = "4px";
+              mediaList.style.marginTop = "6px";
+              p.mediaIds.forEach((mediaId, index) => {
+                const mediaButton = document.createElement("button");
+                mediaButton.type = "button";
+                mediaButton.textContent = String(index + 1);
+                mediaButton.title = `Abrir imagen ${index + 1}`;
+                mediaButton.style.cursor = "pointer";
+                mediaButton.style.border = "1px solid #64748b";
+                mediaButton.style.borderRadius = "4px";
+                mediaButton.style.padding = "2px 7px";
+                mediaButton.addEventListener("click", () => onPointMediaSelect?.(mediaId));
+                mediaList.appendChild(mediaButton);
+              });
+              content.appendChild(mediaList);
+            }
+            infoWindow.setContent(content);
             infoWindow.open({ map, anchor: marker });
           });
-          marker.addListener("dblclick", () => onPointDoubleClick?.(p));
           bounds.extend(pos);
         });
         if (connectPoints && points.length > 1) {
@@ -295,7 +337,7 @@ function PointsMap({ points, fallback, connectPoints = true, onPointDoubleClick 
       })
       .catch((e) => setError(e.message));
     return () => { cancelled = true; };
-  }, [points, fallback, connectPoints, onPointDoubleClick]);
+  }, [points, fallback, connectPoints, onPointMediaSelect]);
   if (error) return <Empty text={error} />;
   return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
 }
