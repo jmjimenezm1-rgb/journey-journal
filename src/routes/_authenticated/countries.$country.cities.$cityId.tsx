@@ -139,7 +139,7 @@ console.log("CITY ID =", cityId);
       {tab === "routes" ? (
         <RoutesList routes={routes ?? []} city={city} />
       ) : tab === "sites" ? (
-        view === "table" ? <SitesTable sites={sites ?? []} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
+        view === "table" ? <SitesTable sites={sites ?? []} cityId={cityId} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
       ) : view === "table" ? (
         <MediaTable media={mediaWithSites} onOpenMedia={setSelectedMedia} />
       ) : (
@@ -160,7 +160,7 @@ console.log("CITY ID =", cityId);
 
 const SITE_KIND_ORDER: Record<Site["kind"], number> = { place: 0, hotel: 1, restaurant: 2 };
 
-function SitesTable({ sites }: { sites: Site[] }) {
+function SitesTable({ sites, cityId }: { sites: Site[]; cityId: string }) {
   const navigate = useNavigate();
   if (!sites.length) return <Empty text="No hay sitios registrados en esta ciudad." />;
   const orderedSites = [...sites].sort((a, b) => SITE_KIND_ORDER[a.kind] - SITE_KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
@@ -185,7 +185,7 @@ function SitesTable({ sites }: { sites: Site[] }) {
                   {s.kind === "place" ? <Landmark className="h-4 w-4" /> : s.kind === "hotel" ? <Hotel className="h-4 w-4" /> : <UtensilsCrossed className="h-4 w-4" />}
                 </a>
               </td>
-              <td className="p-3 font-medium"><button type="button" onClick={() => void navigate({ to: "/essential-places", search: { placeId: s.id } })} className="text-left text-primary hover:underline">{s.name}</button></td>
+              <td className="p-3 font-medium"><button type="button" onClick={() => void navigate({ to: "/essential-places", search: { placeId: s.id, cityId } })} className="text-left text-primary hover:underline">{s.name}</button></td>
               <td className="p-3 text-muted-foreground">{s.address ?? "-"}</td>
             </tr>
           ))}

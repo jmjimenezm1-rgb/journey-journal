@@ -477,7 +477,7 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
                       <PlaceMediaPreview placeId={p.id} sourcePlaceId={p.copied_from_place_id} showPhotos={showPhotos} showPosts={showPosts} />
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <Link to="/essential-places" search={{ placeId: p.id }} className="font-display text-lg font-semibold text-primary hover:underline">{p.name}</Link>
+                          <Link to="/essential-places" search={{ placeId: p.id, cityId }} className="font-display text-lg font-semibold text-primary hover:underline">{p.name}</Link>
                           <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
                         </div>
                         <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
