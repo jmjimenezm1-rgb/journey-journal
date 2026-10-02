@@ -7,11 +7,14 @@ let loader: Promise<void> | null = null;
 
 export function loadMaps(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("no window"));
-  if ((window as any).google?.maps) return Promise.resolve();
+  if (typeof (window as any).google?.maps?.Map === "function") return Promise.resolve();
   if (loader) return loader;
   if (!BROWSER_KEY) return Promise.reject(new Error("Falta la clave de Google Maps"));
   loader = new Promise<void>((resolve, reject) => {
-    (window as any).__initAtlasMap = () => resolve();
+    (window as any).__initAtlasMap = () => {
+      if (typeof (window as any).google?.maps?.Map === "function") resolve();
+      else reject(new Error("Google Maps no terminó de cargarse correctamente"));
+    };
     const s = document.createElement("script");
     const ch = TRACKING_ID ? `&channel=${TRACKING_ID}` : "";
     s.src = `https://maps.googleapis.com/maps/api/js?key=${BROWSER_KEY}&loading=async&callback=__initAtlasMap${ch}`;
