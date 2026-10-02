@@ -15,7 +15,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
-import { resolveCopiedIds } from "@/lib/copied-media";
 
 type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string; initialCityId?: string };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
@@ -51,27 +50,70 @@ function mediaIsFavorite(media: any, favoriteKeys: Set<string>) {
 }
 
 function chooseMedia(
-  placeId: string,
-  photos: any[],
-  embeds: any[],
+  placeIds: string[],
+  photosByPlace: Map<string, any[]>,
+  embedsByPlace: Map<string, any[]>,
   favoriteKeys: Set<string>,
-  sourcePlaceIds: string[] = [],
 ): Media | null {
-  const placeIds = new Set([placeId, ...sourcePlaceIds]);
   const sortMedia = (candidates: Media[]) => candidates.sort(
     (a, b) =>
       Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
   );
   const photoCandidates = sortMedia(
-    photos.filter((p) => placeIds.has(p.site_id)).map((p) => ({ ...p, kind: "photo" as const })),
+    placeIds.flatMap((id) => photosByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "photo" as const })),
   );
   if (photoCandidates[0]) return photoCandidates[0];
   return sortMedia(
-    embeds
-      .filter((p) => placeIds.has(p.site_id))
+    placeIds
+      .flatMap((id) => embedsByPlace.get(id) ?? [])
       .map((p) => ({ ...p, kind: "instagram" as const })),
   )[0] ?? null;
+}
+
+/**
+ * Resolves all copied-place ancestors in batches. The old implementation made
+ * one request per place and per ancestor, which became an N+1 request pattern.
+ */
+async function resolveCopiedPlaceIdsBatch(placeIds: string[]) {
+  const uniqueIds = [...new Set(placeIds)];
+  const parentById = new Map<string, string | null>();
+  let frontier = uniqueIds;
+
+  for (let depth = 0; frontier.length && depth < 12; depth += 1) {
+    const rows: Array<{ id: string; copied_from_place_id: string | null }> = [];
+    for (let offset = 0; offset < frontier.length; offset += 200) {
+      const batch = frontier.slice(offset, offset + 200);
+      const { data, error } = await (supabase.from("places") as any)
+        .select("id,copied_from_place_id")
+        .in("id", batch);
+      if (error) throw error;
+      rows.push(...((data ?? []) as Array<{ id: string; copied_from_place_id: string | null }>));
+    }
+
+    const next = new Set<string>();
+    for (const row of rows) {
+      parentById.set(row.id, row.copied_from_place_id ?? null);
+      if (row.copied_from_place_id && !parentById.has(row.copied_from_place_id)) {
+        next.add(row.copied_from_place_id);
+      }
+    }
+    frontier = [...next];
+  }
+
+  return new Map(
+    uniqueIds.map((placeId) => {
+      const ancestors: string[] = [];
+      const visited = new Set<string>();
+      let current: string | null = placeId;
+      while (current && !visited.has(current) && ancestors.length < 12) {
+        visited.add(current);
+        ancestors.push(current);
+        current = parentById.get(current) ?? null;
+      }
+      return [placeId, ancestors] as const;
+    }),
+  );
 }
 
 export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId }: EssentialPlacesPageProps) {
@@ -110,6 +152,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
         .eq("relevance", "imprescindible")
         .eq("rating", 5)
         .in("city_id", cityIds);
+      if (initialPlaceId) placeQuery = placeQuery.eq("id", initialPlaceId);
       if (publicMode) placeQuery = placeQuery.eq("visibility", "public");
       else if (userId) placeQuery = placeQuery.eq("user_id", userId);
       const { data: places, error: placeError } = await placeQuery.order("name");
@@ -129,13 +172,10 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       }
       if (!placeRows.length) return [];
       const placeIds = placeRows.map((p: any) => p.id);
-      const sourcePlaceIdsByPlace = new Map<string, string[]>();
-      const mediaPlaceIds = new Set<string>(placeIds);
-      for (const place of placeRows as any[]) {
-        const sourceIds = await resolveCopiedIds("places", place.id, "copied_from_place_id");
-        sourcePlaceIdsByPlace.set(place.id, sourceIds.filter((sourceId) => sourceId !== place.id));
-        sourceIds.forEach((sourceId) => mediaPlaceIds.add(sourceId));
-      }
+      const placeAncestors = await resolveCopiedPlaceIdsBatch(placeIds);
+      const mediaPlaceIds = new Set<string>(
+        [...placeAncestors.values()].flat(),
+      );
 
       const { data: links, error: linksError } = await supabase
         .from("trip_cities")
@@ -180,6 +220,21 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       if (photosError) throw photosError;
       if (embedsError) throw embedsError;
 
+      const photosByPlace = new Map<string, any[]>();
+      for (const photo of photos ?? []) {
+        if (!photo.site_id) continue;
+        const items = photosByPlace.get(photo.site_id) ?? [];
+        items.push(photo);
+        photosByPlace.set(photo.site_id, items);
+      }
+      const embedsByPlace = new Map<string, any[]>();
+      for (const embed of embeds ?? []) {
+        if (!embed.site_id) continue;
+        const items = embedsByPlace.get(embed.site_id) ?? [];
+        items.push(embed);
+        embedsByPlace.set(embed.site_id, items);
+      }
+
       let favoriteKeys = new Set<string>();
       if (userId) {
         const { data: favorites } = await supabase
@@ -217,7 +272,12 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
           place,
           city,
           trips: associatedTrips,
-          media: chooseMedia(place.id, photos ?? [], embeds ?? [], favoriteKeys, sourcePlaceIdsByPlace.get(place.id) ?? []),
+          media: chooseMedia(
+            placeAncestors.get(place.id) ?? [place.id],
+            photosByPlace,
+            embedsByPlace,
+            favoriteKeys,
+          ),
           year: firstYear ?? null,
         };
       });
