@@ -2,8 +2,17 @@
 
 export interface ProfileLite {
   birth_date?: string | null;
+  birth_city?: string | null;
   residence_city?: string | null;
   residence_country?: string | null;
+  residence_records?: ResidenceRecord[] | null;
+}
+
+export interface ResidenceRecord {
+  city: string;
+  country: string;
+  date_from: string;
+  date_to?: string | null;
 }
 
 export interface CityLite {
@@ -13,7 +22,7 @@ export interface CityLite {
   dias?: number | null;
 }
 
-export const norm = (s?: string | null) => (s ?? "").trim().toLowerCase();
+export const norm = (s?: string | null) => (s ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** Días transcurridos desde la fecha de nacimiento hasta hoy. */
 export function daysLived(p?: ProfileLite | null): number | null {
@@ -27,6 +36,34 @@ const keyOf = (c: CityLite) => c.id ?? norm(c.name);
 
 /** Días por ciudad. La ciudad de residencia se calcula por diferencia con el resto. */
 export function cityDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<string, number> {
+  const records = (p?.residence_records ?? []).filter((record) => record?.city?.trim() && record?.country?.trim() && record?.date_from);
+  if (records.length) {
+    const birth = records[0];
+    const current = [...records].reverse().find((record) => !record.date_to) ?? records[records.length - 1];
+    const dateOnly = (value?: string | null) => value ? new Date(`${value.slice(0, 10)}T00:00:00`) : null;
+    const daysBetween = (from?: string | null, to?: string | null) => {
+      const start = dateOnly(from);
+      if (!start || Number.isNaN(start.getTime())) return 0;
+      const end = dateOnly(to) ?? new Date();
+      return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 86400000) + 1);
+    };
+    const samePlace = (city: CityLite, record: ResidenceRecord) => norm(city.name) === norm(record.city) && norm(city.country) === norm(record.country);
+    const travelDays = cities.reduce((sum, city) => sum + Math.max(0, Number(city.dias ?? 0) || 0), 0);
+    const currentRaw = daysBetween(current?.date_from);
+    const currentDays = Math.max(0, currentRaw - travelDays);
+    let birthDays = daysBetween(birth?.date_from, birth?.date_to);
+    if (currentRaw < travelDays) birthDays = Math.max(0, birthDays - (travelDays - currentRaw));
+    const m = new Map<string, number>();
+    for (const city of cities) {
+      const key = keyOf(city);
+      if (samePlace(city, birth)) m.set(key, birthDays);
+      else if (samePlace(city, current)) m.set(key, currentDays);
+      else m.set(key, Math.max(0, Number(city.dias ?? 0) || 0));
+    }
+    return m;
+  }
+
+  // Compatibilidad con perfiles antiguos sin residence_records.
   const lived = daysLived(p);
   const res = norm(p?.residence_city);
   const m = new Map<string, number>();
@@ -45,6 +82,19 @@ export function cityDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<str
 
 /** Días por país. El país de residencia se calcula por diferencia con el resto. */
 export function countryDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<string, number> {
+  const records = (p?.residence_records ?? []).filter((record) => record?.city?.trim() && record?.country?.trim() && record?.date_from);
+  if (records.length) {
+    const cityDays = cityDaysMap(cities, p);
+    const m = new Map<string, number>();
+    for (const city of cities) {
+      const country = (city.country ?? "").trim();
+      if (!country) continue;
+      m.set(country, (m.get(country) ?? 0) + (cityDays.get(keyOf(city)) ?? 0));
+    }
+    for (const record of records) if (!m.has(record.country.trim())) m.set(record.country.trim(), 0);
+    return m;
+  }
+
   const lived = daysLived(p);
   let resCountry = norm(p?.residence_country);
   if (!resCountry && p?.residence_city) {
