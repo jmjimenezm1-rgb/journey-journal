@@ -14,42 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      access_requests: {
-        Row: {
-          created_at: string
-          display_name: string | null
-          email: string | null
-          granted_role: Database["public"]["Enums"]["app_role"] | null
-          id: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          status: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          display_name?: string | null
-          email?: string | null
-          granted_role?: Database["public"]["Enums"]["app_role"] | null
-          id?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          display_name?: string | null
-          email?: string | null
-          granted_role?: Database["public"]["Enums"]["app_role"] | null
-          id?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       ai_connections: {
         Row: {
           account: string
@@ -104,12 +68,89 @@ export type Database = {
         }
         Relationships: []
       }
+      home_media: {
+        Row: {
+          created_at: string
+          created_by: string
+          display_target: string
+          button_pulse: boolean
+          id: string
+          media_type: string
+          show_in_guide: boolean
+          show_on_home: boolean
+          storage_path: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          display_target?: string
+          button_pulse?: boolean
+          id?: string
+          media_type: string
+          show_in_guide?: boolean
+          show_on_home?: boolean
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          display_target?: string
+          button_pulse?: boolean
+          id?: string
+          media_type?: string
+          show_in_guide?: boolean
+          show_on_home?: boolean
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      home_media_settings: {
+        Row: {
+          button_pulse: boolean
+          id: boolean
+          welcome_button_label: string
+          welcome_content_id: string | null
+          welcome_content_type: string
+          show_country_figures_mobile: boolean
+          show_country_figures_web: boolean
+          show_place_photos: boolean
+          show_place_posts: boolean
+          updated_at: string
+        }
+        Insert: {
+          button_pulse?: boolean
+          id?: boolean
+          welcome_button_label?: string
+          welcome_content_id?: string | null
+          welcome_content_type?: string
+          show_country_figures_mobile?: boolean
+          show_country_figures_web?: boolean
+          show_place_photos?: boolean
+          show_place_posts?: boolean
+          updated_at?: string
+        }
+        Update: {
+          button_pulse?: boolean
+          id?: boolean
+          welcome_button_label?: string
+          welcome_content_id?: string | null
+          welcome_content_type?: string
+          show_country_figures_mobile?: boolean
+          show_country_figures_web?: boolean
+          show_place_photos?: boolean
+          show_place_posts?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       cities: {
         Row: {
           address: string | null
           best_season: string | null
           climate: string | null
-          copied_from_city_id: string | null
           cost_level: string | null
           country: string
           cover_url: string | null
@@ -136,7 +177,6 @@ export type Database = {
           address?: string | null
           best_season?: string | null
           climate?: string | null
-          copied_from_city_id?: string | null
           cost_level?: string | null
           country: string
           cover_url?: string | null
@@ -163,7 +203,6 @@ export type Database = {
           address?: string | null
           best_season?: string | null
           climate?: string | null
-          copied_from_city_id?: string | null
           cost_level?: string | null
           country?: string
           cover_url?: string | null
@@ -186,15 +225,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["content_visibility"]
           website?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "cities_copied_from_city_id_fkey"
-            columns: ["copied_from_city_id"]
-            isOneToOne: false
-            referencedRelation: "cities"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       city_route_days: {
         Row: {
@@ -373,75 +404,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      home_media: {
-        Row: {
-          button_pulse: boolean
-          created_at: string
-          created_by: string
-          display_target: string
-          id: string
-          media_type: string
-          show_in_guide: boolean
-          show_on_home: boolean
-          storage_path: string
-          updated_at: string
-        }
-        Insert: {
-          button_pulse?: boolean
-          created_at?: string
-          created_by: string
-          display_target?: string
-          id?: string
-          media_type: string
-          show_in_guide?: boolean
-          show_on_home?: boolean
-          storage_path: string
-          updated_at?: string
-        }
-        Update: {
-          button_pulse?: boolean
-          created_at?: string
-          created_by?: string
-          display_target?: string
-          id?: string
-          media_type?: string
-          show_in_guide?: boolean
-          show_on_home?: boolean
-          storage_path?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      home_media_settings: {
-        Row: {
-          button_pulse: boolean
-          id: boolean
-          show_country_figures_mobile: boolean
-          show_country_figures_web: boolean
-          show_place_photos: boolean
-          show_place_posts: boolean
-          updated_at: string
-        }
-        Insert: {
-          button_pulse?: boolean
-          id?: boolean
-          show_country_figures_mobile?: boolean
-          show_country_figures_web?: boolean
-          show_place_photos?: boolean
-          show_place_posts?: boolean
-          updated_at?: string
-        }
-        Update: {
-          button_pulse?: boolean
-          id?: boolean
-          show_country_figures_mobile?: boolean
-          show_country_figures_web?: boolean
-          show_place_photos?: boolean
-          show_place_posts?: boolean
-          updated_at?: string
-        }
-        Relationships: []
       }
       hotels: {
         Row: {
@@ -716,7 +678,6 @@ export type Database = {
           categoria: string | null
           category: Database["public"]["Enums"]["place_category"]
           city_id: string | null
-          copied_from_place_id: string | null
           coste_estimado: number | null
           cover_url: string | null
           created_at: string
@@ -748,7 +709,6 @@ export type Database = {
           categoria?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
-          copied_from_place_id?: string | null
           coste_estimado?: number | null
           cover_url?: string | null
           created_at?: string
@@ -780,7 +740,6 @@ export type Database = {
           categoria?: string | null
           category?: Database["public"]["Enums"]["place_category"]
           city_id?: string | null
-          copied_from_place_id?: string | null
           coste_estimado?: number | null
           cover_url?: string | null
           created_at?: string
@@ -813,13 +772,6 @@ export type Database = {
             columns: ["city_id"]
             isOneToOne: false
             referencedRelation: "cities"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "places_copied_from_place_id_fkey"
-            columns: ["copied_from_place_id"]
-            isOneToOne: false
-            referencedRelation: "places"
             referencedColumns: ["id"]
           },
           {
@@ -1287,7 +1239,6 @@ export type Database = {
           budget: number | null
           ciudad_destino: string | null
           ciudad_origen: string | null
-          copied_from_trip_id: string | null
           countries: string[]
           cover_url: string | null
           created_at: string
@@ -1328,7 +1279,6 @@ export type Database = {
           budget?: number | null
           ciudad_destino?: string | null
           ciudad_origen?: string | null
-          copied_from_trip_id?: string | null
           countries?: string[]
           cover_url?: string | null
           created_at?: string
@@ -1369,7 +1319,6 @@ export type Database = {
           budget?: number | null
           ciudad_destino?: string | null
           ciudad_origen?: string | null
-          copied_from_trip_id?: string | null
           countries?: string[]
           cover_url?: string | null
           created_at?: string
@@ -1406,15 +1355,7 @@ export type Database = {
           word_storage_path?: string | null
           zona_geografica?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "trips_copied_from_trip_id_fkey"
-            columns: ["copied_from_trip_id"]
-            isOneToOne: false
-            referencedRelation: "trips"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       user_favorites: {
         Row: {
@@ -1437,6 +1378,42 @@ export type Database = {
           target_id?: string
           target_type?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      access_requests: {
+        Row: {
+          id: string
+          user_id: string
+          email: string | null
+          display_name: string | null
+          status: string
+          granted_role: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          email?: string | null
+          display_name?: string | null
+          status?: string
+          granted_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          email?: string | null
+          display_name?: string | null
+          status?: string
+          granted_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          created_at?: string
         }
         Relationships: []
       }
@@ -1463,6 +1440,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      public_gallery_favorite_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          target_type: string
+          target_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1470,22 +1454,15 @@ export type Database = {
         }
         Returns: boolean
       }
-      public_gallery_favorite_ids: {
-        Args: never
-        Returns: {
-          target_id: string
-          target_type: string
-        }[]
-      }
       recalc_trip_budget_totals: {
         Args: { _trip_id: string }
         Returns: undefined
       }
       review_access_request: {
         Args: {
-          _decision: string
           _request_id: string
-          _role?: Database["public"]["Enums"]["app_role"]
+          _decision: string
+          _role?: Database["public"]["Enums"]["app_role"] | null
         }
         Returns: undefined
       }
