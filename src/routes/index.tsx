@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
+import { HeicImage } from "@/components/HeicImage";
+
+type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -63,7 +66,7 @@ function Index() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse")
+        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id")
         .eq("id", true)
         .maybeSingle();
       if (error) throw error;
@@ -73,6 +76,24 @@ function Index() {
   const homeMediaUrl = homeMedia
     ? supabase.storage.from("home-media").getPublicUrl(homeMedia.storage_path).data.publicUrl
     : null;
+  const welcomeType = (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
+  const { data: selectedWelcomeItem } = useQuery<any>({
+    queryKey: ["home-welcome-content", welcomeType, homeMediaSettings?.welcome_content_id],
+    enabled: welcomeType !== "home_media" && Boolean(homeMediaSettings?.welcome_content_id),
+    queryFn: async () => {
+      const contentId = homeMediaSettings?.welcome_content_id;
+      if (!contentId) return null;
+      if (welcomeType === "trip") return (await supabase.from("trips").select("id,name,description,countries").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
+      if (welcomeType === "city") return (await supabase.from("cities").select("id,name,country,description").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
+      if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").maybeSingle()).data;
+      if (welcomeType === "photo") return (await supabase.from("photos").select("id,storage_path,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
+      if (welcomeType === "instagram") return (await supabase.from("instagram_embeds").select("id,url,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
+      return null;
+    },
+  });
+  const welcomeAvailable = welcomeType === "home_media"
+    ? Boolean(homeMedia && homeMediaUrl)
+    : Boolean(selectedWelcomeItem);
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide-public", displayTarget],
     queryFn: async () => {
@@ -144,7 +165,7 @@ function Index() {
             <Button type="button" variant="outline" size="lg" onClick={scrollToMapamundi} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
               <Globe2 className="h-4 w-4" /> Lo publicado por otros viajeros
             </Button>
-            {homeMedia && homeMediaUrl && (
+            {welcomeAvailable && (
               <Button
                 type="button"
                 variant="outline"
@@ -153,7 +174,7 @@ function Index() {
                 className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
                 style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
               >
-                Mensaje de bienvenida
+                {homeMediaSettings?.welcome_button_label || "Mensaje de bienvenida"}
                 {mediaButtonRipple > 0 && (
                   <span
                     key={mediaButtonRipple}
@@ -168,11 +189,11 @@ function Index() {
         </div>
       </section>
 
-      {homeMedia && homeMediaUrl && (
+      {welcomeAvailable && (
         <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
           <DialogContent className={mediaMaximized ? "h-screen w-screen max-w-none rounded-none p-4" : "max-w-5xl"}>
             <DialogHeader className="flex-row items-center justify-between pr-8 text-left">
-              <DialogTitle>Contenido destacado</DialogTitle>
+              <DialogTitle>{homeMediaSettings?.welcome_button_label || "Mensaje de bienvenida"}</DialogTitle>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" size="icon" onClick={() => setMediaMaximized((current) => !current)} aria-label={mediaMaximized ? "Salir de pantalla completa" : "Ver a pantalla completa"}>
                   {mediaMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -185,10 +206,35 @@ function Index() {
               </div>
             </DialogHeader>
             <div className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}>
-              {homeMedia.media_type === "video" ? (
+              {welcomeType === "home_media" && homeMedia && homeMediaUrl && homeMedia.media_type === "video" ? (
                 <video src={homeMediaUrl} controls autoPlay className="max-h-full max-w-full" />
-              ) : (
+              ) : welcomeType === "home_media" && homeMediaUrl ? (
                 <img src={homeMediaUrl} alt="Contenido destacado" className="max-h-full max-w-full object-contain" />
+              ) : welcomeType === "photo" && selectedWelcomeItem?.storage_path ? (
+                <HeicImage storagePath={selectedWelcomeItem.storage_path} alt={selectedWelcomeItem.caption ?? "Fotografía pública"} className="max-h-full max-w-full object-contain" />
+              ) : welcomeType === "instagram" && selectedWelcomeItem?.url ? (
+                <iframe src={`${String(selectedWelcomeItem.url).replace(/\/$/, "")}/embed`} title={selectedWelcomeItem.caption ?? "Post de Instagram"} className="h-full min-h-[560px] w-full border-0 bg-white" />
+              ) : welcomeType === "trip" && selectedWelcomeItem ? (
+                <div className="max-w-xl space-y-4 p-8 text-center">
+                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
+                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
+                  <Button asChild><Link to="/explore/trips/$id" params={{ id: selectedWelcomeItem.id }}>Ver viaje</Link></Button>
+                </div>
+              ) : welcomeType === "city" && selectedWelcomeItem ? (
+                <div className="max-w-xl space-y-4 p-8 text-center">
+                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
+                  <p className="text-muted-foreground">{selectedWelcomeItem.country}</p>
+                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
+                  <Button asChild><Link to="/explore/cities/$id" params={{ id: selectedWelcomeItem.id }}>Ver ciudad</Link></Button>
+                </div>
+              ) : welcomeType === "place" && selectedWelcomeItem ? (
+                <div className="max-w-xl space-y-4 p-8 text-center">
+                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
+                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
+                  <Button asChild><Link to="/explore/essential-places" search={{ placeId: selectedWelcomeItem.id }}>Ver lugar</Link></Button>
+                </div>
+              ) : (
+                <p className="p-8 text-muted-foreground">No se pudo cargar el contenido.</p>
               )}
             </div>
           </DialogContent>
