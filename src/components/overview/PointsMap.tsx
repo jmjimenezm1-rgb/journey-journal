@@ -12,10 +12,12 @@ export interface MapPoint {
 export function PointsMap({
   points,
   onPointClick,
+  zoom = 5,
   className = "h-72 w-full rounded-2xl border border-border",
 }: {
   points: MapPoint[];
   onPointClick?: (p: MapPoint) => void;
+  zoom?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -31,7 +33,7 @@ export function PointsMap({
         const g = (window as any).google;
         const bounds = new g.maps.LatLngBounds();
         const map = new g.maps.Map(ref.current, {
-          zoom: 5,
+          zoom,
           center: { lat: points[0].lat, lng: points[0].lng },
           mapTypeControl: false,
           streetViewControl: false,
@@ -66,7 +68,7 @@ export function PointsMap({
     return () => {
       cancelled = true;
     };
-  }, [points]);
+  }, [points, zoom]);
 
   if (!hasMapsKey) {
     return (

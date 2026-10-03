@@ -191,6 +191,7 @@ function PublicCitiesPage() {
                       key={c.id}
                       to="/explore/cities/$id"
                       params={{ id: c.id }}
+                      search={{ placeId: undefined }}
                       className="relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
                       {(covers?.[c.id] || c.cover_url) && (

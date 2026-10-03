@@ -126,7 +126,7 @@ function PublicTripDetail() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{idx + 1}</span>
                   <div className="min-w-0 flex-1">
                     {r.cities?.visibility === "public" ? (
-                      <Link to="/explore/cities/$id" params={{ id: r.cities.id }} className="block truncate font-medium hover:text-primary">{r.cities.name}</Link>
+                      <Link to="/explore/cities/$id" params={{ id: r.cities.id }} search={{ placeId: undefined }} className="block truncate font-medium hover:text-primary">{r.cities.name}</Link>
                     ) : (
                       <span className="truncate font-medium text-muted-foreground">{r.cities?.name ?? "Ciudad"}</span>
                     )}

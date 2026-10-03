@@ -700,7 +700,6 @@ export function PlaceDetail({
               <PointsMap
                 points={[cityPoint]}
                 zoom={4}
-                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (
@@ -717,7 +716,6 @@ export function PlaceDetail({
               <PointsMap
                 points={cityMapPoints}
                 zoom={14}
-                fitToPoints={false}
                 className="h-48 w-full border border-border"
               />
             ) : (

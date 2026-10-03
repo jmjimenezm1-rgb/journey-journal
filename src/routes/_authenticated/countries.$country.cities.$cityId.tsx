@@ -97,13 +97,15 @@ console.log("CITY ID =", cityId);
       const hasSiteCoordinates = site?.lat != null && site?.lng != null;
       const hasCityCoordinates = city?.lat != null && city?.lng != null;
       if (!hasSiteCoordinates && !hasCityCoordinates) return;
-      const key = hasSiteCoordinates ? site.kind + ":" + site.id : "city:" + city.id;
+      const fallbackCity = city;
+      if (!hasSiteCoordinates && !fallbackCity) return;
+      const key = hasSiteCoordinates ? site.kind + ":" + site.id : "city:" + fallbackCity?.id;
       const point = grouped.get(key) ?? {
         id: key,
-        title: hasSiteCoordinates ? site.name : city.name,
-        lat: hasSiteCoordinates ? Number(site.lat) : Number(city.lat),
-        lng: hasSiteCoordinates ? Number(site.lng) : Number(city.lng),
-        mediaIds: [],
+        title: hasSiteCoordinates ? site.name : fallbackCity?.name ?? "Ciudad",
+        lat: hasSiteCoordinates ? Number(site.lat) : Number(fallbackCity?.lat),
+        lng: hasSiteCoordinates ? Number(site.lng) : Number(fallbackCity?.lng),
+        mediaIds: [] as string[],
         mediaCount: 0,
       };
       point.mediaIds.push(item.kind + ":" + item.id);

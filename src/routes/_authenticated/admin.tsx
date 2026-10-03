@@ -300,7 +300,7 @@ function AdminPage() {
     const { error } = await supabase.rpc("review_access_request", {
       _request_id: request.id,
       _decision: approved ? "approved" : "rejected",
-      _role: approved ? "collaborator" : null,
+      _role: approved ? "collaborator" : undefined,
     });
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });

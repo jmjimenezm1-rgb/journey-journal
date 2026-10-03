@@ -24,6 +24,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
       { property: "og:title", content: "Tu diario de viajes" },
       { property: "og:description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Index,
@@ -173,7 +175,7 @@ function Index() {
                 onClick={() => {
                   setMediaButtonRipple((current) => current + 1);
                   if (welcomeType === "trip" && selectedWelcomeItem) return void navigate({ to: "/explore/trips/$id", params: { id: selectedWelcomeItem.id } });
-                  if (welcomeType === "city" && selectedWelcomeItem) return void navigate({ to: "/explore/cities/$id", params: { id: selectedWelcomeItem.id } });
+                  if (welcomeType === "city" && selectedWelcomeItem) return void navigate({ to: "/explore/cities/$id", params: { id: selectedWelcomeItem.id }, search: { placeId: undefined } });
                   if (welcomeType === "place" && selectedWelcomeItem) return void navigate({ to: "/explore/essential-places", search: { placeId: selectedWelcomeItem.id, cityId: selectedWelcomeItem.city_id } });
                   setMediaMaximized(false);
                   setMediaOpen(true);
@@ -232,7 +234,7 @@ function Index() {
                   <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
                   <p className="text-muted-foreground">{selectedWelcomeItem.country}</p>
                   {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
-                  <Button asChild><Link to="/explore/cities/$id" params={{ id: selectedWelcomeItem.id }}>Ver ciudad</Link></Button>
+                  <Button asChild><Link to="/explore/cities/$id" params={{ id: selectedWelcomeItem.id }} search={{ placeId: undefined }}>Ver ciudad</Link></Button>
                 </div>
               ) : welcomeType === "place" && selectedWelcomeItem ? (
                 <div className="max-w-xl space-y-4 p-8 text-center">
