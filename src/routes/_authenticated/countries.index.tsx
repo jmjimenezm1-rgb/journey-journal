@@ -251,7 +251,7 @@ function LegacyCountriesMap({ rows }: { rows: CountryRow[] }) {
       .then(() => {
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
-        const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: true });
         const bounds = new g.maps.LatLngBounds();
         rows.filter((r) => r.lat != null && r.lng != null).forEach((r) => {
           const pos = { lat: r.lat!, lng: r.lng! };
