@@ -1,3 +1,4 @@
-- [ ] Ampliar las etiquetas del mapa para mostrar ambas métricas y activarlas por defecto.
-- [ ] Distribuir las banderas hacia el exterior de su continente sin perder el anclaje geográfico.
-- [ ] Resolver los errores de compilación pendientes y verificar la vista del mapa.
+- [x] Ampliar las etiquetas del mapa para mostrar ambas métricas y activarlas por defecto.
+- [x] Distribuir las banderas hacia el exterior de su continente sin perder el anclaje geográfico.
+- [x] Resolver los errores de compilación pendientes y verificar los controles en escritorio y móvil.
+- [ ] Verificar la disposición visual de banderas sobre el mapa real; bloqueado por la autorización del dominio local en Google Maps.

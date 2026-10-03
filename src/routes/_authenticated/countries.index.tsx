@@ -410,7 +410,7 @@ function createCountryFlagOverlays(
     const angle = Math.atan2(dy, dx);
     const base = Math.max(38, width / 2 + 12);
     const candidates: Array<{ x: number; y: number; preference: number }> = [];
-    for (const ring of [0, 1, 2, 3]) {
+    for (const ring of [0, 1, 2, 3, 4, 5, 6, 7]) {
       for (const [turn, bias] of [[0, 0], [-0.55, 8], [0.55, 8], [-1.1, 18], [1.1, 18], [-1.6, 30], [1.6, 30]] as const) {
         const radius = base + ring * 38;
         candidates.push({ x: Math.round(Math.cos(angle + turn) * radius), y: Math.round(Math.sin(angle + turn) * radius), preference: bias + ring * 12 });
@@ -418,7 +418,7 @@ function createCountryFlagOverlays(
     }
     // Last resort: use the inward side rather than pile labels on top of one another.
     for (const turn of [-2.2, 2.2, Math.PI]) {
-      for (const ring of [0, 1, 2]) {
+      for (const ring of [0, 1, 2, 3, 4, 5]) {
         const radius = base + ring * 38;
         candidates.push({ x: Math.round(Math.cos(angle + turn) * radius), y: Math.round(Math.sin(angle + turn) * radius), preference: 55 + ring * 12 });
       }
@@ -569,10 +569,14 @@ function createCountryFlagOverlays(
 
         const distance = Math.hypot(offset.x, offset.y);
         const angle = Math.atan2(offset.y, offset.x) * 180 / Math.PI;
+        const edgeDistance = Math.min(
+          width / 2 / Math.max(Math.abs(offset.x / distance), 0.001),
+          labelHeight / 2 / Math.max(Math.abs(offset.y / distance), 0.001),
+        );
         item.button.style.left = `${point.x}px`;
         item.button.style.top = `${point.y}px`;
         item.label.style.transform = `translate(${offset.x - width / 2}px, ${offset.y - labelHeight / 2}px)`;
-        item.leader.style.width = `${Math.max(0, distance - 10)}px`;
+        item.leader.style.width = `${Math.max(0, distance - edgeDistance - 3)}px`;
         item.leader.style.transform = `rotate(${angle}deg)`;
       });
     }
