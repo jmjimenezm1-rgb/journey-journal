@@ -394,6 +394,7 @@ function MapPage() {
             zoom: 2,
             streetViewControl: false,
             mapTypeControl: false,
+            fullscreenControl: true,
           });
         }
 
