@@ -41,7 +41,7 @@ const normCountry = (value?: string | null) => (value ?? "").trim().toLowerCase(
 
 function CountriesPage() {
   const [view, setView] = useState<"table" | "map" | "data">("map");
-  const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits"]));
+  const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -387,30 +387,51 @@ function createCountryFlagOverlays(
   onClick: (row: CountryRow) => void,
 ) {
   const OverlayView = g.maps.OverlayView;
-  const labelWidth = 48;
   const labelHeight = 30;
-  const collisionGap = 5;
-  const candidateOffsets = [
-    { x: 0, y: -32 },
-    { x: 31, y: -27 },
-    { x: -31, y: -27 },
-    { x: 42, y: 0 },
-    { x: -42, y: 0 },
-    { x: 35, y: 28 },
-    { x: -35, y: 28 },
-    { x: 0, y: 34 },
-    { x: 62, y: -22 },
-    { x: -62, y: -22 },
-    { x: 62, y: 24 },
-    { x: -62, y: 24 },
-    { x: 0, y: -66 },
-  ];
+  const collisionGap = 6;
+
+  // Prioritize the open side of each landmass, then fan out in rings if crowded.
+  // The continental centers are stable across users and zoom levels; unlike a
+  // centroid of visited countries, a solitary country still points outwards.
+  function continentCenter(lat: number, lng: number) {
+    if (lng < -30) {
+      if (lat < 9) return { lat: -16, lng: -60 }; // South America
+      return { lat: 44, lng: -101 }; // North/Central America
+    }
+    if (lng > 110 && lat < -10) return { lat: -25, lng: 134 }; // Oceania
+    if (lng < 35 && lat < 36) return { lat: 2, lng: 20 }; // Africa
+    if (lng < 40 && lat >= 36) return { lat: 52, lng: 14 }; // Europe
+    return { lat: 35, lng: 90 }; // Asia
+  }
+
+  function candidateOffsets(point: { x: number; y: number }, center: { x: number; y: number }, width: number) {
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+    const angle = Math.atan2(dy, dx);
+    const base = Math.max(38, width / 2 + 12);
+    const candidates: Array<{ x: number; y: number; preference: number }> = [];
+    for (const ring of [0, 1, 2, 3]) {
+      for (const [turn, bias] of [[0, 0], [-0.55, 8], [0.55, 8], [-1.1, 18], [1.1, 18], [-1.6, 30], [1.6, 30]] as const) {
+        const radius = base + ring * 38;
+        candidates.push({ x: Math.round(Math.cos(angle + turn) * radius), y: Math.round(Math.sin(angle + turn) * radius), preference: bias + ring * 12 });
+      }
+    }
+    // Last resort: use the inward side rather than pile labels on top of one another.
+    for (const turn of [-2.2, 2.2, Math.PI]) {
+      for (const ring of [0, 1, 2]) {
+        const radius = base + ring * 38;
+        candidates.push({ x: Math.round(Math.cos(angle + turn) * radius), y: Math.round(Math.sin(angle + turn) * radius), preference: 55 + ring * 12 });
+      }
+    }
+    return candidates;
+  }
 
   type FlagElement = {
     row: CountryRow;
     button: HTMLButtonElement;
     label: HTMLSpanElement;
     leader: HTMLSpanElement;
+    width: number;
   };
 
   class CountryFlagsOverlay extends OverlayView {
@@ -457,7 +478,8 @@ function createCountryFlagOverlays(
         label.style.display = "flex";
         label.style.alignItems = "center";
         label.style.gap = "3px";
-        label.style.width = `${labelWidth}px`;
+        label.style.width = "max-content";
+        label.style.minWidth = "76px";
         label.style.height = `${labelHeight}px`;
         label.style.padding = "3px";
         label.style.border = "1px solid color-mix(in oklch, var(--foreground) 24%, transparent)";
@@ -473,8 +495,8 @@ function createCountryFlagOverlays(
           flag.src = image;
           flag.alt = "";
           flag.style.display = "block";
-          flag.style.width = "25px";
-          flag.style.height = "16px";
+          flag.style.width = "22px";
+          flag.style.height = "15px";
           flag.style.flex = "0 0 auto";
           flag.style.borderRadius = "2px";
           flag.style.objectFit = "cover";
@@ -484,9 +506,8 @@ function createCountryFlagOverlays(
         const value = document.createElement("span");
         value.textContent = metricText(row, metrics) || "•";
         value.style.minWidth = "13px";
-        value.style.overflow = "hidden";
         value.style.color = "var(--foreground)";
-        value.style.font = "700 9px/1 var(--font-sans)";
+        value.style.font = "700 10px/1 var(--font-sans)";
         value.style.textAlign = "center";
         value.style.whiteSpace = "nowrap";
         label.appendChild(value);
@@ -500,7 +521,7 @@ function createCountryFlagOverlays(
         button.addEventListener("click", () => onClick(row));
         button.append(leader, anchor, label);
         pane.appendChild(button);
-        return { row, button, label, leader };
+        return { row, button, label, leader, width: Math.ceil(label.getBoundingClientRect().width) };
       });
     }
 
@@ -508,6 +529,7 @@ function createCountryFlagOverlays(
       const projection = this.getProjection();
       if (!projection) return;
       const placed: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+      const viewport = map.getDiv().getBoundingClientRect();
 
       const projected = this.elements.flatMap((item) => {
         const point = projection.fromLatLngToDivPixel(new g.maps.LatLng(item.row.lat, item.row.lng));
@@ -515,22 +537,32 @@ function createCountryFlagOverlays(
       });
 
       projected.sort((a, b) => a.point.x - b.point.x || a.point.y - b.point.y);
-      projected.forEach(({ item, point }, index) => {
-        const rotatedCandidates = candidateOffsets.map((_, offsetIndex) => candidateOffsets[(offsetIndex + index) % candidateOffsets.length]);
-        const offset = rotatedCandidates.find((candidate) => {
-          const box = {
-            left: point.x + candidate.x - labelWidth / 2 - collisionGap,
-            right: point.x + candidate.x + labelWidth / 2 + collisionGap,
-            top: point.y + candidate.y - labelHeight / 2 - collisionGap,
-            bottom: point.y + candidate.y + labelHeight / 2 + collisionGap,
-          };
-          return !placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
-        }) ?? rotatedCandidates[rotatedCandidates.length - 1];
-
-        if (!offset) return;
+      projected.forEach(({ item, point }) => {
+        const width = item.width;
+        const continent = continentCenter(item.row.lat ?? 0, item.row.lng ?? 0);
+        const center = projection.fromLatLngToDivPixel(new g.maps.LatLng(continent.lat, continent.lng));
+        const containerPoint = projection.fromLatLngToContainerPixel(new g.maps.LatLng(item.row.lat, item.row.lng));
+        const candidates = candidateOffsets(point, center ?? { x: point.x, y: point.y - 1 }, width);
+        const boxFor = (offset: { x: number; y: number }) => ({
+          left: point.x + offset.x - width / 2 - collisionGap,
+          right: point.x + offset.x + width / 2 + collisionGap,
+          top: point.y + offset.y - labelHeight / 2 - collisionGap,
+          bottom: point.y + offset.y + labelHeight / 2 + collisionGap,
+        });
+        const inView = (offset: { x: number; y: number }) => {
+          if (!containerPoint) return true;
+          return containerPoint.x + offset.x - width / 2 >= 2 && containerPoint.x + offset.x + width / 2 <= viewport.width - 2 && containerPoint.y + offset.y - labelHeight / 2 >= 2 && containerPoint.y + offset.y + labelHeight / 2 <= viewport.height - 2;
+        };
+        const offset = candidates
+          .filter((candidate) => !placed.some((other) => {
+            const box = boxFor(candidate);
+            return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
+          }))
+          .sort((a, b) => Number(!inView(a)) * 1000 + a.preference - (Number(!inView(b)) * 1000 + b.preference))[0]
+          ?? candidates[0];
         placed.push({
-          left: point.x + offset.x - labelWidth / 2 - collisionGap,
-          right: point.x + offset.x + labelWidth / 2 + collisionGap,
+          left: point.x + offset.x - width / 2 - collisionGap,
+          right: point.x + offset.x + width / 2 + collisionGap,
           top: point.y + offset.y - labelHeight / 2 - collisionGap,
           bottom: point.y + offset.y + labelHeight / 2 + collisionGap,
         });
@@ -539,7 +571,7 @@ function createCountryFlagOverlays(
         const angle = Math.atan2(offset.y, offset.x) * 180 / Math.PI;
         item.button.style.left = `${point.x}px`;
         item.button.style.top = `${point.y}px`;
-        item.label.style.transform = `translate(${offset.x - labelWidth / 2}px, ${offset.y - labelHeight / 2}px)`;
+        item.label.style.transform = `translate(${offset.x - width / 2}px, ${offset.y - labelHeight / 2}px)`;
         item.leader.style.width = `${Math.max(0, distance - 10)}px`;
         item.leader.style.transform = `rotate(${angle}deg)`;
       });
