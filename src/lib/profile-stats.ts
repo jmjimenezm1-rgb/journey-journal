@@ -53,19 +53,26 @@ export function cityDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<str
       return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 86400000) + 1);
     };
     const samePlace = (city: CityLite, record: ResidenceRecord) => norm(city.name) === norm(record.city) && norm(city.country) === norm(record.country);
+    const sameResidencePlace = samePlace({ name: birth.city, country: birth.country }, current);
     const currentRaw = daysBetween(current?.date_from, current?.date_to);
+    // When birth and current residence are the same place, they represent one
+    // continuous period. Start at the birth date instead of adding both
+    // records, which would count that period twice.
+    const residenceRaw = sameResidencePlace
+      ? daysBetween(birth?.date_from, current?.date_to)
+      : currentRaw;
     // The current residence period must exclude days spent in every other
     // city. Days assigned to the residence city itself are not deducted.
     const daysOutsideCurrentCity = cities.reduce(
       (sum, city) => samePlace(city, current) ? sum : sum + Math.max(0, Number(city.dias ?? 0) || 0),
       0,
     );
-    const currentDays = Math.max(0, currentRaw - daysOutsideCurrentCity);
+    const currentDays = Math.max(0, residenceRaw - daysOutsideCurrentCity);
     let birthDays = daysBetween(birth?.date_from, birth?.date_to);
     // If the travel days are greater than the current residence period, use
     // the excess only once, against the birth-city period, avoiding negative
     // balances while preserving the total time lived.
-    if (currentRaw < daysOutsideCurrentCity) {
+    if (!sameResidencePlace && currentRaw < daysOutsideCurrentCity) {
       birthDays = Math.max(0, birthDays - (daysOutsideCurrentCity - currentRaw));
     }
     const m = new Map<string, number>();
@@ -73,7 +80,8 @@ export function cityDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<str
       const key = keyOf(city);
       const isBirthCity = samePlace(city, birth);
       const isCurrentCity = samePlace(city, current);
-      if (isBirthCity && isCurrentCity) m.set(key, capToLifetime(birthDays + currentDays, p));
+      if (sameResidencePlace && isCurrentCity) m.set(key, capToLifetime(currentDays, p));
+      else if (isBirthCity && isCurrentCity) m.set(key, capToLifetime(birthDays + currentDays, p));
       else if (isBirthCity) m.set(key, capToLifetime(birthDays, p));
       else if (isCurrentCity) m.set(key, capToLifetime(currentDays, p));
       else m.set(key, capToLifetime(Number(city.dias ?? 0) || 0, p));
@@ -113,14 +121,20 @@ export function countryDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<
     };
     const currentCountry = norm(current?.country);
     const birthCountry = norm(birth?.country);
+    const sameResidenceCountry = currentCountry === birthCountry;
     const currentRaw = daysBetween(current?.date_from, current?.date_to);
+    const residenceRaw = sameResidenceCountry
+      ? daysBetween(birth?.date_from, current?.date_to)
+      : currentRaw;
     const daysOutsideCurrentCountry = cities.reduce((sum, city) =>
       norm(city.country) === currentCountry ? sum : sum + Math.max(0, Number(city.dias ?? 0) || 0), 0);
     const daysTravelledWithinCurrentCountry = cities.reduce((sum, city) =>
       norm(city.country) === currentCountry ? sum + Math.max(0, Number(city.dias ?? 0) || 0) : sum, 0);
-    const currentCountryDays = Math.max(0, currentRaw - daysOutsideCurrentCountry) + daysTravelledWithinCurrentCountry;
+    const currentCountryDays = sameResidenceCountry
+      ? Math.max(0, residenceRaw - daysOutsideCurrentCountry)
+      : Math.max(0, residenceRaw - daysOutsideCurrentCountry) + daysTravelledWithinCurrentCountry;
     let birthCountryDays = daysBetween(birth?.date_from, birth?.date_to);
-    if (currentRaw < daysOutsideCurrentCountry) {
+    if (!sameResidenceCountry && currentRaw < daysOutsideCurrentCountry) {
       birthCountryDays = Math.max(0, birthCountryDays - (daysOutsideCurrentCountry - currentRaw));
     }
 
@@ -133,10 +147,9 @@ export function countryDaysMap(cities: CityLite[], p?: ProfileLite | null): Map<
       m.set(country, capToLifetime((m.get(country) ?? 0) + Math.max(0, Number(city.dias ?? 0) || 0), p));
     }
     if (current?.country?.trim()) m.set(current.country.trim(), capToLifetime(currentCountryDays, p));
-    if (birth?.country?.trim()) {
+    if (birth?.country?.trim() && !sameResidenceCountry) {
       const currentBirthValue = m.get(birth.country.trim()) ?? 0;
-      if (birthCountry === currentCountry) m.set(birth.country.trim(), capToLifetime(currentBirthValue + birthCountryDays, p));
-      else m.set(birth.country.trim(), capToLifetime(currentBirthValue + birthCountryDays + cities.reduce((sum, city) =>
+      m.set(birth.country.trim(), capToLifetime(currentBirthValue + birthCountryDays + cities.reduce((sum, city) =>
         norm(city.country) === birthCountry ? sum + Math.max(0, Number(city.dias ?? 0) || 0) : sum, 0), p));
     }
     for (const record of records) if (record.country.trim() && !m.has(record.country.trim())) m.set(record.country.trim(), 0);
