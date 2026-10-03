@@ -86,6 +86,7 @@ export function AppHeader() {
         <div className="flex items-center gap-1">
           <Link
             to="/profile"
+            search={{ open: false }}
             aria-label="Ir a mi perfil"
             title="Mi perfil"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"

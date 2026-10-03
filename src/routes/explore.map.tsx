@@ -86,7 +86,7 @@ function PublicMapPage() {
               map: mapRef.current,
               title: `${c.name} · ${c.country}`,
           });
-          m.addListener("click", () => navigate({ to: "/explore/cities/$id", params: { id: c.id } }));
+          m.addListener("click", () => navigate({ to: "/explore/cities/$id", params: { id: c.id }, search: { placeId: undefined } }));
           markers.push(m);
         });
       })

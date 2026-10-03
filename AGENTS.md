@@ -1,3 +1,3 @@
 # Project architecture rules
 
-- Country map labels are placed by one shared Google Maps overlay that resolves screen-space collisions and keeps geographic anchors connected; this prevents overlapping independent markers.
+- Country map labels use one shared Google Maps overlay, measured label bounds and outward continental placement with screen-space collision avoidance and connected geographic anchors; this keeps labels readable without changing their true locations.
