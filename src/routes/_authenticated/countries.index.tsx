@@ -611,7 +611,7 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
     loadMaps().then(async () => {
       if (cancelled || !ref.current) return;
       const g = (window as any).google;
-      const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+      const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: true });
       const byCountry = new Map(rows.map((row) => [geoCountryKey(row.country), row]));
       const response = await fetch(GEOJSON_URL);
       if (!response.ok) throw new Error("No se pudo cargar el mapa geográfico de países.");
