@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -40,6 +41,7 @@ export type PlaceCard = {
   city: City;
   trips: Trip[];
   media: Media | null;
+  mediaItems: Media[];
   year: number | null;
 };
 
@@ -69,6 +71,21 @@ function chooseMedia(
       .flatMap((id) => embedsByPlace.get(id) ?? [])
       .map((p) => ({ ...p, kind: "instagram" as const })),
   )[0] ?? null;
+}
+
+function chooseMediaItems(
+  placeIds: string[],
+  photosByPlace: Map<string, any[]>,
+  embedsByPlace: Map<string, any[]>,
+  favoriteKeys: Set<string>,
+): Media[] {
+  const sort = (items: Media[]) => items.sort(
+    (a, b) => Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+  const photos = sort(placeIds.flatMap((id) => photosByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "photo" as const })));
+  const posts = sort(placeIds.flatMap((id) => embedsByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "instagram" as const })));
+  return [...photos, ...posts];
 }
 
 /**
@@ -268,6 +285,12 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
         const firstYear = associatedTrips
           .map((t) => Number(t.start_date?.slice(0, 4)))
           .find((n) => Number.isFinite(n));
+        const mediaItems = chooseMediaItems(
+          placeAncestors.get(place.id) ?? [place.id],
+          photosByPlace,
+          embedsByPlace,
+          favoriteKeys,
+        );
         return {
           place,
           city,
@@ -278,6 +301,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
             embedsByPlace,
             favoriteKeys,
           ),
+          mediaItems,
           year: firstYear ?? null,
         };
       });
@@ -574,6 +598,7 @@ export function PlaceDetail({
   tripPath: (id: string) => string;
   galleryPath: string;
 }) {
+  const [mediaOpen, setMediaOpen] = useState(false);
   const cityPoint: MapPoint = {
     id: card.city.id,
     name: card.city.name,
@@ -616,7 +641,7 @@ export function PlaceDetail({
             {card.place.visited && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />}
           </div>
           {card.media && (
-            <div className="mt-5 overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft">
+            <button type="button" onClick={() => setMediaOpen(true)} className="mt-5 block w-full overflow-hidden rounded-2xl border border-border bg-secondary text-left shadow-soft focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar contenido multimedia del lugar">
               {card.media.kind === "photo" && card.media.storage_path ? (
                 <HeicImage
                   storagePath={card.media.storage_path}
@@ -632,7 +657,15 @@ export function PlaceDetail({
                   className="h-[26rem] w-full border-0 bg-white"
                 />
               ) : null}
-            </div>
+            </button>
+          )}
+          {card.media && (
+            <MediaViewerDialog
+              items={(card.mediaItems ?? [{ id: card.media.id, kind: card.media.kind, storage_path: card.media.storage_path, url: card.media.url, caption: card.media.caption }]).map((item) => ({ id: item.id, kind: item.kind, storage_path: item.storage_path, url: item.url, caption: item.caption }))}
+              selectedId={card.media.id}
+              open={mediaOpen}
+              onOpenChange={setMediaOpen}
+            />
           )}
           {card.place.description && (
             <p className="mt-5 leading-relaxed text-foreground/85">{card.place.description}</p>
