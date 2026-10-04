@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Footprints, PersonStanding, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
+import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Bus, Footprints, PersonStanding, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
@@ -540,6 +540,17 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   const worldRounds = totalKm / 40000;
   const walkingKm = kms.find((transport) => transport.key === "andando")?.km ?? 0;
   const walkingWorldRounds = walkingKm / 40000;
+  const movementDays = useMemo(() => {
+    const walkingKeys = new Set(["andando", "bicicleta"]);
+    const hours = transports.reduce((result, transport) => result + hoursFor(transport.key, transport.km), 0);
+    const walkingHours = transports
+      .filter((transport) => walkingKeys.has(transport.key))
+      .reduce((result, transport) => result + hoursFor(transport.key, transport.km), 0);
+    return {
+      travelling: Math.max(0, hours - walkingHours) / 24,
+      walking: walkingHours / 24,
+    };
+  }, [transports]);
 
   const cityById = useMemo(() => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])), [data]);
   const cityKey = (name: unknown, country: unknown) => `${String(name ?? "").trim().toLocaleLowerCase()}|${String(country ?? "").trim().toLocaleLowerCase()}`;
@@ -594,6 +605,25 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
             ))}
           </div>
         )}
+      </Card>
+
+      <Card title="Días en movimiento" icon={Plane}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4">
+            <Bus className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.travelling.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</p>
+              <p className="text-sm text-muted-foreground">días viajando</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4">
+            <PersonStanding className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.walking.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</p>
+              <p className="text-sm text-muted-foreground">días paseando</p>
+            </div>
+          </div>
+        </div>
       </Card>
 
       <div className="grid w-full min-w-0 gap-4 lg:grid-cols-2">
