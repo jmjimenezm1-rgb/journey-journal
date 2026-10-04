@@ -1,110 +1,66 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-export type ViewerMedia = {
-  id: string;
-  kind: "photo" | "instagram";
-  storage_path?: string | null;
-  url?: string | null;
-  caption?: string | null;
-};
-
-type MediaViewerDialogProps = {
-  items: ViewerMedia[];
-  selectedId?: string | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-};
+export type ViewerMedia = { id: string; kind: "photo" | "instagram"; storage_path?: string | null; url?: string | null; caption?: string | null };
+type MediaViewerDialogProps = { items: ViewerMedia[]; selectedId?: string | null; open: boolean; onOpenChange: (open: boolean) => void };
 
 export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: MediaViewerDialogProps) {
-  const initialIndex = Math.max(0, items.findIndex((item) => item.id === selectedId));
-  const [index, setIndex] = useState(initialIndex);
+  const [index, setIndex] = useState(Math.max(0, items.findIndex((item) => item.id === selectedId)));
   const [photoRatio, setPhotoRatio] = useState<number | null>(null);
-
   const current = items[index] ?? null;
   const isPhoto = current?.kind === "photo";
-  const instagramUrl = current?.kind === "instagram" && current.url
-    ? `${current.url.replace(/\/$/, "")}/embed`
-    : null;
+  const instagramUrl = current?.kind === "instagram" && current.url ? `${current.url.replace(/\/$/, "")}/embed` : null;
 
-  const move = (offset: number) => {
-    if (!items.length) return;
-    setIndex((value) => (value + offset + items.length) % items.length);
-  };
-
-  // When a different thumbnail opens the same dialog, select that item.
   useEffect(() => {
     if (!open) return;
     const next = items.findIndex((item) => item.id === selectedId);
     if (next >= 0) setIndex(next);
   }, [open, selectedId, items]);
+  useEffect(() => setPhotoRatio(null), [current?.id]);
 
-  useEffect(() => {
-    setPhotoRatio(null);
-  }, [current?.id]);
+  const move = (offset: number) => {
+    if (items.length) setIndex((value) => (value + offset + items.length) % items.length);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        style={isPhoto && photoRatio ? { width: `min(96vw, calc((100dvh - 5rem) * ${photoRatio}))` } : undefined}
-        className={`flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-fit w-fit max-w-[96vw]" : "h-[92vh] w-[96vw] max-w-6xl"}`}
+        style={isPhoto && photoRatio ? { width: `min(calc(100vw - 1rem), calc((100dvh - 1rem) * ${photoRatio}))`, height: `min(calc(100dvh - 1rem), calc((100vw - 1rem) / ${photoRatio}))` } : undefined}
+        className={`flex min-w-0 max-w-none flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)]" : "h-[92vh] w-[96vw] max-w-6xl"}`}
       >
         <DialogTitle className="sr-only">Visor multimedia</DialogTitle>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-black/5">
           {current?.kind === "photo" && current.storage_path ? (
             <HeicImage
               storagePath={current.storage_path}
               alt={current.caption ?? "Fotografía ampliada"}
-              onLoad={(event) => {
-                const image = event.currentTarget;
-                if (image.naturalWidth && image.naturalHeight) setPhotoRatio(image.naturalWidth / image.naturalHeight);
-              }}
-              className="block h-auto w-auto max-h-[calc(100dvh-5rem)] max-w-[calc(100vw-1rem)] object-contain"
+              loading="eager"
+              onLoad={(event) => { const image = event.currentTarget; if (image.naturalWidth && image.naturalHeight) setPhotoRatio(image.naturalWidth / image.naturalHeight); }}
+              className="block h-auto w-auto max-h-full max-w-full object-contain"
             />
           ) : current?.kind === "instagram" && instagramUrl ? (
-            <div className="relative flex h-full min-h-[520px] w-full items-center justify-center bg-white">
+            <div className="relative flex h-full min-h-[520px] w-full items-center justify-center overflow-hidden bg-white">
               <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
             </div>
           ) : null}
+          {items.length > 1 && (
+            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-4">
+              <Button type="button" size="icon" variant="secondary" aria-label="Anterior" onClick={() => move(-1)} className="rounded-full bg-background/90 shadow-lg"><ChevronLeft className="h-5 w-5" /></Button>
+              <Button type="button" size="icon" variant="secondary" aria-label="Siguiente" onClick={() => move(1)} className="rounded-full bg-background/90 shadow-lg"><ChevronRight className="h-5 w-5" /></Button>
+            </div>
+          )}
         </div>
-        {items.length > 1 && (
-          <div className="flex shrink-0 items-center justify-center gap-4 py-1">
-            <Button type="button" size="icon" variant="secondary" aria-label="Anterior" onClick={() => move(-1)} className="rounded-full shadow-lg">
-              <ChevronLeft className="h-5 w-5" />
-            </Button>
-            <Button type="button" size="icon" variant="secondary" aria-label="Siguiente" onClick={() => move(1)} className="rounded-full shadow-lg">
-              <ChevronRight className="h-5 w-5" />
-            </Button>
-          </div>
-        )}
-        {current && (
-          <div className="flex shrink-0 items-center justify-between gap-3 px-1 text-sm">
-            <span className="truncate text-muted-foreground">{current.caption ?? (current.kind === "instagram" ? "Post de Instagram" : "Fotografía")}</span>
-            {current.kind === "instagram" && current.url && (
-              <a href={current.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-primary underline underline-offset-2">
-                Abrir en Instagram <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
-            {items.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{index + 1} / {items.length}</span>}
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-type MediaLightboxGridProps = {
-  items: ViewerMedia[];
-  className?: string;
-};
-
+type MediaLightboxGridProps = { items: ViewerMedia[]; className?: string };
 export function MediaLightboxGrid({ items, className = "" }: MediaLightboxGridProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedOpen = Boolean(selectedId);
-
   return (
     <>
       <div className={`grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6 ${className}`}>
@@ -116,13 +72,11 @@ export function MediaLightboxGrid({ items, className = "" }: MediaLightboxGridPr
           <div key={item.id} className="relative overflow-hidden rounded-xl border border-border bg-card p-2 text-left shadow-soft">
             <iframe src={`${item.url?.replace(/\/$/, "")}/embed`} title={item.caption ?? "Instagram"} loading="lazy" scrolling="no" className="h-[360px] w-full border-0 bg-white" />
             <button type="button" onClick={() => setSelectedId(item.id)} className="absolute bottom-12 left-[16%] right-[16%] top-2 z-10 cursor-zoom-in" aria-label="Ampliar post de Instagram" />
-            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedId(item.id)} className="mt-2 w-full">
-              Ampliar post
-            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedId(item.id)} className="mt-2 w-full">Ampliar post</Button>
           </div>
         ))}
       </div>
-      <MediaViewerDialog items={items} selectedId={selectedId} open={selectedOpen} onOpenChange={(open) => { if (!open) setSelectedId(null); }} />
+      <MediaViewerDialog items={items} selectedId={selectedId} open={Boolean(selectedId)} onOpenChange={(open) => { if (!open) setSelectedId(null); }} />
     </>
   );
 }

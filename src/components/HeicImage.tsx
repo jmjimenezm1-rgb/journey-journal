@@ -9,6 +9,7 @@ export function HeicImage({
   className,
   onConverted,
   onLoad,
+  loading = "lazy",
 }: {
   src?: string;
   storagePath?: string;
@@ -16,6 +17,7 @@ export function HeicImage({
   className?: string;
   onConverted?: (blob: Blob) => void;
   onLoad?: (event: React.SyntheticEvent<HTMLImageElement>) => void;
+  loading?: "lazy" | "eager";
 }) {
   const [signedSrc, setSignedSrc] = useState<string | null>(src ?? null);
   const isHeic = isHeicSource(storagePath ?? signedSrc ?? src ?? "");
@@ -97,5 +99,5 @@ export function HeicImage({
     );
   }
 
-  return <img src={resolved} alt={alt ?? ""} className={className} loading="lazy" onLoad={onLoad} />;
+  return <img src={resolved} alt={alt ?? ""} className={className} loading={loading} onLoad={onLoad} />;
 }
