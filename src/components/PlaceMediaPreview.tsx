@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 
 type PlaceMediaPreviewProps = {
@@ -79,7 +79,9 @@ export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPost
 
   if (!selected) return <div ref={previewRef} className="min-h-1" />;
 
-  const postUrl = selected.kind === "post" ? `${String(selected.item.url).replace(/\/$/, "")}/embed` : "";
+  const viewerItem = selected.kind === "photo"
+    ? { id: selected.item.id, kind: "photo" as const, storage_path: selected.item.storage_path, caption: selected.item.caption }
+    : { id: selected.item.id, kind: "instagram" as const, url: selected.item.url, caption: selected.item.caption };
 
   return (
     <div ref={previewRef}>
@@ -92,22 +94,11 @@ export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPost
         {selected.kind === "photo" ? (
           <HeicImage storagePath={selected.item.storage_path} alt={selected.item.caption ?? "Fotografia del lugar"} className="h-48 w-full object-cover" />
         ) : (
-          <iframe src={postUrl} title={selected.item.caption ?? "Post de Instagram del lugar"} loading="lazy" scrolling="no" className="pointer-events-none h-72 w-full border-0 bg-white" />
+          <iframe src={`${String(selected.item.url).replace(/\/$/, "")}/embed`} title={selected.item.caption ?? "Post de Instagram del lugar"} loading="lazy" scrolling="no" className="pointer-events-none h-72 w-full border-0 bg-white" />
         )}
       </button>
 
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col overflow-hidden p-2 sm:p-4">
-          <DialogTitle className="sr-only">Contenido multimedia del lugar</DialogTitle>
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
-            {selected.kind === "photo" ? (
-              <HeicImage storagePath={selected.item.storage_path} alt={selected.item.caption ?? "Fotografia ampliada del lugar"} className="max-h-full max-w-full object-contain" />
-            ) : (
-              <iframe src={postUrl} title={selected.item.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <MediaViewerDialog items={[viewerItem]} selectedId={viewerItem.id} open={expanded} onOpenChange={setExpanded} />
     </div>
   );
 }
