@@ -1,5 +1,6 @@
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
+import { getInstagramPdfPhoto } from "@/lib/instagram-pdf.functions";
 
 function slug(value: string) {
   return (value || "pagina").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -94,6 +95,19 @@ function documentRect(element: Element, document: Document) {
 
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
+  const instagramUrls = [...new Set(Array.from(document.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]"))
+    .map((image) => image.dataset.pdfInstagramPhoto).filter((url): url is string => Boolean(url)))];
+  const instagramPhotos = new Map<string, string>();
+  // Limit simultaneous requests: an unavailable Instagram image must never block the export.
+  for (let start = 0; start < instagramUrls.length; start += 4) {
+    const batch = instagramUrls.slice(start, start + 4);
+    await Promise.all(batch.map(async (url) => {
+      try {
+        const photo = await getInstagramPdfPhoto({ data: { url } });
+        if (photo) instagramPhotos.set(url, photo);
+      } catch { /* Keep the link and caption when the photo is unavailable. */ }
+    }));
+  }
   const viewportWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
   // Se captura con un ancho fijo mas estrecho que el escritorio: al llevarlo a A4
   // el texto resultante es notablemente mas legible.
@@ -109,7 +123,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 24;
+  const margin = 16;
   const contentWidth = pageWidth - margin * 2;
   const contentPageHeight = pageHeight - margin * 2;
   const scaleToPdf = contentWidth / width;
@@ -192,20 +206,36 @@ export async function shareOrDownloadPagePdf(title: string) {
       igStyle.textContent = `
         [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
         [data-pdf-only] { display: block !important; }
-        [data-ig-grid] { grid-template-columns: 1fr !important; gap: 8px !important; }
+         [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+         [data-pdf-instagram-photo]:not([src]) { display: none !important; }
+         [data-pdf-instagram-photo][src] { display: block !important; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
+        [data-pdf-city-grid] { grid-template-columns: 1fr !important; }
+        [data-pdf-city-card] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) !important; align-items: center; }
+        [data-pdf-city-card] > a { min-width: 0; }
       `;
       clonedDocument.head.appendChild(igStyle);
+       clonedDocument.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]").forEach((image) => {
+         const url = image.dataset.pdfInstagramPhoto;
+         const photo = url ? instagramPhotos.get(url) : null;
+         if (photo) image.src = photo;
+       });
 
       // 2) Medicion posterior a las mutaciones: cortes de pagina y enlaces.
       const addRegion = (element: Element) => {
         const rect = documentRect(element, clonedDocument);
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
       };
-      clonedDocument.querySelectorAll("section, [data-pdf-avoid-break], h1, h2, h3, table, thead, tr").forEach(addRegion);
-      // Un titulo nunca queda solo al final de una pagina: se agrupa con el inicio de lo que sigue.
+      // Solo los elementos indivisibles: una sección puede contener varios cuadros
+      // y no debe forzar el salto antes de todos ellos.
+      clonedDocument.querySelectorAll("[data-pdf-avoid-break]:not([data-pdf-avoid-break='sites']), thead, tr").forEach(addRegion);
+      // Un título se mantiene con el primer elemento de su sección, no con toda ella.
       clonedDocument.querySelectorAll("h1, h2, h3").forEach((heading) => {
         const rect = documentRect(heading, clonedDocument);
-        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom + 140 });
+        const section = heading.closest("section");
+        const next = heading.nextElementSibling ?? (section ? Array.from(section.children).find((child) => child !== heading) : null);
+        const firstItem = next?.querySelector("[data-pdf-avoid-break], tbody tr, a") ?? next;
+        const firstRect = firstItem ? documentRect(firstItem, clonedDocument) : null;
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: Math.max(rect.bottom, firstRect?.bottom ?? rect.bottom) });
       });
 
       const cloneWindow = clonedDocument.defaultView ?? window;
