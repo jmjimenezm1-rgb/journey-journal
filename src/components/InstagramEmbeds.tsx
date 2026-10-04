@@ -207,15 +207,19 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {items.map((it: any) => (
             <div key={it.id} className="rounded-2xl border border-border bg-card p-3 shadow-soft">
-              <button type="button" onClick={() => setSelectedId(it.id)} className="block w-full rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar post de Instagram">
+              <div className="relative block w-full rounded-xl text-left">
                 <iframe
                   src={`${String(it.url).replace(/\/$/, "")}/embed`}
                   title={it.caption ?? "Instagram"}
                   loading="lazy"
                   scrolling="no"
-                  className="pointer-events-none h-[520px] w-full rounded-xl border-0 bg-white"
+                  className="h-[520px] w-full rounded-xl border-0 bg-white"
                 />
-              </button>
+                <button type="button" onClick={() => setSelectedId(it.id)} className="absolute bottom-12 left-[16%] right-[16%] top-0 z-10 cursor-zoom-in" aria-label="Ampliar post de Instagram" />
+                <Button type="button" variant="outline" size="sm" onClick={() => setSelectedId(it.id)} className="mt-2 w-full">
+                  Ampliar post
+                </Button>
+              </div>
               {it.caption && <p className="mt-2 text-sm text-foreground/80">{it.caption}</p>}
               {canEdit && ((cityId && it.city_id === cityId) || (tripId && it.trip_id === tripId)) && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
