@@ -44,7 +44,7 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
       <div data-ig-grid className="grid auto-rows-max grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((it: any, idx: number) => (
           <div key={`wrap-${it.id}`} className="min-w-0">
-            {/* Tarjeta compacta solo para el PDF (los embeds de Instagram no se pueden capturar) */}
+            {/* Tarjeta compacta para PDF: foto pública si está disponible, texto si no. */}
             <a
               data-pdf-only
               data-pdf-avoid-break="post"
@@ -53,8 +53,13 @@ export function TopInstagram({ tripId, cityId }: { tripId?: string; cityId?: str
               rel="noopener noreferrer"
               className="hidden rounded-xl border border-border bg-card px-3 py-2 no-underline"
             >
-              <strong className="block text-sm text-primary">Post {idx + 1} · Abrir en Instagram</strong>
-              {it.caption && <span className="mt-1 block break-words text-xs leading-snug text-foreground">{String(it.caption).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s{2,}/g, " ")}</span>}
+              <span className="flex items-center gap-3">
+                <img data-pdf-instagram-photo={it.url} alt="" className="hidden" />
+                <span className="min-w-0">
+                  <strong className="block text-sm text-primary">Post {idx + 1} · Abrir en Instagram</strong>
+                  {it.caption && <span className="mt-1 block break-words text-xs leading-snug text-foreground">{String(it.caption).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s{2,}/g, " ")}</span>}
+                </span>
+              </span>
             </a>
             <div data-ig-embed>
               <blockquote
