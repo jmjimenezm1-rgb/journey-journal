@@ -29,7 +29,7 @@ export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: Med
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         style={isPhoto && photoRatio ? { width: `min(calc(100vw - 1rem), calc((100dvh - 1rem) * ${photoRatio}))`, height: `min(calc(100dvh - 1rem), calc((100vw - 1rem) / ${photoRatio}))` } : undefined}
-        className={`flex min-w-0 max-w-none flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)]" : "h-[92vh] w-[96vw] max-w-6xl"}`}
+        className={`flex min-w-0 max-w-none flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)]" : "h-[min(92dvh,820px)] w-[min(94vw,560px)] sm:h-[min(92dvh,860px)] sm:w-[min(78vw,680px)] lg:w-[min(62vw,760px)]"}`}
       >
         <DialogTitle className="sr-only">Visor multimedia</DialogTitle>
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-black/5">
@@ -42,8 +42,8 @@ export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: Med
               className="block h-auto w-auto max-h-full max-w-full object-contain"
             />
           ) : current?.kind === "instagram" && instagramUrl ? (
-            <div className="relative flex h-full min-h-[520px] w-full items-center justify-center overflow-hidden bg-white">
-              <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
+            <div className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-white">
+              <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-0 w-full border-0 bg-white" />
             </div>
           ) : null}
           {items.length > 1 && (
