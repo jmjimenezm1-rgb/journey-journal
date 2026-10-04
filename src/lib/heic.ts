@@ -11,9 +11,9 @@ export async function convertHeicToJpeg(blob: Blob) {
   return Array.isArray(converted) ? converted[0] : converted;
 }
 
-export function getHeicPreview(src: string) {
+export function getHeicPreview(src: string, cacheKey = src) {
   const conversion =
-    heicPreviewCache.get(src) ??
+    heicPreviewCache.get(cacheKey) ??
     fetch(src)
       .then((res) => {
         if (!res.ok) throw new Error(`No se pudo descargar HEIC (${res.status})`);
@@ -21,7 +21,7 @@ export function getHeicPreview(src: string) {
       })
       .then(convertHeicToJpeg)
       .then((jpegBlob) => ({ blob: jpegBlob, url: URL.createObjectURL(jpegBlob) }));
-  heicPreviewCache.set(src, conversion);
+  heicPreviewCache.set(cacheKey, conversion);
   return conversion;
 }
 
