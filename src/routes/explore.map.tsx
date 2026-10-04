@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
-import { Globe } from "lucide-react";
+import { Globe, Maximize2, Minimize2 } from "lucide-react";
 
 export const Route = createFileRoute("/explore/map")({
   head: () => ({ meta: [{ title: "Mapa público · Atlas" }] }),
@@ -41,6 +41,16 @@ function PublicMapPage() {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      if (mapRef.current && (window as any).google?.maps?.event) {
+        (window as any).google.maps.event.trigger(mapRef.current, "resize");
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isMapFullscreen]);
 
   const { data: tripCityIds } = useQuery({
     queryKey: ["public-trip-city-ids", tripFilter],
@@ -115,10 +125,18 @@ function PublicMapPage() {
         </div>
       </div>
       <main className="container mx-auto px-6 py-12">
-        <div
-          ref={containerRef}
-          className="h-[calc(100vh-320px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"
-        />
+        <div className={isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+          <button
+            type="button"
+            onClick={() => setIsMapFullscreen((value) => !value)}
+            aria-label={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+            title={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+            className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring sm:right-6 sm:top-6"
+          >
+            {isMapFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+          </button>
+          <div ref={containerRef} className={isMapFullscreen ? "h-[calc(100dvh-1rem)] min-h-0 w-full overflow-hidden rounded-xl border border-border bg-secondary shadow-soft sm:h-[calc(100dvh-2rem)]" : "h-[calc(100vh-320px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"} />
+        </div>
         {!BROWSER_KEY && <p className="mt-4 text-sm text-destructive">Falta la clave del navegador de Google Maps.</p>}
       </main>
     </div>
