@@ -48,14 +48,26 @@ export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: Med
           {current?.kind === "photo" && current.storage_path ? (
             <HeicImage storagePath={current.storage_path} alt={current.caption ?? "Fotografía ampliada"} className="max-h-full max-w-full object-contain" />
           ) : current?.kind === "instagram" && instagramUrl ? (
-            <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
+            <div className="relative flex h-full min-h-[520px] w-full items-center justify-center bg-white">
+              <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="pointer-events-none h-full min-h-[520px] w-full border-0 bg-white" />
+              {current.url && (
+                <a
+                  href={current.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir este post en Instagram"
+                  title="Abrir en Instagram"
+                  className="absolute inset-0 z-10"
+                />
+              )}
+            </div>
           ) : null}
           {items.length > 1 && (
             <>
-              <Button type="button" size="icon" variant="secondary" aria-label="Anterior" onClick={() => move(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full shadow-lg">
+              <Button type="button" size="icon" variant="secondary" aria-label="Anterior" onClick={() => move(-1)} className="absolute left-2 top-1/2 z-20 -translate-y-1/2 rounded-full shadow-lg">
                 <ChevronLeft className="h-5 w-5" />
               </Button>
-              <Button type="button" size="icon" variant="secondary" aria-label="Siguiente" onClick={() => move(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full shadow-lg">
+              <Button type="button" size="icon" variant="secondary" aria-label="Siguiente" onClick={() => move(1)} className="absolute right-2 top-1/2 z-20 -translate-y-1/2 rounded-full shadow-lg">
                 <ChevronRight className="h-5 w-5" />
               </Button>
             </>

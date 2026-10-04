@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveCopiedIds } from "@/lib/copied-media";
@@ -7,22 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Instagram, Trash2, Lock, Globe, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
-
-declare global {
-  interface Window { instgrm?: { Embeds?: { process: () => void } } }
-}
-
-function loadInstagramScript() {
-  if (typeof window === "undefined") return;
-  if (window.instgrm?.Embeds) { window.instgrm.Embeds.process(); return; }
-  const existing = document.querySelector<HTMLScriptElement>('script[src*="instagram.com/embed.js"]');
-  if (existing) { existing.addEventListener("load", () => window.instgrm?.Embeds?.process()); return; }
-  const s = document.createElement("script");
-  s.async = true;
-  s.src = "https://www.instagram.com/embed.js";
-  s.onload = () => window.instgrm?.Embeds?.process();
-  document.body.appendChild(s);
-}
+import { MediaViewerDialog } from "@/components/MediaViewer";
 
 function isValidInstagramUrl(url: string) {
   return /^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(url.trim());
@@ -39,6 +24,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
   const [selectedPlaceId, setSelectedPlaceId] = useState("none");
   const [saving, setSaving] = useState(false);
   const [sectionOpen, setSectionOpen] = useState(defaultOpen);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const key = ["instagram-embeds", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
   const { data: items } = useQuery({
@@ -91,8 +77,6 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
       return data ?? [];
     },
   });
-
-  useEffect(() => { if ((items?.length ?? 0) > 0) loadInstagramScript(); }, [items]);
 
   const add = async () => {
     if (!isValidInstagramUrl(url)) {
@@ -223,13 +207,15 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {items.map((it: any) => (
             <div key={it.id} className="rounded-2xl border border-border bg-card p-3 shadow-soft">
-              <iframe
-                src={`${String(it.url).replace(/\/$/, "")}/embed`}
-                title={it.caption ?? "Instagram"}
-                loading="lazy"
-                scrolling="no"
-                className="h-[520px] w-full rounded-xl border-0 bg-white"
-              />
+              <button type="button" onClick={() => setSelectedId(it.id)} className="block w-full rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar post de Instagram">
+                <iframe
+                  src={`${String(it.url).replace(/\/$/, "")}/embed`}
+                  title={it.caption ?? "Instagram"}
+                  loading="lazy"
+                  scrolling="no"
+                  className="pointer-events-none h-[520px] w-full rounded-xl border-0 bg-white"
+                />
+              </button>
               {it.caption && <p className="mt-2 text-sm text-foreground/80">{it.caption}</p>}
               {canEdit && ((cityId && it.city_id === cityId) || (tripId && it.trip_id === tripId)) && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -257,6 +243,12 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
       ) : (
         <p className="text-sm text-muted-foreground">Todavía no hay enlaces de Instagram.</p>
       )}
+      <MediaViewerDialog
+        items={(items ?? []).map((item: any) => ({ id: item.id, kind: "instagram" as const, url: item.url, caption: item.caption }))}
+        selectedId={selectedId}
+        open={Boolean(selectedId)}
+        onOpenChange={(open) => { if (!open) setSelectedId(null); }}
+      />
       </>}
     </section>
   );
