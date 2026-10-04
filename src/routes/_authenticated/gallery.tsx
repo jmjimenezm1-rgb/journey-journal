@@ -23,6 +23,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { IconAction } from "@/components/IconAction";
 import { convertHeicToJpeg, isHeicSource } from "@/lib/heic";
 import { ShareDialog } from "@/components/ShareDialog";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { fetchSites, parseSiteKey, siteKey, SITE_KIND_LABEL, type Site, type SiteKind } from "@/lib/sites";
 
 export const Route = createFileRoute("/_authenticated/gallery")({
@@ -246,6 +247,7 @@ function GalleryPage() {
     if (search.city) setUploadCityId(search.city);
   }, [search.upload, search.trip, search.city]);
   const [lightbox, setLightbox] = useState<Item | null>(null);
+  const [viewerItem, setViewerItem] = useState<Item | null>(null);
   const [editingCaption, setEditingCaption] = useState("");
   const [editingCountry, setEditingCountry] = useState("");
   const [editingCityName, setEditingCityName] = useState("");
@@ -1214,6 +1216,7 @@ function GalleryPage() {
             <CardItem
               key={`${it.kind}:${it.id}`} it={it} favSet={favSet} showCaption={showCaption}
               onOpen={openLightbox} onFav={toggleFavorite} onShare={shareItem} onToggleVisibility={toggleVisibility}
+              onView={setViewerItem}
               selectMode={selectMode} selected={selected.has(`${it.kind}:${it.id}`)} onToggleSelect={toggleSelect}
               assignmentMode={unassignedCityMediaOnly}
               assignmentOptions={assignmentOptionsFor(it)}
@@ -1294,6 +1297,12 @@ function GalleryPage() {
           </div>
         </div>
       )}
+      <MediaViewerDialog
+        items={viewerItem ? [{ id: viewerItem.id, kind: viewerItem.kind, storage_path: viewerItem.storage_path, url: viewerItem.url, caption: viewerItem.caption }] : []}
+        selectedId={viewerItem?.id}
+        open={Boolean(viewerItem)}
+        onOpenChange={(open) => { if (!open) setViewerItem(null); }}
+      />
       {lightbox?.kind === "photo" && (
         <ShareDialog open={shareOpen} onOpenChange={setShareOpen} resourceType="photo" resourceId={lightbox.id} ownerUserId={lightbox.user_id} />
       )}
@@ -1318,13 +1327,14 @@ function signedOrPublicUrl(it: Item): string {
 }
 
 function CardItem({
-  it, favSet, showCaption, onOpen, onFav, onShare, onToggleVisibility, selectMode, selected, onToggleSelect,
+  it, favSet, showCaption, onOpen, onView, onFav, onShare, onToggleVisibility, selectMode, selected, onToggleSelect,
   assignmentMode, assignmentOptions, assignmentValue, assignmentStrength, onAssignmentChange,
 }: {
   it: Item;
   favSet: Set<string>;
   showCaption: boolean;
   onOpen: (it: Item) => void;
+  onView: (it: Item) => void;
   onFav: (it: Item) => void;
   onShare: (channel: "wa" | "mail", it: Item) => void;
   onToggleVisibility?: (it: Item) => void;
@@ -1353,6 +1363,7 @@ function CardItem({
               scrolling="no"
               className="absolute inset-0 h-[150%] w-full -translate-y-[16%] border-0 bg-white"
             />
+            <button type="button" onClick={() => onView(it)} className="absolute bottom-0 left-[16%] right-[16%] top-0 z-10 cursor-zoom-in" aria-label="Ampliar publicación de Instagram" />
             <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-background/80 p-1 backdrop-blur"><Instagram className="h-3 w-3 text-primary" /></span>
             {showCaption && (it.caption || meta) && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
@@ -1363,7 +1374,7 @@ function CardItem({
           </div>
         </div>
       ) : (
-        <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onOpen(it))} className="block w-full text-left">
+        <button onClick={() => (selectMode && onToggleSelect ? onToggleSelect(it) : onView(it))} className="block w-full text-left">
           <div className="relative aspect-square w-full overflow-hidden">
             {it.kind === "photo" ? (
               <HeicImage storagePath={it.storage_path!} alt={it.caption ?? ""} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
@@ -1429,8 +1440,8 @@ function CardItem({
           {selected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}
         </button>
       )}
-      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
-        {it.kind === "instagram" && (
+      <div className="absolute right-1.5 top-1.5 z-10 flex gap-1 opacity-100 transition">
+        {(it.kind === "instagram" || it.kind === "photo") && (
           <button onClick={(e) => { e.stopPropagation(); onOpen(it); }} title="Editar publicación" aria-label="Editar publicación" className="rounded-full bg-background/85 p-1.5 shadow-soft backdrop-blur hover:bg-background">
             <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
