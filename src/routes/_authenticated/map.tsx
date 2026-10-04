@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Globe, House, Landmark, MapPin, Utensils } from "lucide-react";
+import { Globe, House, Landmark, MapPin, Utensils, Maximize2, Minimize2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
@@ -161,12 +161,22 @@ function MapPage() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
 
   const runBackfill = useServerFn(geocodeMissingCities);
 
   const [showPlaces, setShowPlaces] = useState(true);
   const [showRestaurants, setShowRestaurants] = useState(true);
   const [showHotels, setShowHotels] = useState(true);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      if (mapRef.current && (window as any).google?.maps?.event) {
+        (window as any).google.maps.event.trigger(mapRef.current, "resize");
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isMapFullscreen]);
 
   const { data: tripCityIds } = useQuery({
     queryKey: ["trip-city-ids", tripFilter],
@@ -586,10 +596,18 @@ function MapPage() {
         </div>
       </div>
 
-      <div
-        ref={containerRef}
-        className="h-[calc(100vh-300px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"
-      />
+      <div className={isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+        <button
+          type="button"
+          onClick={() => setIsMapFullscreen((value) => !value)}
+          aria-label={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+          title={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+          className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring sm:right-6 sm:top-6"
+        >
+          {isMapFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+        </button>
+        <div ref={containerRef} className={isMapFullscreen ? "h-[calc(100dvh-1rem)] min-h-0 w-full overflow-hidden rounded-xl border border-border bg-secondary shadow-soft sm:h-[calc(100dvh-2rem)]" : "h-[calc(100vh-300px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"} />
+      </div>
 
       {!BROWSER_KEY && (
         <p className="text-sm text-destructive">
