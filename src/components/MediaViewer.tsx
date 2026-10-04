@@ -43,11 +43,11 @@ export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: Med
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-auto w-auto max-w-[96vw]" : "h-[92vh] w-[96vw] max-w-6xl"}`}>
+      <DialogContent className={`flex max-h-[calc(100dvh-1rem)] min-w-0 flex-col overflow-hidden p-2 sm:p-4 ${isPhoto ? "h-fit w-fit max-w-[96vw]" : "h-[92vh] w-[96vw] max-w-6xl"}`}>
         <DialogTitle className="sr-only">Visor multimedia</DialogTitle>
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
           {current?.kind === "photo" && current.storage_path ? (
-            <HeicImage storagePath={current.storage_path} alt={current.caption ?? "Fotografía ampliada"} className="max-h-[calc(100dvh-5rem)] max-w-[calc(100vw-1rem)] object-contain" />
+            <HeicImage storagePath={current.storage_path} alt={current.caption ?? "Fotografía ampliada"} className="block h-auto w-auto max-h-[calc(100dvh-5rem)] max-w-[calc(100vw-1rem)] object-contain" />
           ) : current?.kind === "instagram" && instagramUrl ? (
             <div className="relative flex h-full min-h-[520px] w-full items-center justify-center bg-white">
               <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
