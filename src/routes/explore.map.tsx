@@ -108,6 +108,7 @@ function PublicMapPage() {
             zoom: 2,
             streetViewControl: false,
             mapTypeControl: false,
+            fullscreenControl: false,
           });
         }
         cityPoints.forEach((c: any) => {
