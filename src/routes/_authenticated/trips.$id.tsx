@@ -8,6 +8,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { ShareDialog } from "@/components/ShareDialog";
 import { TripCitiesManager } from "@/components/TripCitiesManager";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { IconAction } from "@/components/IconAction";
 import { useState } from "react";
@@ -32,6 +33,7 @@ function TripDetail() {
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
 
   const { data: currentUserId } = useQuery({
     queryKey: ["current-user-id"],
@@ -419,7 +421,9 @@ function TripDetail() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
             {gridPhotos.map((p: any) => (
               <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
-                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                <button type="button" onClick={() => setSelectedPhotoId(p.id)} className="h-full w-full focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar fotografía">
+                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                </button>
                 {canEdit && p.trip_id === id && (
                   <button
                     type="button"
@@ -442,6 +446,13 @@ function TripDetail() {
           );
         })()}
       </section>
+
+      <MediaViewerDialog
+        items={(photos ?? []).filter((p: any) => !p.is_favorite).map((p: any) => ({ id: p.id, kind: "photo" as const, storage_path: p.storage_path, caption: p.caption }))}
+        selectedId={selectedPhotoId}
+        open={Boolean(selectedPhotoId)}
+        onOpenChange={(open) => { if (!open) setSelectedPhotoId(null); }}
+      />
 
       <ShareDialog
         open={shareOpen}

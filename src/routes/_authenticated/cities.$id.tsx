@@ -20,6 +20,7 @@ import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { Route as RouteIcon } from "lucide-react";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
@@ -85,6 +86,7 @@ function CityDetail() {
   const qc = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editG, setEditG] = useState<PlaceSuggestion | null>(null);
 
@@ -299,7 +301,9 @@ function CityDetail() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
             {gridPhotos.map((p: any) => (
               <div key={p.id} className="group relative aspect-square overflow-hidden rounded-lg bg-secondary">
-                <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                <button type="button" onClick={() => setSelectedPhotoId(p.id)} className="h-full w-full focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar fotografía">
+                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
+                </button>
                 {p.city_id === id && <button type="button" onClick={() => toggleCover(p)} title={p.is_cover ? "Portada" : "Marcar como portada"} className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 shadow-soft backdrop-blur hover:bg-background">
                   <Star className={`h-4 w-4 ${p.is_cover ? "fill-yellow-400 text-yellow-500" : "text-muted-foreground"}`} />
                 </button>}
@@ -322,6 +326,13 @@ function CityDetail() {
           );
         })()}
       </section>
+
+      <MediaViewerDialog
+        items={(photos ?? []).filter((p: any) => !p.is_cover).map((p: any) => ({ id: p.id, kind: "photo" as const, storage_path: p.storage_path, caption: p.caption }))}
+        selectedId={selectedPhotoId}
+        open={Boolean(selectedPhotoId)}
+        onOpenChange={(open) => { if (!open) setSelectedPhotoId(null); }}
+      />
 
       <InstagramEmbeds cityId={id} sourceCityId={(city as any)?.copied_from_city_id} canEdit={true} collapsible defaultOpen={false} />
     </div>
