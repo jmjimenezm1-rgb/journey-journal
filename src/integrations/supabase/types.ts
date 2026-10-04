@@ -416,6 +416,7 @@ export type Database = {
       home_media_settings: {
         Row: {
           button_pulse: boolean
+          country_figure_icons: Json
           id: boolean
           show_country_figures_mobile: boolean
           show_country_figures_web: boolean
@@ -428,6 +429,7 @@ export type Database = {
         }
         Insert: {
           button_pulse?: boolean
+          country_figure_icons?: Json
           id?: boolean
           show_country_figures_mobile?: boolean
           show_country_figures_web?: boolean
@@ -440,6 +442,7 @@ export type Database = {
         }
         Update: {
           button_pulse?: boolean
+          country_figure_icons?: Json
           id?: boolean
           show_country_figures_mobile?: boolean
           show_country_figures_web?: boolean
