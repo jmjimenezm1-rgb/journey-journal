@@ -50,17 +50,7 @@ export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: Med
             <HeicImage storagePath={current.storage_path} alt={current.caption ?? "Fotografía ampliada"} className="max-h-[calc(100dvh-5rem)] max-w-[calc(100vw-1rem)] object-contain" />
           ) : current?.kind === "instagram" && instagramUrl ? (
             <div className="relative flex h-full min-h-[520px] w-full items-center justify-center bg-white">
-              <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="pointer-events-none h-full min-h-[520px] w-full border-0 bg-white" />
-              {current.url && (
-                <a
-                  href={current.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Abrir este post en Instagram"
-                  title="Abrir en Instagram"
-                  className="absolute inset-0 z-10"
-                />
-              )}
+              <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
             </div>
           ) : null}
           {items.length > 1 && (
