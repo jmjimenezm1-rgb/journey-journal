@@ -375,6 +375,25 @@ const countryFigures: Record<string, string> = {
   austria: "🎻",
 };
 
+// Iconos representativos adicionales para la vista Datos.
+Object.assign(countryFigures, {
+  mexico: "\u{1F32E}\u{1F37E}",
+  chile: "\u{26F0}\u{FE0F}",
+  colombia: "\u{2615}",
+  estadosunidos: "\u{1F5FD}\u{1F985}",
+  portugal: "\u{1F3C4}",
+  argentina: "\u{26BD}\u{1F969}",
+  nicaragua: "\u{1F30B}",
+  uruguay: "\u{1F9C9}",
+  reinounido: "\u{1F451}",
+  tailandia: "\u{1F6D5}\u{1F418}",
+  republicacheca: "\u{1F37A}",
+  polonia: "\u{1F95F}",
+  alemania: "\u{1F37A}\u{1F968}",
+  egipto: "\u{1F42B}",
+  republicadominicana: "\u{1F334}\u{1F965}",
+});
+
 function countryFigure(country: string) {
   return countryFigures[normCountry(country).replace(/\s+/g, "")];
 }
