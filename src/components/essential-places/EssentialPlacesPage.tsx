@@ -550,7 +550,7 @@ function EssentialPlaceCard({
               title={card.place.name}
               loading="lazy"
               scrolling="no"
-              className="h-full w-full border-0 bg-white"
+              className="pointer-events-none h-full w-full border-0 bg-white"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-primary">
@@ -654,7 +654,7 @@ export function PlaceDetail({
                   title={`Publicación de Instagram de ${card.place.name}`}
                   loading="lazy"
                   scrolling="no"
-                  className="h-[26rem] w-full border-0 bg-white"
+                  className="pointer-events-none h-[26rem] w-full border-0 bg-white"
                 />
               ) : null}
             </button>
