@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { HeicImage } from "@/components/HeicImage";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, Hotel, UtensilsCrossed, Route as RouteIcon } from "lucide-react";
+import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, Hotel, UtensilsCrossed, Route as RouteIcon, Maximize2, Minimize2 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { fetchSites, SITE_KIND_LABEL, type Site } from "@/lib/sites";
 import { fetchCityRoutes, type CityRoute } from "@/lib/city-routes";
@@ -276,6 +276,7 @@ function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
 function PointsMap({ points, fallback, connectPoints = true, onPointMediaSelect }: { points: Array<{ id: string; title: string; lat: number | null; lng: number | null; mediaIds?: string[]; mediaCount?: number }>; fallback: any; connectPoints?: boolean; onPointMediaSelect?: (mediaId: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
     if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
     let cancelled = false;
@@ -285,6 +286,7 @@ function PointsMap({ points, fallback, connectPoints = true, onPointMediaSelect 
         const g = (window as any).google;
         const center = fallback?.lat != null ? { lat: Number(fallback.lat), lng: Number(fallback.lng) } : { lat: 40, lng: 0 };
         const map = new g.maps.Map(ref.current, { zoom: 12, center, mapTypeControl: false, streetViewControl: false });
+        (ref.current as any).__atlasMap = map;
         const bounds = new g.maps.LatLngBounds();
         const infoWindow = new g.maps.InfoWindow();
         points.filter((p) => p.lat != null && p.lng != null).forEach((p) => {
@@ -340,8 +342,18 @@ function PointsMap({ points, fallback, connectPoints = true, onPointMediaSelect 
       .catch((e) => setError(e.message));
     return () => { cancelled = true; };
   }, [points, fallback, connectPoints, onPointMediaSelect]);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const map = ref.current && (ref.current as any).__atlasMap;
+      if (isFullscreen && map && (window as any).google?.maps?.event) (window as any).google.maps.event.trigger(map, "resize");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isFullscreen]);
   if (error) return <Empty text={error} />;
-  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+    <button type="button" onClick={() => setIsFullscreen((value) => !value)} aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} title={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring">{isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}</button>
+    <div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} />
+  </div>;
 }
 
 function Empty({ text }: { text: string }) {

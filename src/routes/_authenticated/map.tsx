@@ -92,6 +92,10 @@ function openSiteLink(item: any) {
   window.open(link, "_blank", "noopener,noreferrer");
 }
 
+function isTouchMapDevice() {
+  return typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+}
+
 function createSvgMarkerIcon(
   g: any,
   iconText: string,
@@ -397,6 +401,22 @@ function MapPage() {
         if (cancelled || !containerRef.current) return;
 
         const g = (window as any).google;
+        const touchDevice = isTouchMapDevice();
+        const infoWindow = touchDevice ? new g.maps.InfoWindow() : null;
+        const showMobilePopup = (marker: any, title: string, action: () => void) => {
+          if (!infoWindow) return action();
+          const content = document.createElement("button");
+          content.type = "button";
+          content.textContent = title;
+          content.style.cursor = "pointer";
+          content.style.fontWeight = "600";
+          content.style.padding = "8px 10px";
+          content.style.border = "0";
+          content.style.background = "transparent";
+          content.addEventListener("click", action);
+          infoWindow.setContent(content);
+          infoWindow.open({ map: mapRef.current, anchor: marker });
+        };
 
         if (!mapRef.current) {
           mapRef.current = new g.maps.Map(containerRef.current, {
@@ -423,13 +443,11 @@ function MapPage() {
             icon: markerIcon(!!visited?.has(c.id)),
           });
 
-          marker.addListener("click", () =>
-            navigate({
+          marker.addListener("click", () => showMobilePopup(marker, `${c.name} · ${c.country}`, () => navigate({
               to: "/cities/$id",
               params: { id: c.id },
               search: { tab: undefined } as any,
-            })
-          );
+            })));
 
           markers.push(marker);
           bounds.extend(pos);
@@ -452,7 +470,7 @@ function MapPage() {
             ),
           });
 
-          marker.addListener("click", () => openSiteLink(p));
+          marker.addListener("click", () => showMobilePopup(marker, p.name, () => openSiteLink(p)));
 
           markers.push(marker);
           bounds.extend(pos);
@@ -471,7 +489,7 @@ function MapPage() {
             icon: createSvgMarkerIcon(g, "🍽", "#ef4444"),
           });
 
-          marker.addListener("click", () => openSiteLink(r));
+          marker.addListener("click", () => showMobilePopup(marker, r.name, () => openSiteLink(r)));
 
           markers.push(marker);
           bounds.extend(pos);
@@ -490,7 +508,7 @@ function MapPage() {
             icon: createSvgMarkerIcon(g, "🏠", "#2563eb"),
           });
 
-          marker.addListener("click", () => openSiteLink(h));
+          marker.addListener("click", () => showMobilePopup(marker, h.name, () => openSiteLink(h)));
 
           markers.push(marker);
           bounds.extend(pos);

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon } from "lucide-react";
+import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon, Maximize2, Minimize2 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
@@ -439,6 +439,7 @@ function CountryPlaces({
       city: { id: city.id, name: city.name, country: city.country ?? country, lat: city.lat, lng: city.lng },
       trips: [],
       media: mediaByPlace.get(place.id) ?? null,
+      mediaItems: mediaByPlace.get(place.id) ? [mediaByPlace.get(place.id)] : [],
       year: null,
     });
   }, [cityMap, country, mediaByPlace]);
@@ -496,7 +497,7 @@ function CountryPlaces({
 }
 
 function CountryPlacesMap({ places, onOpen }: { places: CountryPlace[]; onOpen: (place: CountryPlace) => void }) {
-  const { ref, error } = useGoogleMap((g, map) => {
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
     const bounds = new g.maps.LatLngBounds();
     places.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
       const position = { lat: Number(place.lat), lng: Number(place.lng) };
@@ -512,12 +513,13 @@ function CountryPlacesMap({ places, onOpen }: { places: CountryPlace[]; onOpen: 
     if (!bounds.isEmpty()) map.fitBounds(bounds);
   }, [places, onOpen]);
   if (error) return <Empty text={error} />;
-  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
 }
 
 function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
     if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
     let cancelled = false;
@@ -526,19 +528,31 @@ function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
         const map = new g.maps.Map(ref.current, { zoom: 4, center: { lat: 40, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+        (ref.current as any).__atlasMap = map;
         draw(g, map);
       })
       .catch((e) => setError(e.message));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return { ref, error };
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const map = ref.current && (ref.current as any).__atlasMap;
+      if (isFullscreen && map && (window as any).google?.maps?.event) (window as any).google.maps.event.trigger(map, "resize");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isFullscreen]);
+  return { ref, error, isFullscreen, setIsFullscreen };
+}
+
+function FullscreenMapButton({ isFullscreen, onToggle }: { isFullscreen: boolean; onToggle: () => void }) {
+  return <button type="button" onClick={onToggle} aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} title={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring">{isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}</button>;
 }
 
 function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
   const navigate = useNavigate();
   const { data: visited } = useVisitedCities();
-  const { ref, error } = useGoogleMap((g, map) => {
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
     const bounds = new g.maps.LatLngBounds();
     cities.filter((c) => c.lat != null && c.lng != null).forEach((c) => {
       const pos = { lat: Number(c.lat), lng: Number(c.lng) };
@@ -549,11 +563,11 @@ function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
     if (!bounds.isEmpty()) map.fitBounds(bounds);
   }, [cities, country, visited]);
   if (error) return <Empty text={error} />;
-  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
 }
 
 function TripsMap({ trips, legs }: { trips: any[]; legs?: { tc: any[]; tr: any[] } }) {
-  const { ref, error } = useGoogleMap((g, map) => {
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
     const bounds = new g.maps.LatLngBounds();
     const byTrip = new Map<string, any[]>();
     for (const r of legs?.tc ?? []) {
@@ -590,7 +604,7 @@ function TripsMap({ trips, legs }: { trips: any[]; legs?: { tc: any[]; tr: any[]
     if (!bounds.isEmpty()) map.fitBounds(bounds);
   }, [trips, legs]);
   if (error) return <Empty text={error} />;
-  return <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />;
+  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
 }
 
 function Empty({ text }: { text: string }) {
