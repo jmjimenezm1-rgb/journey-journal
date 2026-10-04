@@ -18,6 +18,10 @@ export const Route = createFileRoute("/explore/map")({
 const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
 const TRACKING_ID = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
 
+function isTouchMapDevice() {
+  return typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+}
+
 let mapsLoader: Promise<void> | null = null;
 function loadMaps(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("no window"));
@@ -82,6 +86,22 @@ function PublicMapPage() {
       .then(() => {
         if (cancelled || !containerRef.current) return;
         const g = (window as any).google;
+        const touchDevice = isTouchMapDevice();
+        const infoWindow = touchDevice ? new g.maps.InfoWindow() : null;
+        const showMobilePopup = (marker: any, title: string, action: () => void) => {
+          if (!infoWindow) return action();
+          const content = document.createElement("button");
+          content.type = "button";
+          content.textContent = title;
+          content.style.cursor = "pointer";
+          content.style.fontWeight = "600";
+          content.style.padding = "8px 10px";
+          content.style.border = "0";
+          content.style.background = "transparent";
+          content.addEventListener("click", action);
+          infoWindow.setContent(content);
+          infoWindow.open({ map: mapRef.current, anchor: marker });
+        };
         if (!mapRef.current) {
           mapRef.current = new g.maps.Map(containerRef.current, {
             center: { lat: 20, lng: 0 },
@@ -96,7 +116,7 @@ function PublicMapPage() {
               map: mapRef.current,
               title: `${c.name} · ${c.country}`,
           });
-          m.addListener("click", () => navigate({ to: "/explore/cities/$id", params: { id: c.id }, search: { placeId: undefined } }));
+          m.addListener("click", () => showMobilePopup(m, `${c.name} · ${c.country}`, () => navigate({ to: "/explore/cities/$id", params: { id: c.id }, search: { placeId: undefined } })));
           markers.push(m);
         });
       })
