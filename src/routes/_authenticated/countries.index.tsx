@@ -6,6 +6,7 @@ import { IconAction } from "@/components/IconAction";
 import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard, Landmark, Maximize2, Minimize2 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
+import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -54,7 +55,7 @@ function CountriesPage() {
 
   const { data: countryDataSettings } = useQuery({
     queryKey: ["country-data-settings"],
-    queryFn: async () => (await supabase.from("home_media_settings").select("show_country_figures_web,show_country_figures_mobile").eq("id", true).maybeSingle()).data,
+    queryFn: async () => (await (supabase.from("home_media_settings") as any).select("show_country_figures_web,show_country_figures_mobile,country_figure_icons").eq("id", true).maybeSingle()).data,
   });
   const showCountryFigures = isMobile ? countryDataSettings?.show_country_figures_mobile !== false : countryDataSettings?.show_country_figures_web !== false;
 
@@ -233,7 +234,7 @@ function CountriesPage() {
       ) : view === "map" ? (
         <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} />
       ) : (
-        <CountriesData rows={rows} metrics={metrics} showFlags={showFlags} showFigures={showCountryFigures} />
+        <CountriesData rows={rows} metrics={metrics} showFlags={showFlags} showFigures={showCountryFigures} figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null} />
       )}
     </div>
   );
@@ -357,45 +358,6 @@ function metricText(row: CountryRow, metrics: Set<DisplayMetric>) {
 
 function metricSize(row: CountryRow, metrics: Set<DisplayMetric>) {
   return Math.max(0, ...[...metrics].map((metric) => metricValue(row, metric)));
-}
-
-const countryFigures: Record<string, string> = {
-  espana: "💃",
-  mexico: "🕺",
-  italia: "🚣",
-  japon: "👘",
-  india: "🧕",
-  francia: "🗼",
-  brasil: "🏖️",
-  peru: "🏔️",
-  cuba: "🏝️",
-  filipinas: "🌴",
-  panama: "⛵",
-  grecia: "🏛️",
-  austria: "🎻",
-};
-
-// Iconos representativos adicionales para la vista Datos.
-Object.assign(countryFigures, {
-  mexico: "\u{1F32E}\u{1F37E}",
-  chile: "\u{26F0}\u{FE0F}",
-  colombia: "\u{2615}",
-  estadosunidos: "\u{1F5FD}\u{1F985}",
-  portugal: "\u{1F3C4}",
-  argentina: "\u{26BD}\u{1F969}",
-  nicaragua: "\u{1F30B}",
-  uruguay: "\u{1F9C9}",
-  reinounido: "\u{1F451}",
-  tailandia: "\u{1F6D5}\u{1F418}",
-  republicacheca: "\u{1F37A}",
-  polonia: "\u{1F95F}",
-  alemania: "\u{1F37A}\u{1F968}",
-  egipto: "\u{1F42B}",
-  republicadominicana: "\u{1F334}\u{1F965}",
-});
-
-function countryFigure(country: string) {
-  return countryFigures[normCountry(country).replace(/\s+/g, "")];
 }
 
 function createCountryFlagOverlays(
@@ -684,14 +646,14 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
   );
 }
 
-function CountriesData({ rows, metrics, showFlags, showFigures }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean; showFigures: boolean }) {
+function CountriesData({ rows, metrics, showFlags, showFigures, figureSettings }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean; showFigures: boolean; figureSettings: CountryFigureSettings | null }) {
   const max = Math.max(...rows.map((row) => metricSize(row, metrics)), 1);
   return (
     <div className="flex min-h-[65vh] flex-wrap items-center justify-center gap-5 rounded-2xl bg-secondary/20 p-6">
       {[...rows].sort((a, b) => metricSize(b, metrics) - metricSize(a, metrics)).map((row, index) => {
         const size = 145 + Math.round((metricSize(row, metrics) / max) * 115);
         const image = flagUrl(row.country);
-        const figure = countryFigure(row.country);
+        const figure = countryFigure(row.country, figureSettings);
         return (
           <div key={row.country} className="relative shrink-0" style={{ width: size, height: size }}>
             {showFigures && figure ? <span className="pointer-events-none absolute -right-5 top-1/2 z-20 -translate-y-1/2 text-5xl drop-shadow-md sm:text-6xl" role="img" aria-label={`Figura representativa de ${row.country}`}>{figure}</span> : null}

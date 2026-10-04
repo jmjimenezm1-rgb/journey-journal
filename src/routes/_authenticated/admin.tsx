@@ -5,6 +5,7 @@ import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video, Trash2
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { COUNTRY_FIGURE_OPTIONS, countryFigureValues, normalizeCountryKey, type CountryFigureSettings } from "@/lib/country-figures";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
 
@@ -83,7 +84,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,show_place_photos,show_place_posts")
+        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts")
         .eq("id", true)
         .maybeSingle();
       // Mantener la pantalla operativa si el despliegue de la migración de
@@ -99,11 +100,31 @@ function AdminPage() {
           welcome_content_id: null,
           show_country_figures_web: true,
           show_country_figures_mobile: true,
+          country_figure_icons: {},
           show_place_photos: true,
           show_place_posts: true,
         };
       }
       return data as any;
+    },
+  });
+
+  const { data: countrySources } = useQuery({
+    queryKey: ["admin-country-figure-sources"],
+    queryFn: async () => {
+      const [trips, cities] = await Promise.all([
+        supabase.from("trips").select("countries"),
+        supabase.from("cities").select("country"),
+      ]);
+      if (trips.error) throw trips.error;
+      if (cities.error) throw cities.error;
+      const values = [
+        ...(trips.data ?? []).flatMap((trip: any) => Array.isArray(trip.countries) ? trip.countries : []),
+        ...(cities.data ?? []).map((city: any) => city.country),
+      ];
+      return Array.from(new Map(values.filter(Boolean).map((country) => [normalizeCountryKey(country), String(country).trim()])).entries())
+        .map(([key, country]) => ({ key, country }))
+        .sort((a, b) => a.country.localeCompare(b.country, "es"));
     },
   });
 
@@ -247,6 +268,24 @@ function AdminPage() {
     const { error } = await supabase.from("home_media_settings").update(update).eq("id", true);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+  };
+
+  const setCountryFigureIcon = async (country: string, slot: 0 | 1, icon: string) => {
+    const key = normalizeCountryKey(country);
+    const currentSettings = ((homeMediaSettings as any)?.country_figure_icons ?? {}) as CountryFigureSettings;
+    const current = Object.prototype.hasOwnProperty.call(currentSettings, key)
+      ? [...(currentSettings[key] ?? [])]
+      : countryFigureValues(country);
+    current[slot] = icon;
+    const nextValues = Array.from(new Set(current.filter(Boolean))).slice(0, 2);
+    const nextSettings: CountryFigureSettings = { ...currentSettings, [key]: nextValues };
+    const { error } = await (supabase.from("home_media_settings") as any).update({ country_figure_icons: nextSettings, updated_at: new Date().toISOString() }).eq("id", true);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    queryClient.setQueryData(["admin-home-media-settings"], (currentSettingsData: any) => currentSettingsData ? { ...currentSettingsData, country_figure_icons: nextSettings } : currentSettingsData);
+    queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
   };
 
   const setPlaceMediaVisibility = async (field: "show_place_photos" | "show_place_posts", enabled: boolean) => {
@@ -484,6 +523,42 @@ function AdminPage() {
             <input type="checkbox" checked={homeMediaSettings?.show_country_figures_mobile !== false} onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)} />
             Mostrar figuras en datos · Móvil
           </label>
+        </div>
+        <div className="mt-5 overflow-x-auto rounded-xl border border-border">
+          <table className="w-full min-w-[620px] text-sm">
+            <thead className="bg-secondary/40 text-left">
+              <tr>
+                <th className="p-3 font-medium">País</th>
+                <th className="p-3 font-medium">Icono 1</th>
+                <th className="p-3 font-medium">Icono 2</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(countrySources ?? []).map(({ key, country }) => {
+                const settings = ((homeMediaSettings as any)?.country_figure_icons ?? {}) as CountryFigureSettings;
+                const values = Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] ?? [] : countryFigureValues(country);
+                return (
+                  <tr key={key}>
+                    <td className="p-3 font-medium">{country}</td>
+                    {[0, 1].map((slot) => (
+                      <td className="p-3" key={slot}>
+                        <select
+                          value={values[slot] ?? ""}
+                          onChange={(event) => void setCountryFigureIcon(country, slot as 0 | 1, event.target.value)}
+                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-2xl"
+                          aria-label={`${country}: icono ${slot + 1}`}
+                        >
+                          <option value="">Ninguno</option>
+                          {COUNTRY_FIGURE_OPTIONS.map((icon) => <option key={icon} value={icon}>{icon}</option>)}
+                        </select>
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+              {(!countrySources || countrySources.length === 0) && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">No hay países registrados en viajes o ciudades.</td></tr>}
+            </tbody>
+          </table>
         </div>
       </section>
 
