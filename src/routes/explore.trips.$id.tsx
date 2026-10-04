@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { InstagramEmbeds } from "@/components/InstagramEmbeds";
+import { MediaLightboxGrid } from "@/components/MediaViewer";
 import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { ArrowLeft, Calendar, MapPin, Plane, Wallet, Globe2 } from "lucide-react";
 
@@ -141,13 +142,7 @@ function PublicTripDetail() {
         {photos && photos.length > 0 && (
           <section className="mt-10">
             <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-              {photos.map((p: any) => (
-                <div key={p.id} className="aspect-square overflow-hidden rounded-lg bg-secondary">
-                  <HeicImage storagePath={p.storage_path} alt={p.caption ?? ""} className="h-full w-full object-cover" />
-                </div>
-              ))}
-            </div>
+            <MediaLightboxGrid items={photos.map((p: any) => ({ id: p.id, kind: "photo" as const, storage_path: p.storage_path, caption: p.caption }))} />
           </section>
         )}
 
