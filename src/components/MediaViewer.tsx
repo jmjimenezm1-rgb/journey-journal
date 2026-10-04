@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { HeicImage } from "@/components/HeicImage";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+
+export type ViewerMedia = {
+  id: string;
+  kind: "photo" | "instagram";
+  storage_path?: string | null;
+  url?: string | null;
+  caption?: string | null;
+};
+
+type MediaViewerDialogProps = {
+  items: ViewerMedia[];
+  selectedId?: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export function MediaViewerDialog({ items, selectedId, open, onOpenChange }: MediaViewerDialogProps) {
+  const initialIndex = Math.max(0, items.findIndex((item) => item.id === selectedId));
+  const [index, setIndex] = useState(initialIndex);
+
+  const current = items[index] ?? null;
+  const instagramUrl = current?.kind === "instagram" && current.url
+    ? `${current.url.replace(/\/$/, "")}/embed`
+    : null;
+
+  const move = (offset: number) => {
+    if (!items.length) return;
+    setIndex((value) => (value + offset + items.length) % items.length);
+  };
+
+  // When a different thumbnail opens the same dialog, select that item.
+  useEffect(() => {
+    if (!open) return;
+    const next = items.findIndex((item) => item.id === selectedId);
+    if (next >= 0) setIndex(next);
+  }, [open, selectedId, items]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[92vh] w-[96vw] max-w-6xl flex-col overflow-hidden p-2 sm:p-4">
+        <DialogTitle className="sr-only">Visor multimedia</DialogTitle>
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-black/5">
+          {current?.kind === "photo" && current.storage_path ? (
+            <HeicImage storagePath={current.storage_path} alt={current.caption ?? "Fotografía ampliada"} className="max-h-full max-w-full object-contain" />
+          ) : current?.kind === "instagram" && instagramUrl ? (
+            <iframe src={instagramUrl} title={current.caption ?? "Post de Instagram ampliado"} loading="eager" scrolling="yes" className="h-full min-h-[520px] w-full border-0 bg-white" />
+          ) : null}
+          {items.length > 1 && (
+            <>
+              <Button type="button" size="icon" variant="secondary" aria-label="Anterior" onClick={() => move(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full shadow-lg">
+                <ChevronLeft className="h-5 w-5" />
+              </Button>
+              <Button type="button" size="icon" variant="secondary" aria-label="Siguiente" onClick={() => move(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full shadow-lg">
+                <ChevronRight className="h-5 w-5" />
+              </Button>
+            </>
+          )}
+        </div>
+        {current && (
+          <div className="flex shrink-0 items-center justify-between gap-3 px-1 text-sm">
+            <span className="truncate text-muted-foreground">{current.caption ?? (current.kind === "instagram" ? "Post de Instagram" : "Fotografía")}</span>
+            {current.kind === "instagram" && current.url && (
+              <a href={current.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-primary underline underline-offset-2">
+                Abrir en Instagram <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            {items.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{index + 1} / {items.length}</span>}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type MediaLightboxGridProps = {
+  items: ViewerMedia[];
+  className?: string;
+};
+
+export function MediaLightboxGrid({ items, className = "" }: MediaLightboxGridProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedOpen = Boolean(selectedId);
+
+  return (
+    <>
+      <div className={`grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6 ${className}`}>
+        {items.map((item) => (
+          <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className="group overflow-hidden rounded-xl border border-border bg-card text-left shadow-soft transition hover:ring-2 hover:ring-primary/50 focus:outline-none focus:ring-2 focus:ring-ring">
+            {item.kind === "photo" && item.storage_path ? (
+              <HeicImage storagePath={item.storage_path} alt={item.caption ?? "Fotografía"} className="aspect-square h-full w-full object-cover transition group-hover:scale-[1.02]" />
+            ) : item.kind === "instagram" && item.url ? (
+              <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.caption ?? "Instagram"} loading="lazy" scrolling="no" className="pointer-events-none h-[360px] w-full border-0 bg-white" />
+            ) : null}
+          </button>
+        ))}
+      </div>
+      <MediaViewerDialog items={items} selectedId={selectedId} open={selectedOpen} onOpenChange={(open) => { if (!open) setSelectedId(null); }} />
+    </>
+  );
+}
