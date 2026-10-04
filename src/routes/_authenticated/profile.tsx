@@ -542,6 +542,12 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
   const walkingWorldRounds = walkingKm / 40000;
   const movementDays = useMemo(() => {
     const walkingKeys = new Set(["andando", "bicicleta"]);
+    const walkingKm = transports
+      .filter((transport) => walkingKeys.has(transport.key))
+      .reduce((result, transport) => result + transport.km, 0);
+    const travellingKm = transports
+      .filter((transport) => !walkingKeys.has(transport.key))
+      .reduce((result, transport) => result + transport.km, 0);
     const hours = transports.reduce((result, transport) => result + hoursFor(transport.key, transport.km), 0);
     const walkingHours = transports
       .filter((transport) => walkingKeys.has(transport.key))
@@ -549,6 +555,8 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
     return {
       travelling: Math.max(0, hours - walkingHours) / 24,
       walking: walkingHours / 24,
+      travellingKm,
+      walkingKm,
     };
   }, [transports]);
 
@@ -612,15 +620,17 @@ function ProfileDashboard({ profile, kms }: { profile: ProfileLite; kms: Array<{
           <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4">
             <Bus className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.travelling.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</p>
+              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.travelling.toLocaleString("es-ES", { maximumFractionDigits: 1 })} <span className="text-sm font-normal text-muted-foreground">({(movementDays.travelling / 365.25).toLocaleString("es-ES", { maximumFractionDigits: 2 })} años)</span></p>
               <p className="text-sm text-muted-foreground">días viajando</p>
+              <p className="mt-1 text-xs text-muted-foreground">{fmt(movementDays.travellingKm)} km</p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/40 p-4">
             <PersonStanding className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.walking.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</p>
+              <p className="font-display text-2xl font-bold tabular-nums">{movementDays.walking.toLocaleString("es-ES", { maximumFractionDigits: 1 })} <span className="text-sm font-normal text-muted-foreground">({(movementDays.walking / 365.25).toLocaleString("es-ES", { maximumFractionDigits: 2 })} años)</span></p>
               <p className="text-sm text-muted-foreground">días paseando</p>
+              <p className="mt-1 text-xs text-muted-foreground">{fmt(movementDays.walkingKm)} km</p>
             </div>
           </div>
         </div>
