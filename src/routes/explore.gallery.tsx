@@ -146,7 +146,9 @@ function PublicGalleryPage() {
   const search = Route.useSearch();
   const [query, setQuery] = useState(search.q ?? "");
   const [sortBy, setSortBy] = useState<SortBy>("country");
-  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo", "instagram"]));
+  // En la entrada pública se priorizan los posts favoritos; las fotografías
+  // se pueden activar manualmente desde el filtro de tipo.
+  const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["instagram"]));
   const [favoritesOnly, setFavoritesOnly] = useState(true);
   const [viewerItem, setViewerItem] = useState<PublicItem | null>(null);
 
@@ -429,13 +431,17 @@ function PublicGalleryPage() {
                       className="block h-auto w-full"
                     />
                   ) : (
-                    <iframe
-                      src={`${photo.url.replace(/\/$/, "")}/embed`}
-                      title={photo.caption ?? "Instagram"}
-                      loading="lazy"
-                      scrolling="no"
-                      className="pointer-events-none h-[520px] w-full rounded-xl border-0 bg-white"
-                    />
+                    <>
+                      <iframe
+                        src={`${photo.url.replace(/\/$/, "")}/embed`}
+                        title={photo.caption ?? "Instagram"}
+                        loading="lazy"
+                        scrolling="no"
+                        className="h-[520px] w-full rounded-xl border-0 bg-white"
+                      />
+                      <button type="button" onClick={(event) => { event.stopPropagation(); setViewerItem(photo); }} aria-label="Ampliar post de Instagram" className="absolute inset-x-0 top-0 z-10 h-[18%] cursor-zoom-in" />
+                      <button type="button" onClick={(event) => { event.stopPropagation(); setViewerItem(photo); }} aria-label="Ampliar post de Instagram" className="absolute inset-x-0 bottom-0 z-10 h-[12%] cursor-zoom-in" />
+                    </>
                   )}
 
                   {(photo.caption || meta) && (
