@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard, Landmark } from "lucide-react";
+import { Table2, Map as MapIcon, Globe2, MapPin, Plane, LayoutDashboard, Landmark, Maximize2, Minimize2 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 
@@ -251,7 +251,7 @@ function LegacyCountriesMap({ rows }: { rows: CountryRow[] }) {
       .then(() => {
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
-const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: true });
+const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
         const bounds = new g.maps.LatLngBounds();
         rows.filter((r) => r.lat != null && r.lng != null).forEach((r) => {
           const pos = { lat: r.lat!, lng: r.lng! };
@@ -600,8 +600,10 @@ function flagMarkerIcon(g: any, country: string, value: number, metric: DisplayM
 
 function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metrics: Set<DisplayMetric>; showFlags: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const metric: DisplayMetric = metrics.has("visits") ? "visits" : "lived";
 
   useEffect(() => {
@@ -611,7 +613,8 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
     loadMaps().then(async () => {
       if (cancelled || !ref.current) return;
       const g = (window as any).google;
-      const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: true });
+      const map = new g.maps.Map(ref.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      mapRef.current = map;
       const byCountry = new Map(rows.map((row) => [geoCountryKey(row.country), row]));
       const response = await fetch(GEOJSON_URL);
       if (!response.ok) throw new Error("No se pudo cargar el mapa geográfico de países.");
@@ -639,11 +642,25 @@ function CountriesMap({ rows, metrics, showFlags }: { rows: CountryRow[]; metric
     };
   }, [rows, navigate, metrics, showFlags]);
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      if (isFullscreen && mapRef.current && (window as any).google?.maps?.event) {
+        (window as any).google.maps.event.trigger(mapRef.current, "resize");
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isFullscreen]);
+
   if (error) return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{error}</div>;
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-red-600" />Visitados</span><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-blue-600" />Planificados</span><span><i className="mr-1 inline-block h-3 w-3 rounded-full bg-green-600" />En curso</span></div>
-      <div ref={ref} className="h-[70vh] w-full overflow-hidden rounded-2xl border border-border" />
+      <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+        <button type="button" onClick={() => setIsFullscreen((value) => !value)} aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} title={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring">
+          {isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+        </button>
+        <div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} />
+      </div>
     </div>
   );
 }

@@ -527,7 +527,7 @@ function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
       .then(() => {
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
-        const map = new g.maps.Map(ref.current, { zoom: 4, center: { lat: 40, lng: 0 }, mapTypeControl: false, streetViewControl: false });
+        const map = new g.maps.Map(ref.current, { zoom: 4, center: { lat: 40, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
         (ref.current as any).__atlasMap = map;
         draw(g, map);
       })

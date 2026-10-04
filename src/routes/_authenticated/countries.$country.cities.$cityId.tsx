@@ -285,7 +285,7 @@ function PointsMap({ points, fallback, connectPoints = true, onPointMediaSelect 
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
         const center = fallback?.lat != null ? { lat: Number(fallback.lat), lng: Number(fallback.lng) } : { lat: 40, lng: 0 };
-        const map = new g.maps.Map(ref.current, { zoom: 12, center, mapTypeControl: false, streetViewControl: false });
+        const map = new g.maps.Map(ref.current, { zoom: 12, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
         (ref.current as any).__atlasMap = map;
         const bounds = new g.maps.LatLngBounds();
         const infoWindow = new g.maps.InfoWindow();

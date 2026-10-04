@@ -424,7 +424,8 @@ function MapPage() {
             zoom: 2,
             streetViewControl: false,
             mapTypeControl: false,
-            fullscreenControl: true,
+            // El control nativo de Google Maps se oculta en iOS; usamos el control propio.
+            fullscreenControl: false,
           });
         }
 
