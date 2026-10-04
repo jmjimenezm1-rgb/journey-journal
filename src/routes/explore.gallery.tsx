@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 
 import {
   Camera,
@@ -147,6 +148,7 @@ function PublicGalleryPage() {
   const [sortBy, setSortBy] = useState<SortBy>("country");
   const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(() => new Set(["photo", "instagram"]));
   const [favoritesOnly, setFavoritesOnly] = useState(true);
+  const [viewerItem, setViewerItem] = useState<PublicItem | null>(null);
 
   const { data: cities, isLoading: isLoadingCities } = useQuery({
     queryKey: ["public-gallery-cities"],
@@ -414,7 +416,11 @@ function PublicGalleryPage() {
               return (
                 <div
                   key={photo.id}
-                  className="relative block w-full overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
+                  onClick={() => setViewerItem(photo)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setViewerItem(photo); }}
+                  className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
                 >
                   {photo.kind === "photo" ? (
                     <HeicImage
@@ -428,7 +434,7 @@ function PublicGalleryPage() {
                       title={photo.caption ?? "Instagram"}
                       loading="lazy"
                       scrolling="no"
-                      className="h-[520px] w-full rounded-xl border-0 bg-white"
+                      className="pointer-events-none h-[520px] w-full rounded-xl border-0 bg-white"
                     />
                   )}
 
@@ -468,6 +474,12 @@ function PublicGalleryPage() {
             </Link>
           </div>
         )}
+        <MediaViewerDialog
+          items={viewerItem ? [{ id: viewerItem.id, kind: viewerItem.kind, storage_path: viewerItem.kind === "photo" ? viewerItem.storage_path : undefined, url: viewerItem.kind === "instagram" ? viewerItem.url : undefined, caption: viewerItem.caption }] : []}
+          selectedId={viewerItem?.id}
+          open={Boolean(viewerItem)}
+          onOpenChange={(open) => { if (!open) setViewerItem(null); }}
+        />
       </main>
     </div>
   );
