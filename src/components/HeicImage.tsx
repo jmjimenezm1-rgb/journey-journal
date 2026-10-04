@@ -22,12 +22,41 @@ export function HeicImage({
   const [signedSrc, setSignedSrc] = useState<string | null>(src ?? null);
   const isHeic = isHeicSource(storagePath ?? signedSrc ?? src ?? "");
   const onConvertedRef = useRef(onConverted);
+  const visibilityRef = useRef<HTMLDivElement>(null);
   const [resolved, setResolved] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(!isHeic);
 
   useEffect(() => {
     onConvertedRef.current = onConverted;
   }, [onConverted]);
+
+  // Evita convertir originales HEIC que todavía están fuera de pantalla.
+  useEffect(() => {
+    if (!isHeic) {
+      setIsNearViewport(true);
+      return;
+    }
+
+    setIsNearViewport(false);
+    const element = visibilityRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setIsNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isHeic, storagePath, src]);
 
   // Resolve signed URL from storagePath if provided
   useEffect(() => {
@@ -57,9 +86,13 @@ export function HeicImage({
       setResolved(null);
       return;
     }
+    if (isHeic && !isNearViewport) {
+      setResolved(null);
+      return;
+    }
     if (isHeic) {
       setResolved(null);
-      getHeicPreview(signedSrc)
+      getHeicPreview(signedSrc, storagePath ?? signedSrc)
         .then(({ blob, url }) => {
           if (!cancelled) {
             setResolved(url);
@@ -67,7 +100,7 @@ export function HeicImage({
           }
         })
         .catch((error) => {
-          clearHeicPreview(signedSrc);
+          clearHeicPreview(storagePath ?? signedSrc);
           console.error("No se pudo convertir la fotografía HEIC", error);
           if (!cancelled) setFailed(true);
         });
@@ -77,7 +110,7 @@ export function HeicImage({
     return () => {
       cancelled = true;
     };
-  }, [signedSrc, isHeic]);
+  }, [signedSrc, isHeic, isNearViewport]);
 
   if (failed) {
     return (
@@ -92,9 +125,10 @@ export function HeicImage({
   if (!resolved) {
     return (
       <div
+        ref={visibilityRef}
         className={`${className ?? ""} flex aspect-square items-center justify-center bg-muted text-xs text-muted-foreground`}
       >
-        Convirtiendo HEIC…
+        {isHeic && !isNearViewport ? "Esperando para cargar." : "Convirtiendo HEIC…"}
       </div>
     );
   }
