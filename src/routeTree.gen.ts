@@ -13,6 +13,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as CurrentTripRouteImport } from './routes/current-trip'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ExploreProfileRouteImport } from './routes/explore.profile'
 import { Route as ExploreMapRouteImport } from './routes/explore.map'
 import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
 import { Route as ExploreEssentialPlacesRouteImport } from './routes/explore.essential-places'
@@ -61,6 +62,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreProfileRoute = ExploreProfileRouteImport.update({
+  id: '/explore/profile',
+  path: '/explore/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreMapRoute = ExploreMapRouteImport.update({
@@ -241,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/explore/profile': typeof ExploreProfileRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/consulta/$ciudad': typeof AuthenticatedConsultaCiudadRoute
@@ -276,6 +283,7 @@ export interface FileRoutesByTo {
   '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/explore/profile': typeof ExploreProfileRoute
   '/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/consulta/$ciudad': typeof AuthenticatedConsultaCiudadRoute
@@ -312,6 +320,7 @@ export interface FileRoutesById {
   '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
+  '/explore/profile': typeof ExploreProfileRoute
   '/_authenticated/cities/$id': typeof AuthenticatedCitiesIdRoute
   '/_authenticated/city-overview/$id': typeof AuthenticatedCityOverviewIdRoute
   '/_authenticated/consulta/$ciudad': typeof AuthenticatedConsultaCiudadRoute
@@ -349,6 +358,7 @@ export interface FileRouteTypes {
     | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
+    | '/explore/profile'
     | '/cities/$id'
     | '/city-overview/$id'
     | '/consulta/$ciudad'
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
+    | '/explore/profile'
     | '/cities/$id'
     | '/city-overview/$id'
     | '/consulta/$ciudad'
@@ -419,6 +430,7 @@ export interface FileRouteTypes {
     | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
+    | '/explore/profile'
     | '/_authenticated/cities/$id'
     | '/_authenticated/city-overview/$id'
     | '/_authenticated/consulta/$ciudad'
@@ -447,6 +459,7 @@ export interface RootRouteChildren {
   ExploreEssentialPlacesRoute: typeof ExploreEssentialPlacesRoute
   ExploreGalleryRoute: typeof ExploreGalleryRoute
   ExploreMapRoute: typeof ExploreMapRoute
+  ExploreProfileRoute: typeof ExploreProfileRoute
   ApiAiGenerateRoute: typeof ApiAiGenerateRoute
   ExploreCitiesIdRoute: typeof ExploreCitiesIdRoute
   ExploreCityOverviewIdRoute: typeof ExploreCityOverviewIdRoute
@@ -484,6 +497,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/profile': {
+      id: '/explore/profile'
+      path: '/explore/profile'
+      fullPath: '/explore/profile'
+      preLoaderRoute: typeof ExploreProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore/map': {
@@ -771,6 +791,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreEssentialPlacesRoute: ExploreEssentialPlacesRoute,
   ExploreGalleryRoute: ExploreGalleryRoute,
   ExploreMapRoute: ExploreMapRoute,
+  ExploreProfileRoute: ExploreProfileRoute,
   ApiAiGenerateRoute: ApiAiGenerateRoute,
   ExploreCitiesIdRoute: ExploreCitiesIdRoute,
   ExploreCityOverviewIdRoute: ExploreCityOverviewIdRoute,
@@ -782,13 +803,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
