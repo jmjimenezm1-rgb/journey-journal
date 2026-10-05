@@ -35,8 +35,8 @@ function extractJson(text: string): any | null {
 }
 
 export function CityRoutesSection({
-  cityId, cityName, country, canEdit, initialRouteId, initialAiOpen = false,
-}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; initialRouteId?: string | null; initialAiOpen?: boolean }) {
+  cityId, cityName, country, canEdit, canUseAi = false, initialRouteId, initialAiOpen = false,
+}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; canUseAi?: boolean; initialRouteId?: string | null; initialAiOpen?: boolean }) {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(initialAiOpen);
@@ -77,7 +77,7 @@ export function CityRoutesSection({
     <div className="space-y-4">
       {canEdit && (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setAiOpen(true)}><Sparkles className="h-4 w-4" /> Ruta automática (IA)</Button>
+          {canUseAi && <Button variant="outline" onClick={() => setAiOpen(true)}><Sparkles className="h-4 w-4" /> Ruta automática (IA)</Button>}
           <Button onClick={() => setNewOpen(true)}><Plus className="h-4 w-4" /> Nueva ruta manual</Button>
         </div>
       )}
@@ -86,7 +86,7 @@ export function CityRoutesSection({
         <div className="space-y-4">
           {routes.map((r) => (
             <RouteCard key={r.id} route={r} cityId={cityId} cityName={cityName} country={country}
-              canEdit={canEdit} catalog={catalog ?? []} onChanged={invalidate} initialOpen={r.id === initialRouteId} />
+              canEdit={canEdit} canUseAi={canUseAi} catalog={catalog ?? []} onChanged={invalidate} initialOpen={r.id === initialRouteId} />
           ))}
         </div>
       ) : (
@@ -97,7 +97,7 @@ export function CityRoutesSection({
       )}
 
       <ManualRouteDialog open={newOpen} onOpenChange={setNewOpen} cityId={cityId} catalog={catalog ?? []} onDone={invalidate} />
-      <AIRouteDialog open={aiOpen} onOpenChange={setAiOpen} cityId={cityId} cityName={cityName} country={country}
+      <AIRouteDialog open={aiOpen && canUseAi} onOpenChange={setAiOpen} cityId={cityId} cityName={cityName} country={country}
         catalog={catalog ?? []} onDone={invalidate} />
     </div>
   );
@@ -106,10 +106,10 @@ export function CityRoutesSection({
 /* ---------------- Route card ---------------- */
 
 function RouteCard({
-  route, cityId, cityName, country, canEdit, catalog, onChanged, initialOpen,
+  route, cityId, cityName, country, canEdit, canUseAi, catalog, onChanged, initialOpen,
 }: {
   route: CityRoute; cityId: string; cityName: string; country?: string | null;
-  canEdit: boolean; catalog: CatalogItem[]; onChanged: () => void; initialOpen?: boolean;
+  canEdit: boolean; canUseAi: boolean; catalog: CatalogItem[]; onChanged: () => void; initialOpen?: boolean;
 }) {
   const [detail, setDetail] = useState(Boolean(initialOpen));
   const [editing, setEditing] = useState(false);
@@ -181,7 +181,7 @@ function RouteCard({
           <Button size="icon" variant="ghost" title="Ver en Google Maps" onClick={openMap}><MapIcon className="h-4 w-4" /></Button>
           <Button size="icon" variant="ghost" title="Ver detalle" onClick={() => setDetail((v) => !v)}><List className="h-4 w-4" /></Button>
           {canEdit && <Button size="icon" variant="ghost" title="Editar ruta" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /></Button>}
-          {canEdit && <Button size="icon" variant="ghost" title="Optimizar con IA" disabled={optimizing} onClick={optimize}><Wand2 className="h-4 w-4" /></Button>}
+          {canEdit && canUseAi && <Button size="icon" variant="ghost" title="Optimizar con IA" disabled={optimizing} onClick={optimize}><Wand2 className="h-4 w-4" /></Button>}
           <Button size="icon" variant="ghost" title="Descargar PDF" onClick={() => exportRoutePDF(route, cityName)}><FileDown className="h-4 w-4" /></Button>
           {canEdit && (
             <Button size="icon" variant="ghost" title={route.visibility === "public" ? "Pública" : "Privada"} onClick={toggleVisibility}>
