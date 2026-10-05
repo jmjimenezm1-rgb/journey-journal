@@ -130,6 +130,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
   const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
+  const textLines: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
   // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
   // se reserva margen suficiente y despues se recorta al final real del contenido.
@@ -262,7 +263,7 @@ export async function shareOrDownloadPagePdf(title: string) {
          for (const rect of Array.from(range.getClientRects())) {
            if (rect.height > 0 && rect.width > 0) {
              const scrollTop = clonedDocument.documentElement.scrollTop || clonedDocument.body.scrollTop || 0;
-             breakRegions.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
+             textLines.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
            }
          }
        }
@@ -305,10 +306,17 @@ export async function shareOrDownloadPagePdf(title: string) {
     const current = pageCuts[pageCuts.length - 1];
     let next = Math.min(contentHeight, current + pageCssHeight);
     if (next < contentHeight) {
-      const region = breakRegions
-        .filter((candidate) => candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
-        .sort((a, b) => b.top - a.top)[0];
+      const crossing = (candidate: { top: number; bottom: number }) =>
+        candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight;
+      // Prefer the start of a complete card/row to a later text line inside it.
+      // Among independent blocks choose the latest start, keeping the previous page full.
+      const regions = breakRegions.filter(crossing).sort((a, b) => b.top - a.top);
+      const region = regions.find((candidate) => !regions.some((outer) => outer !== candidate && outer.top < candidate.top && outer.bottom >= candidate.bottom));
       if (region) next = region.top;
+      else {
+        const line = textLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
+        if (line) next = line.top;
+      }
     }
     if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
     pageCuts.push(next);
