@@ -4,6 +4,7 @@ import { Camera, Globe2, Landmark, MapPin, Plane, Instagram } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authenticated/profile";
+import { cityDaysMap, type ProfileLite } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/explore/profile")({
   head: () => ({ meta: [{ title: "Diario de nuestros viajeros · Atlas" }] }),
@@ -14,17 +15,34 @@ export const Route = createFileRoute("/explore/profile")({
 async function loadPublicDashboard() {
   const publicKmFields = ["km_tren", "km_autobus", "km_coche", "km_metro", "km_barco", "km_andando", "km_bicicleta"] as const;
   const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] = await Promise.all([
-    supabase.from("cities").select("id,name,country,dias,relevance").eq("visibility", "public"),
-    supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("visibility", "public"),
+    supabase.from("cities").select("id,user_id,name,country,dias,relevance").eq("visibility", "public"),
+    supabase.from("trips").select("id,user_id,name,countries,veces_visitado,km_avion,relevance").eq("visibility", "public"),
     supabase.from("places").select("id,name,city_id,relevance,rating,created_at").eq("visibility", "public"),
     supabase.from("restaurants").select("id,name,city_id,relevance"),
     supabase.from("hotels").select("id,name,city_id,relevance"),
     supabase.from("photos").select("id", { count: "exact", head: true }).eq("visibility", "public"),
     supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("visibility", "public"),
-    supabase.from("profiles").select(["birth_date", ...publicKmFields].join(",")),
+    supabase.from("profiles").select(["id", "birth_date", "birth_city", "residence_city", "residence_country", "residence_records", ...publicKmFields].join(",")),
   ]);
   const firstError = [cities, trips, places, restaurants, hotels, photos, instagram, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
+
+  const profilesByUser = new Map((profiles.data ?? []).map((profile: any) => [profile.id, profile as ProfileLite]));
+  const citiesByUser = new Map<string, any[]>();
+  for (const city of cities.data ?? []) {
+    const userCities = citiesByUser.get(city.user_id) ?? [];
+    userCities.push(city);
+    citiesByUser.set(city.user_id, userCities);
+  }
+  const publicCitiesWithUserStats = (cities.data ?? []).map((city: any) => {
+    const userCities = citiesByUser.get(city.user_id) ?? [city];
+    const profile = profilesByUser.get(city.user_id);
+    const calculated = cityDaysMap(
+      userCities.map((item: any) => ({ id: item.id, name: item.name, country: item.country, dias: item.dias })),
+      profile,
+    );
+    return { ...city, dias: calculated.get(city.id) ?? 0 };
+  });
 
   const dayMs = 86_400_000;
   const livedDays = (profiles.data ?? []).reduce((sum: number, profile: any) => {
@@ -38,14 +56,14 @@ async function loadPublicDashboard() {
   }));
 
   const publicPlaces = places.data ?? [];
-  const publicCityIds = new Set((cities.data ?? []).map((city: any) => city.id));
+  const publicCityIds = new Set(publicCitiesWithUserStats.map((city: any) => city.id));
   const cityIds = [...new Set(publicPlaces.map((place: any) => place.city_id).filter(Boolean))];
   const placeCities = cityIds.length
     ? (await supabase.from("cities").select("id,name,country").eq("visibility", "public").in("id", cityIds)).data ?? []
     : [];
 
   const data: ProfileDashboardData = {
-    cities: cities.data ?? [],
+    cities: publicCitiesWithUserStats,
     trips: trips.data ?? [],
     favs: [],
     places: publicPlaces,
@@ -58,11 +76,11 @@ async function loadPublicDashboard() {
     data,
     counts: {
       countries: new Set([
-        ...(cities.data ?? []).map((city: any) => city.country).filter(Boolean),
+        ...publicCitiesWithUserStats.map((city: any) => city.country).filter(Boolean),
         ...(trips.data ?? []).flatMap((trip: any) => Array.isArray(trip.countries) ? trip.countries : []),
       ]).size,
       trips: trips.data?.length ?? 0,
-      cities: cities.data?.length ?? 0,
+      cities: publicCitiesWithUserStats.length,
       places: publicPlaces.filter((place: any) => place.relevance === "imprescindible" && Number(place.rating ?? 0) === 5).length,
       photos: photos.count ?? 0,
       instagram: instagram.count ?? 0,
