@@ -599,7 +599,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
       currentCityIdsByKey.set(key, [...(currentCityIdsByKey.get(key) ?? []), city.id]);
     }
     for (const place of (data?.places ?? []) as any[]) {
-      if (place.relevance !== "imprescindible" || !place.city_id) continue;
+      if (place.relevance !== "imprescindible" || (publicMode && Number(place.rating ?? 0) !== 5) || !place.city_id) continue;
       const relatedCity = placeCitiesById.get(place.city_id);
       const targetCityIds = new Set<string>([place.city_id]);
       if (relatedCity) {
@@ -612,11 +612,15 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
     }
     return result;
   }, [data]);
-  const topTrips = ((data?.trips ?? []) as any[]).filter((t) => isTop("trip", t));
-  const topCities = ((data?.cities ?? []) as any[]).filter((c) => isTop("city", c));
-  const topPlacesAll = ((data?.places ?? []) as any[]).filter((p) => isTop("place", p));
+  const topTrips = ((data?.trips ?? []) as any[])
+    .filter((t) => isTop("trip", t))
+    .sort((a, b) => String(a.countries?.[0] ?? "").localeCompare(String(b.countries?.[0] ?? ""), "es") || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"));
+  const topCities = ((data?.cities ?? []) as any[])
+    .filter((c) => isTop("city", c))
+    .sort((a, b) => String(a.country ?? "").localeCompare(String(b.country ?? ""), "es") || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"));
+  const topPlacesAll = ((data?.places ?? []) as any[]).filter((p) => p.relevance === "imprescindible" && Number(p.rating ?? 0) === 5);
   const topRestsAll = ((data?.rests ?? []) as any[]).filter((p) => isTop("restaurant", p));
-  const topPlaces = publicMode ? topPlacesAll : topPlacesAll.slice(0, 5);
+  const topPlaces = topPlacesAll;
   const topRests = publicMode ? topRestsAll : topRestsAll.slice(0, 5);
   const topHotels = ((data?.hotels ?? []) as any[]).filter((p) => isTop("hotel", p));
   const cityPath = publicMode ? "/explore/cities/$id" : "/cities/$id";
@@ -788,9 +792,14 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
 
 function SiteList({ rows, cityById, publicMode = false }: { rows: any[]; cityById: Map<string, any>; publicMode?: boolean }) {
   if (!rows.length) return <EmptyLine />;
+  const orderedRows = [...rows].sort((a, b) => {
+    const cityA = a.city_id ? cityById.get(a.city_id)?.name ?? "" : "";
+    const cityB = b.city_id ? cityById.get(b.city_id)?.name ?? "" : "";
+    return String(cityA).localeCompare(String(cityB), "es") || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es");
+  });
   return (
     <ul className="space-y-1.5 text-sm">
-      {rows.map((r) => {
+      {orderedRows.map((r) => {
         const city = r.city_id ? cityById.get(r.city_id) : null;
         return (
           <li key={r.id} className="flex items-center justify-between gap-3">
