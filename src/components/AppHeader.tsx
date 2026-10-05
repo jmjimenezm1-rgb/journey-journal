@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
+import { hasAiAccess } from "@/lib/ai-access";
 
 const NAV = [
   { to: "/countries", label: "Países" },
@@ -40,6 +41,10 @@ export function AppHeader() {
       return !!data;
     },
   });
+  const { data: canUseAi = false } = useQuery({
+    queryKey: ["can-use-ai"],
+    queryFn: hasAiAccess,
+  });
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide", displayTarget],
     queryFn: async () => {
@@ -72,7 +77,7 @@ export function AppHeader() {
           </Link>
         </div>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.filter((n) => n.to !== "/ai-hub" || isAdmin === true).map((n) => (
+          {NAV.filter((n) => (n.to !== "/ai-hub" || isAdmin === true) && (n.to !== "/trip-generator" || canUseAi)).map((n) => (
             <Link
               key={n.to}
               to={n.to}
