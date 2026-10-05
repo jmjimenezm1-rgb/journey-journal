@@ -34,7 +34,7 @@ function AuthorizationPage() {
     const { error } = await supabase.rpc("review_access_request", {
       _request_id: id,
       _decision: decision,
-      _role: role ?? undefined,
+      ...(role ? { _role: role } : {}),
     });
     setBusy(null);
     if (error) toast.error(error.message);
