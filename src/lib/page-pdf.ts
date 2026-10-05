@@ -219,7 +219,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       igStyle.textContent = `
         [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
         [data-pdf-only] { display: block !important; }
-        [data-ig-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+        [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
         [data-pdf-instagram-photo]:not([src]) { display: none !important; }
          [data-pdf-instagram-photo][src] { display: block !important; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
         [data-pdf-city-grid] { grid-template-columns: 1fr !important; }
