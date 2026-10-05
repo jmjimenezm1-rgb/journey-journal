@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { hasAiAccess } from "@/lib/ai-access";
 import { Plane, MapPin, Camera, Globe2, Landmark, Map as MapIcon, Sparkles, Route as RouteIcon } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
@@ -14,9 +15,9 @@ import { GettingStartedFlow } from "@/components/GettingStartedFlow";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Panel · Atlas" }] }),
-  validateSearch: (search: Record<string, unknown>): { start?: boolean; allowEmpty?: boolean } => ({
-    start: search.start === true || search.start === "true" || undefined,
-    allowEmpty: search.allowEmpty === true || search.allowEmpty === "true" || undefined,
+  validateSearch: (search: Record<string, unknown>) => ({
+    start: search.start === true || search.start === "true",
+    allowEmpty: search.allowEmpty === true || search.allowEmpty === "true",
   }),
   component: Dashboard,
 });
@@ -87,6 +88,10 @@ function Dashboard() {
       return Boolean(data);
     },
   });
+  const { data: canUseAi = false } = useQuery({
+    queryKey: ["can-use-ai"],
+    queryFn: hasAiAccess,
+  });
 
   const { data: recent } = useQuery({
     queryKey: ["recent-trips"],
@@ -137,14 +142,14 @@ function Dashboard() {
             >
               <MapIcon className="h-4 w-4" />
             </Link>
-            <Link
-              to="/ai-hub"
-              aria-label="Abrir AI Hub"
-              title="Abrir AI Hub"
+            {canUseAi && <Link
+              to="/trip-generator"
+              aria-label="Abrir Nuevas rutas"
+              title="Abrir Nuevas rutas"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-input bg-card text-primary transition hover:bg-secondary"
             >
               <Sparkles className="h-4 w-4" />
-            </Link>
+            </Link>}
           </span>}
         </p>
       </div>
@@ -155,7 +160,7 @@ function Dashboard() {
         <Stat icon={MapPin} label="Ciudades" value={stats?.cities ?? 0} to="/cities" bg={bgCities} />
         <Stat icon={Landmark} label="Lugares imprescindibles" value={stats?.places ?? 0} to="/essential-places" bg={bgPlaces} />
         <Stat icon={Camera} label="Mis imagenes" value={stats?.photos ?? 0} to="/gallery" bg={bgGallery} />
-        <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />
+        {canUseAi && <Stat icon={MapPin} label="Nuevas rutas" value={stats?.rutas ?? ""} to="/trip-generator" bg={bgRoutes} />}
       </div>
 
       <section>

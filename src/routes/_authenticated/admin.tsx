@@ -52,15 +52,34 @@ function AdminPage() {
     },
   });
 
-  const { data: allUsers } = useQuery({
+  const { data: allUsers } = useQuery<Array<{ id: string; requestId: string | null; display_name: string | null; email: string | null; status: string; created_at: string; can_use_ai: boolean }>>({
     queryKey: ["admin-all-users"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("access_requests")
-        .select("id,user_id,display_name,email,status,created_at")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return [...(data ?? [])].sort((a, b) => {
+      const [profiles, requests, roles] = await Promise.all([
+        supabase.from("profiles").select("id,display_name,created_at"),
+        supabase.from("access_requests").select("id,user_id,display_name,email,status,can_use_ai,created_at"),
+        supabase.from("user_roles").select("user_id,role"),
+      ]);
+      if (profiles.error) throw profiles.error;
+      if (requests.error) throw requests.error;
+      if (roles.error) throw roles.error;
+      const requestByUser = new Map((requests.data ?? []).map((request) => [request.user_id, request]));
+      const rolesByUser = new Map<string, string[]>();
+      for (const role of roles.data ?? []) rolesByUser.set(role.user_id, [...(rolesByUser.get(role.user_id) ?? []), role.role]);
+      return (profiles.data ?? []).map((profile) => {
+        const request = requestByUser.get(profile.id);
+        const hasRole = (rolesByUser.get(profile.id) ?? []).some((role) => role === "admin" || role === "collaborator");
+        const status = request?.status ?? (hasRole ? "approved" : "pending");
+        return {
+          id: profile.id,
+          requestId: request?.id ?? null,
+          display_name: request?.display_name ?? profile.display_name,
+          email: request?.email ?? null,
+          status,
+          created_at: request?.created_at ?? profile.created_at,
+          can_use_ai: request?.can_use_ai ?? status === "approved",
+        };
+      }).sort((a, b) => {
         const rank = (status: string) => status === "pending" ? 0 : status === "approved" ? 1 : 2;
         return rank(a.status) - rank(b.status) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
@@ -336,11 +355,18 @@ function AdminPage() {
 
   const toggleUserAuthorization = async (request: { id: string; status: string }) => {
     const approved = request.status !== "approved";
+    if (!request.id) return;
     const { error } = await supabase.rpc("review_access_request", {
       _request_id: request.id,
       _decision: approved ? "approved" : "rejected",
       _role: approved ? "collaborator" : undefined,
     });
+    if (error) toast.error(error.message);
+    else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
+  };
+
+  const toggleAiPermission = async (userId: string, enabled: boolean) => {
+    const { error } = await supabase.rpc("set_ai_permission", { _user_id: userId, _enabled: enabled });
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
   };
@@ -392,9 +418,13 @@ function AdminPage() {
                 <span className="min-w-0 truncate font-medium">{user.display_name ?? user.email ?? "-"}</span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   {new Date(user.created_at).toLocaleDateString()}
-                  <button type="button" onClick={() => toggleUserAuthorization(user)} className={user.status === "approved" ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700" : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700"}>
+                  <button type="button" disabled={!user.requestId} onClick={() => toggleUserAuthorization({ id: user.requestId ?? "", status: user.status })} className={user.status === "approved" ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700 disabled:opacity-50" : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700 disabled:opacity-50"}>
                     {user.status === "approved" ? "Autorizado" : "No autorizado"}
                   </button>
+                  <label className="inline-flex items-center gap-1.5 whitespace-nowrap" title="Permitir uso de IA">
+                    <input type="checkbox" checked={user.can_use_ai} disabled={user.status !== "approved"} onChange={(event) => void toggleAiPermission(user.id, event.target.checked)} />
+                    IA
+                  </label>
                 </span>
               </li>
             ))}
