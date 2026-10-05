@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Camera, Globe2, Landmark, MapPin, Plane, Instagram } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
+import { BackButton } from "@/components/BackButton";
 import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authenticated/profile";
 
 export const Route = createFileRoute("/explore/profile")({
@@ -31,7 +32,9 @@ async function loadPublicDashboard() {
   const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] = await Promise.all([
     fetchAllPublicRows("cities", "id,user_id,name,country,dias,relevance", true),
     fetchAllPublicRows("trips", "id,user_id,name,countries,veces_visitado,km_avion,relevance", true),
-    fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at", true),
+    // La política pública también permite lugares asociados a una ciudad pública
+    // aunque el propio registro del lugar no tenga visibility = public.
+    fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at"),
     fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating"),
     fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating"),
     supabase.from("photos").select("id", { count: "exact", head: true }).eq("visibility", "public"),
@@ -92,8 +95,8 @@ async function loadPublicDashboard() {
 
 function PublicProfilePage() {
   const { data, isLoading, error } = useQuery({ queryKey: ["public-profile-dashboard"], queryFn: loadPublicDashboard });
-  if (isLoading) return <><SiteHeader /><main className="mx-auto max-w-5xl px-4 py-10 text-muted-foreground">Cargando el diario de nuestros viajeros…</main></>;
-  if (error || !data) return <><SiteHeader /><main className="mx-auto max-w-5xl px-4 py-10 text-destructive">No se pudieron cargar las estadísticas públicas.</main></>;
+  if (isLoading) return <><SiteHeader showBack={false} /><main className="mx-auto max-w-5xl px-4 pb-10 pt-24 text-muted-foreground">Cargando el diario de nuestros viajeros…</main></>;
+  if (error || !data) return <><SiteHeader showBack={false} /><main className="mx-auto max-w-5xl px-4 pb-10 pt-24 text-destructive">No se pudieron cargar las estadísticas públicas.</main></>;
 
   const counters = [
     [Globe2, "Países", data.counts.countries],
@@ -106,8 +109,9 @@ function PublicProfilePage() {
 
   return (
     <>
-      <SiteHeader />
-      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 py-6 sm:px-4 lg:space-y-10">
+      <SiteHeader showBack={false} />
+      <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 pb-6 pt-24 sm:px-4 lg:space-y-10">
+        <div><BackButton className="border-primary/40 text-primary hover:bg-secondary" /></div>
         <header>
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Atlas público</p>
           <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">El diario de nuestros viajeros</h1>
