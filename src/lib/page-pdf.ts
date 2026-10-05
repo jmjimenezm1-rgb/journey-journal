@@ -181,6 +181,18 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (style) element.setAttribute("style", replaceUnsupportedColors(style));
       });
 
+       // Native form controls are rasterized inconsistently by html2canvas (notably
+       // select labels and date inputs). Print their visible value as regular text.
+       clonedDocument.querySelectorAll<HTMLElement>("[data-pdf-profile] input, [data-pdf-profile] select, [data-pdf-profile] textarea").forEach((control) => {
+         const value = control instanceof HTMLSelectElement
+           ? control.selectedOptions[0]?.textContent ?? ""
+           : (control as HTMLInputElement | HTMLTextAreaElement).value;
+         const printed = clonedDocument.createElement("span");
+         printed.textContent = value || "—";
+         printed.style.cssText = "display:block; min-height:24px; padding:4px 6px; border:1px solid #dfcdb6; border-radius:4px; background:#ffffff; font-size:12px; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap;";
+         control.replaceWith(printed);
+       });
+
       // 1) Mutaciones que NO deben alterar la altura del documento clonado:
       //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
       clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
@@ -207,7 +219,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       igStyle.textContent = `
         [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
         [data-pdf-only] { display: block !important; }
-        [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+        [data-ig-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
         [data-pdf-instagram-photo]:not([src]) { display: none !important; }
          [data-pdf-instagram-photo][src] { display: block !important; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
         [data-pdf-city-grid] { grid-template-columns: 1fr !important; }
