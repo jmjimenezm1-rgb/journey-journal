@@ -22,6 +22,7 @@ import { Route as RouteIcon } from "lucide-react";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
+import { hasAiAccess } from "@/lib/ai-access";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -89,6 +90,10 @@ function CityDetail() {
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editG, setEditG] = useState<PlaceSuggestion | null>(null);
+  const { data: canUseAi = false } = useQuery({
+    queryKey: ["can-use-ai"],
+    queryFn: hasAiAccess,
+  });
 
   const { data: city } = useQuery({
     queryKey: ["city", id],
@@ -214,7 +219,7 @@ function CityDetail() {
             <GoogleMeta item={city} />
           </div>
           <div className="flex flex-col gap-2">
-            <Button asChild variant="outline" size="sm"><Link to="/consulta/$ciudad" params={{ ciudad: `${city.name}, ${city.country}` }}><Search className="h-4 w-4" /> Consultar IA</Link></Button>
+            {canUseAi && <Button asChild variant="outline" size="sm"><Link to="/consulta/$ciudad" params={{ ciudad: `${city.name}, ${city.country}` }}><Search className="h-4 w-4" /> Consultar IA</Link></Button>}
             <Button asChild variant="outline" size="sm"><Link to="/map" search={{ trip: undefined, city: id } as any}><Globe2 className="h-4 w-4" /> Ver en mapa</Link></Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" /> Editar</Button>
             <Button variant="outline" size="sm" onClick={toggleVisibility}>{city.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />} {city.visibility === "public" ? "Pública" : "Privada"}</Button>
@@ -270,7 +275,7 @@ function CityDetail() {
         <TabsContent value="hotels" className="mt-6"><HotelsSection cityId={id} bias={cityBias} /></TabsContent>
         <TabsContent value="routes" className="mt-6">
           <AIManagerProvider>
-            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} initialRouteId={initialRouteId} initialAiOpen={aiRoute} />
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={true} canUseAi={canUseAi} initialRouteId={initialRouteId} initialAiOpen={canUseAi && aiRoute} />
           </AIManagerProvider>
         </TabsContent>
         <TabsContent value="trips" className="mt-6"><CityTripsSection cityId={id} /></TabsContent>

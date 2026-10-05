@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
 import { toast } from "sonner";
+import { hasAiAccess } from "@/lib/ai-access";
 
 export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
   head: () => ({
@@ -46,6 +47,9 @@ export const Route = createFileRoute("/_authenticated/consulta/$ciudad")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  beforeLoad: async () => {
+    if (!(await hasAiAccess())) throw redirect({ to: "/dashboard" });
+  },
   component: () => (
     <AIManagerProvider>
       <ConsultaPage />

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR } from "@/lib/relevance";
+import { hasAiAccess } from "@/lib/ai-access";
 
 export const Route = createFileRoute("/_authenticated/trips/$id")({
   head: () => ({ meta: [{ title: "Viaje · Atlas" }] }),
@@ -38,6 +39,10 @@ function TripDetail() {
   const { data: currentUserId } = useQuery({
     queryKey: ["current-user-id"],
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
+  });
+  const { data: canUseAi = false } = useQuery({
+    queryKey: ["can-use-ai"],
+    queryFn: hasAiAccess,
   });
 
   const { data: trip, isLoading } = useQuery({
@@ -191,9 +196,9 @@ function TripDetail() {
   const actionSize = "h-8 w-full justify-center px-1 sm:h-9 sm:px-2.5";
   const headerActions = (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(3rem,1fr))] gap-1 md:gap-1.5">
-      <Link to="/trip-generator" search={{ tripId: id } as any}>
+      {canUseAi && <Link to="/trip-generator" search={{ tripId: id } as any}>
         <IconAction icon={Wand2} label={(trip as any).propuesta_ia_texto ? "Ver en Generador IA" : "Planificar con IA"} labelFrom="never" className={actionSize} />
-      </Link>
+      </Link>}
       {(trip as any).pdf_storage_path && (
         <IconAction icon={FileDown} label="Descargar PDF" labelFrom="never" onClick={() => downloadDoc((trip as any).pdf_storage_path, `${trip.name}.pdf`)} className={actionSize} />
       )}
