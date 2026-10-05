@@ -11,17 +11,32 @@ export const Route = createFileRoute("/explore/profile")({
   component: PublicProfilePage,
 });
 
+const PUBLIC_PAGE_SIZE = 1000;
+
+async function fetchAllPublicRows(table: string, select: string, publicVisibility = false) {
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += PUBLIC_PAGE_SIZE) {
+    let query = (supabase.from(table as any) as any).select(select).range(offset, offset + PUBLIC_PAGE_SIZE - 1);
+    if (publicVisibility) query = query.eq("visibility", "public");
+    const { data, error } = await query;
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < PUBLIC_PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
 async function loadPublicDashboard() {
   const publicKmFields = ["km_tren", "km_autobus", "km_coche", "km_metro", "km_barco", "km_andando", "km_bicicleta"] as const;
   const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] = await Promise.all([
-    supabase.from("cities").select("id,user_id,name,country,dias,relevance").eq("visibility", "public"),
-    supabase.from("trips").select("id,user_id,name,countries,veces_visitado,km_avion,relevance").eq("visibility", "public"),
-    supabase.from("places").select("id,name,city_id,relevance,rating,created_at").eq("visibility", "public"),
-    supabase.from("restaurants").select("id,name,city_id,relevance,rating"),
-    supabase.from("hotels").select("id,name,city_id,relevance,rating"),
+    fetchAllPublicRows("cities", "id,user_id,name,country,dias,relevance", true),
+    fetchAllPublicRows("trips", "id,user_id,name,countries,veces_visitado,km_avion,relevance", true),
+    fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at", true),
+    fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating"),
+    fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating"),
     supabase.from("photos").select("id", { count: "exact", head: true }).eq("visibility", "public"),
     supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("visibility", "public"),
-    supabase.from("profiles").select(["id", "birth_date", "birth_city", "residence_city", "residence_country", "residence_records", ...publicKmFields].join(",")),
+    fetchAllPublicRows("profiles", ["id", "birth_date", "birth_city", "residence_city", "residence_country", "residence_records", ...publicKmFields].join(",")),
   ]);
   const firstError = [cities, trips, places, restaurants, hotels, photos, instagram, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
