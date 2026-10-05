@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       access_requests: {
         Row: {
+          can_use_ai: boolean
           created_at: string
           display_name: string | null
           email: string | null
@@ -27,6 +28,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          can_use_ai?: boolean
           created_at?: string
           display_name?: string | null
           email?: string | null
@@ -38,6 +40,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          can_use_ai?: boolean
           created_at?: string
           display_name?: string | null
           email?: string | null
@@ -1504,6 +1507,13 @@ export type Database = {
           _decision: string
           _request_id: string
           _role?: Database["public"]["Enums"]["app_role"]
+        }
+        Returns: undefined
+      }
+      set_ai_permission: {
+        Args: {
+          _enabled: boolean
+          _user_id: string
         }
         Returns: undefined
       }
