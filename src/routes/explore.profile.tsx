@@ -12,7 +12,8 @@ export const Route = createFileRoute("/explore/profile")({
 });
 
 async function loadPublicDashboard() {
-  const [cities, trips, places, restaurants, hotels, photos, instagram] = await Promise.all([
+  const publicKmFields = ["km_tren", "km_autobus", "km_coche", "km_metro", "km_barco", "km_andando", "km_bicicleta"] as const;
+  const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] = await Promise.all([
     supabase.from("cities").select("id,name,country,dias,relevance").eq("visibility", "public"),
     supabase.from("trips").select("id,name,countries,veces_visitado,km_avion,relevance").eq("visibility", "public"),
     supabase.from("places").select("id,name,city_id,relevance,rating,created_at").eq("visibility", "public"),
@@ -20,9 +21,21 @@ async function loadPublicDashboard() {
     supabase.from("hotels").select("id,name,city_id,relevance"),
     supabase.from("photos").select("id", { count: "exact", head: true }).eq("visibility", "public"),
     supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("visibility", "public"),
+    supabase.from("profiles").select(["birth_date", ...publicKmFields].join(",")),
   ]);
-  const firstError = [cities, trips, places, restaurants, hotels, photos, instagram].find((result) => result.error)?.error;
+  const firstError = [cities, trips, places, restaurants, hotels, photos, instagram, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
+
+  const dayMs = 86_400_000;
+  const livedDays = (profiles.data ?? []).reduce((sum: number, profile: any) => {
+    if (!profile.birth_date) return sum;
+    const birth = new Date(profile.birth_date).getTime();
+    return Number.isFinite(birth) ? sum + Math.max(0, Math.floor((Date.now() - birth) / dayMs)) : sum;
+  }, 0);
+  const publicKms = publicKmFields.map((key) => ({
+    key: key.replace(/^km_/, ""),
+    km: (profiles.data ?? []).reduce((sum: number, profile: any) => sum + Math.max(0, Number(profile[key] ?? 0) || 0), 0),
+  }));
 
   const publicPlaces = places.data ?? [];
   const publicCityIds = new Set((cities.data ?? []).map((city: any) => city.id));
@@ -39,6 +52,7 @@ async function loadPublicDashboard() {
     rests: (restaurants.data ?? []).filter((restaurant: any) => publicCityIds.has(restaurant.city_id)),
     hotels: (hotels.data ?? []).filter((hotel: any) => publicCityIds.has(hotel.city_id)),
     placeCities,
+    livedDays,
   };
   return {
     data,
@@ -53,7 +67,7 @@ async function loadPublicDashboard() {
       photos: photos.count ?? 0,
       instagram: instagram.count ?? 0,
     },
-    kms: [{ key: "avion", km: (trips.data ?? []).reduce((sum: number, trip: any) => sum + (Number(trip.km_avion ?? 0) || 0), 0) }],
+    kms: publicKms,
   };
 }
 
