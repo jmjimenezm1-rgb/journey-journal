@@ -614,8 +614,10 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
   }, [data]);
   const topTrips = ((data?.trips ?? []) as any[]).filter((t) => isTop("trip", t));
   const topCities = ((data?.cities ?? []) as any[]).filter((c) => isTop("city", c));
-  const topPlaces = ((data?.places ?? []) as any[]).filter((p) => isTop("place", p)).slice(0, 5);
-  const topRests = ((data?.rests ?? []) as any[]).filter((p) => isTop("restaurant", p)).slice(0, 5);
+  const topPlacesAll = ((data?.places ?? []) as any[]).filter((p) => isTop("place", p));
+  const topRestsAll = ((data?.rests ?? []) as any[]).filter((p) => isTop("restaurant", p));
+  const topPlaces = publicMode ? topPlacesAll : topPlacesAll.slice(0, 5);
+  const topRests = publicMode ? topRestsAll : topRestsAll.slice(0, 5);
   const topHotels = ((data?.hotels ?? []) as any[]).filter((p) => isTop("hotel", p));
   const cityPath = publicMode ? "/explore/cities/$id" : "/cities/$id";
   const tripPath = publicMode ? "/explore/trips/$id" : "/trips/$id";
