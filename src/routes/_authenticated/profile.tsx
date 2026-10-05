@@ -230,7 +230,7 @@ function ProfilePage() {
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 sm:px-4 lg:space-y-10">
+    <div data-pdf-profile className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 sm:px-4 lg:space-y-10">
       <div className="order-1">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -344,7 +344,7 @@ function CityField({ id, label, value, onChange }: { id: string; label: string; 
 
 function Card({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
   return (
-    <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
+    <section data-pdf-avoid-break="profile-card" className="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold">
         <Icon className="h-4 w-4 text-primary" /> {title}
       </h2>

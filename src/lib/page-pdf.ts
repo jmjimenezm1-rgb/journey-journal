@@ -130,6 +130,7 @@ export async function shareOrDownloadPagePdf(title: string) {
   const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
   const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
+  const textLines: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
   // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
   // se reserva margen suficiente y despues se recorta al final real del contenido.
@@ -180,6 +181,18 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (style) element.setAttribute("style", replaceUnsupportedColors(style));
       });
 
+       // Native form controls are rasterized inconsistently by html2canvas (notably
+       // select labels and date inputs). Print their visible value as regular text.
+       clonedDocument.querySelectorAll<HTMLElement>("[data-pdf-profile] input, [data-pdf-profile] select, [data-pdf-profile] textarea").forEach((control) => {
+         const value = control.tagName === "SELECT"
+           ? (control as HTMLSelectElement).selectedOptions[0]?.textContent ?? ""
+           : (control as HTMLInputElement | HTMLTextAreaElement).value;
+         const printed = clonedDocument.createElement("span");
+         printed.textContent = value || "—";
+         printed.style.cssText = "display:block; min-height:24px; padding:4px 6px; border:1px solid #dfcdb6; border-radius:4px; background:#ffffff; font-size:12px; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap;";
+         control.replaceWith(printed);
+       });
+
       // 1) Mutaciones que NO deben alterar la altura del documento clonado:
       //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
       clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
@@ -206,12 +219,21 @@ export async function shareOrDownloadPagePdf(title: string) {
       igStyle.textContent = `
         [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
         [data-pdf-only] { display: block !important; }
-         [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
-         [data-pdf-instagram-photo]:not([src]) { display: none !important; }
+        [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+        [data-pdf-instagram-photo]:not([src]) { display: none !important; }
          [data-pdf-instagram-photo][src] { display: block !important; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
         [data-pdf-city-grid] { grid-template-columns: 1fr !important; }
         [data-pdf-city-card] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) !important; align-items: center; }
         [data-pdf-city-card] > a { min-width: 0; }
+        .line-clamp-2, .line-clamp-3, [class*="line-clamp-"] { display: block !important; overflow: visible !important; -webkit-line-clamp: unset !important; }
+        .truncate { overflow: visible !important; text-overflow: clip !important; white-space: normal !important; }
+        [data-pdf-profile] { overflow: visible !important; }
+        [data-pdf-profile] table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 12px !important; line-height: 1.55 !important; }
+        [data-pdf-profile] th, [data-pdf-profile] td { overflow-wrap: anywhere; vertical-align: top; line-height: 1.55 !important; }
+        [data-pdf-profile] th { font-size: 11px !important; }
+        [data-pdf-profile] td { padding-top: 7px !important; padding-bottom: 7px !important; }
+        [data-pdf-profile] li { line-height: 1.5 !important; }
+        [data-pdf-profile] input, [data-pdf-profile] select { min-width: 0 !important; max-width: 100% !important; font-size: 12px !important; }
       `;
       clonedDocument.head.appendChild(igStyle);
        clonedDocument.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]").forEach((image) => {
@@ -227,7 +249,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       };
       // Solo los elementos indivisibles: una sección puede contener varios cuadros
       // y no debe forzar el salto antes de todos ellos.
-      clonedDocument.querySelectorAll("[data-pdf-avoid-break]:not([data-pdf-avoid-break='sites']), thead, tr").forEach(addRegion);
+       clonedDocument.querySelectorAll("[data-pdf-avoid-break]:not([data-pdf-avoid-break='sites']), thead, tr, [data-pdf-profile] li").forEach(addRegion);
       // Un título se mantiene con el primer elemento de su sección, no con toda ella.
       clonedDocument.querySelectorAll("h1, h2, h3").forEach((heading) => {
         const rect = documentRect(heading, clonedDocument);
@@ -237,6 +259,26 @@ export async function shareOrDownloadPagePdf(title: string) {
         const firstRect = firstItem ? documentRect(firstItem, clonedDocument) : null;
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: Math.max(rect.bottom, firstRect?.bottom ?? rect.bottom) });
       });
+
+       // Browser text can span a page boundary even if its enclosing section is splittable.
+       // Measure actual rendered lines so every cut falls between lines, not through glyphs.
+       const walker = clonedDocument.createTreeWalker(clonedDocument.body, NodeFilter.SHOW_TEXT);
+       while (walker.nextNode()) {
+         const text = walker.currentNode;
+         if (!text.textContent?.trim() || !text.parentElement) continue;
+         const parent = text.parentElement;
+         if (parent.closest('script, style, [data-ig-embed], header, nav, [role="navigation"]')) continue;
+         const style = (clonedDocument.defaultView ?? window).getComputedStyle(parent);
+         if (style.display === "none" || style.visibility === "hidden") continue;
+         const range = clonedDocument.createRange();
+         range.selectNodeContents(text);
+         for (const rect of Array.from(range.getClientRects())) {
+           if (rect.height > 0 && rect.width > 0) {
+             const scrollTop = clonedDocument.documentElement.scrollTop || clonedDocument.body.scrollTop || 0;
+             textLines.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
+           }
+         }
+       }
 
       const cloneWindow = clonedDocument.defaultView ?? window;
       const isHidden = (element: Element) => {
@@ -276,10 +318,17 @@ export async function shareOrDownloadPagePdf(title: string) {
     const current = pageCuts[pageCuts.length - 1];
     let next = Math.min(contentHeight, current + pageCssHeight);
     if (next < contentHeight) {
-      const region = breakRegions
-        .filter((candidate) => candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
-        .sort((a, b) => a.top - b.top)[0];
+      const crossing = (candidate: { top: number; bottom: number }) =>
+        candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight;
+      // Prefer the start of a complete card/row to a later text line inside it.
+      // Among independent blocks choose the latest start, keeping the previous page full.
+      const regions = breakRegions.filter(crossing).sort((a, b) => b.top - a.top);
+      const region = regions.find((candidate) => !regions.some((outer) => outer !== candidate && outer.top < candidate.top && outer.bottom >= candidate.bottom));
       if (region) next = region.top;
+      else {
+        const line = textLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
+        if (line) next = line.top;
+      }
     }
     if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
     pageCuts.push(next);

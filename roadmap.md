@@ -2,6 +2,7 @@
 - [x] Distribuir las banderas hacia el exterior de su continente sin perder el anclaje geográfico.
 - [x] Resolver los errores de compilación pendientes y verificar los controles en escritorio y móvil.
 - [ ] Verificar la disposición visual de banderas sobre el mapa real; bloqueado por la autorización del dominio local en Google Maps.
-- [ ] Ajustar los cortes del PDF para mantener bloques íntegros sin dejar huecos innecesarios.
-- [ ] Ampliar el espacio útil del PDF y mejorar las fotos de ciudades en el resumen de viaje.
-- [ ] Comprobar la viabilidad de imágenes de Instagram y revisar visualmente los PDF generados.
+- [x] Ajustar los cortes del PDF para mantener bloques y líneas íntegros sin dejar huecos innecesarios.
+- [x] Ampliar el espacio útil del PDF y mejorar las fotos de ciudades en el resumen de viaje.
+- [x] Revisar la legibilidad de las tablas del perfil y de las últimas líneas de los cuadros.
+- [x] Comprobar la viabilidad de imágenes de Instagram y revisar visualmente los PDF generados.
