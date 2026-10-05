@@ -472,17 +472,20 @@ export type ProfileDashboardData = {
   rests: any[];
   hotels: any[];
   placeCities: any[];
+  livedDays?: number;
 };
 
 export function ProfileDashboard({ profile, kms, publicMode = false, publicData }: { profile: ProfileLite | null; kms: Array<{ key: string; km: number }>; publicMode?: boolean; publicData?: ProfileDashboardData }) {
-  const lived = daysLived(profile);
+  const lived = publicMode ? Math.max(0, Number(publicData?.livedDays ?? 0)) : daysLived(profile);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!profile?.birth_date) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [profile?.birth_date]);
-  const livedMilliseconds = profile?.birth_date ? Math.max(0, now - new Date(profile.birth_date).getTime()) : 0;
+  const livedMilliseconds = publicMode
+    ? (lived ?? 0) * 86_400_000
+    : profile?.birth_date ? Math.max(0, now - new Date(profile.birth_date).getTime()) : 0;
   const livedHours = Math.floor(livedMilliseconds / 3_600_000);
   const livedMinutes = Math.floor((livedMilliseconds % 3_600_000) / 60_000);
   const livedSeconds = Math.floor((livedMilliseconds % 60_000) / 1_000);
@@ -609,13 +612,13 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <Card title="Tiempo vivido" icon={Hourglass}>
+      <Card title={publicMode ? "Tiempo vivido por todos nuestros viajeros" : "Tiempo vivido"} icon={Hourglass}>
         {lived == null ? (
           <EmptyLine text="Registra tu fecha de nacimiento para ver este indicador." />
         ) : (
           <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             {[
-              { icon: Clock, drawing: HoursFigure, label: "Horas", value: fmt(livedHours), live: true },
+              { icon: Clock, drawing: HoursFigure, label: "Horas", value: fmt(livedHours), live: !publicMode },
               { icon: CalendarDays, drawing: WalkingFigure, label: "Días", value: fmt(lived) },
               { icon: Hourglass, drawing: RunningFigure, label: "Años", value: (lived / 365.25).toFixed(1) },
             ].map((s) => (
