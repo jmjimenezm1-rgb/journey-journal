@@ -4,7 +4,6 @@ import { Camera, Globe2, Landmark, MapPin, Plane, Instagram } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authenticated/profile";
-import { cityDaysMap, type ProfileLite } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/explore/profile")({
   head: () => ({ meta: [{ title: "Diario de nuestros viajeros · Atlas" }] }),
@@ -27,22 +26,9 @@ async function loadPublicDashboard() {
   const firstError = [cities, trips, places, restaurants, hotels, photos, instagram, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
 
-  const profilesByUser = new Map((profiles.data ?? []).map((profile: any) => [profile.id, profile as ProfileLite]));
-  const citiesByUser = new Map<string, any[]>();
-  for (const city of cities.data ?? []) {
-    const userCities = citiesByUser.get(city.user_id) ?? [];
-    userCities.push(city);
-    citiesByUser.set(city.user_id, userCities);
-  }
-  const publicCitiesWithUserStats = (cities.data ?? []).map((city: any) => {
-    const userCities = citiesByUser.get(city.user_id) ?? [city];
-    const profile = profilesByUser.get(city.user_id);
-    const calculated = cityDaysMap(
-      userCities.map((item: any) => ({ id: item.id, name: item.name, country: item.country, dias: item.dias })),
-      profile,
-    );
-    return { ...city, dias: calculated.get(city.id) ?? 0 };
-  });
+  // En la vista pública solo se suman los días registrados en cada ciudad.
+  // No se incorporan los días de nacimiento/residencia calculados en Profile.
+  const publicCitiesWithUserStats = cities.data ?? [];
 
   const dayMs = 86_400_000;
   const livedDays = (profiles.data ?? []).reduce((sum: number, profile: any) => {
