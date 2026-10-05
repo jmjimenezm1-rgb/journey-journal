@@ -520,7 +520,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
   const favSet = useMemo(() => new Set((data?.favs ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [data]);
   const isTop = (type: string, r: any) =>
     publicMode
-      ? r.relevance === "imprescindible"
+      ? r.relevance === "imprescindible" && (["place", "restaurant", "hotel"].includes(type) ? Number(r.rating ?? 0) === 5 : true)
       : favSet.has(`${type}:${r.id}`) || r.relevance === "imprescindible";
 
   const cityRanking = useMemo(() => {
