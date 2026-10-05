@@ -206,12 +206,21 @@ export async function shareOrDownloadPagePdf(title: string) {
       igStyle.textContent = `
         [data-ig-embed], iframe[src*="instagram."], .instagram-media { display: none !important; }
         [data-pdf-only] { display: block !important; }
-         [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
-         [data-pdf-instagram-photo]:not([src]) { display: none !important; }
+        [data-ig-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+        [data-pdf-instagram-photo]:not([src]) { display: none !important; }
          [data-pdf-instagram-photo][src] { display: block !important; width: 72px; height: 72px; object-fit: cover; border-radius: 4px; flex: none; }
         [data-pdf-city-grid] { grid-template-columns: 1fr !important; }
         [data-pdf-city-card] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) !important; align-items: center; }
         [data-pdf-city-card] > a { min-width: 0; }
+        .line-clamp-2, .line-clamp-3, [class*="line-clamp-"] { display: block !important; overflow: visible !important; -webkit-line-clamp: unset !important; }
+        .truncate { overflow: visible !important; text-overflow: clip !important; white-space: normal !important; }
+        [data-pdf-profile] { overflow: visible !important; }
+        [data-pdf-profile] table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 12px !important; line-height: 1.55 !important; }
+        [data-pdf-profile] th, [data-pdf-profile] td { overflow-wrap: anywhere; vertical-align: top; line-height: 1.55 !important; }
+        [data-pdf-profile] th { font-size: 11px !important; }
+        [data-pdf-profile] td { padding-top: 7px !important; padding-bottom: 7px !important; }
+        [data-pdf-profile] li { line-height: 1.5 !important; }
+        [data-pdf-profile] input, [data-pdf-profile] select { min-width: 0 !important; max-width: 100% !important; font-size: 12px !important; }
       `;
       clonedDocument.head.appendChild(igStyle);
        clonedDocument.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]").forEach((image) => {
@@ -227,7 +236,7 @@ export async function shareOrDownloadPagePdf(title: string) {
       };
       // Solo los elementos indivisibles: una sección puede contener varios cuadros
       // y no debe forzar el salto antes de todos ellos.
-      clonedDocument.querySelectorAll("[data-pdf-avoid-break]:not([data-pdf-avoid-break='sites']), thead, tr").forEach(addRegion);
+       clonedDocument.querySelectorAll("[data-pdf-avoid-break]:not([data-pdf-avoid-break='sites']), thead, tr, [data-pdf-profile] li").forEach(addRegion);
       // Un título se mantiene con el primer elemento de su sección, no con toda ella.
       clonedDocument.querySelectorAll("h1, h2, h3").forEach((heading) => {
         const rect = documentRect(heading, clonedDocument);
@@ -237,6 +246,26 @@ export async function shareOrDownloadPagePdf(title: string) {
         const firstRect = firstItem ? documentRect(firstItem, clonedDocument) : null;
         if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: Math.max(rect.bottom, firstRect?.bottom ?? rect.bottom) });
       });
+
+       // Browser text can span a page boundary even if its enclosing section is splittable.
+       // Measure actual rendered lines so every cut falls between lines, not through glyphs.
+       const walker = clonedDocument.createTreeWalker(clonedDocument.body, NodeFilter.SHOW_TEXT);
+       while (walker.nextNode()) {
+         const text = walker.currentNode;
+         if (!text.textContent?.trim() || !text.parentElement) continue;
+         const parent = text.parentElement;
+         if (parent.closest('script, style, [data-ig-embed], header, nav, [role="navigation"]')) continue;
+         const style = (clonedDocument.defaultView ?? window).getComputedStyle(parent);
+         if (style.display === "none" || style.visibility === "hidden") continue;
+         const range = clonedDocument.createRange();
+         range.selectNodeContents(text);
+         for (const rect of Array.from(range.getClientRects())) {
+           if (rect.height > 0 && rect.width > 0) {
+             const scrollTop = clonedDocument.documentElement.scrollTop || clonedDocument.body.scrollTop || 0;
+             breakRegions.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
+           }
+         }
+       }
 
       const cloneWindow = clonedDocument.defaultView ?? window;
       const isHidden = (element: Element) => {
@@ -278,7 +307,7 @@ export async function shareOrDownloadPagePdf(title: string) {
     if (next < contentHeight) {
       const region = breakRegions
         .filter((candidate) => candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight)
-        .sort((a, b) => a.top - b.top)[0];
+        .sort((a, b) => b.top - a.top)[0];
       if (region) next = region.top;
     }
     if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
