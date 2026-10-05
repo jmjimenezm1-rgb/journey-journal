@@ -519,10 +519,22 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
 
   const favSet = useMemo(() => new Set((data?.favs ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)), [data]);
   const isTop = (type: string, r: any) =>
-    publicMode || favSet.has(`${type}:${r.id}`) || r.relevance === "imprescindible";
+    publicMode
+      ? r.relevance === "imprescindible"
+      : favSet.has(`${type}:${r.id}`) || r.relevance === "imprescindible";
 
   const cityRanking = useMemo(() => {
     const cities = (data?.cities ?? []) as any[];
+    if (publicMode) {
+      const grouped = new Map<string, any>();
+      for (const city of cities) {
+        const key = `${String(city.name ?? "").trim().toLocaleLowerCase()}|${String(city.country ?? "").trim().toLocaleLowerCase()}`;
+        const current = grouped.get(key);
+        if (current) current.days += Math.max(0, Number(city.dias ?? 0) || 0);
+        else grouped.set(key, { ...city, days: Math.max(0, Number(city.dias ?? 0) || 0) });
+      }
+      return [...grouped.values()].filter((city) => city.days > 0).sort((a, b) => b.days - a.days).slice(0, 5);
+    }
     const m = cityDaysMap(cities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })), profile);
     return cities
       .map((c) => ({ ...c, days: m.get(c.id) ?? 0 }))
@@ -655,7 +667,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
       </Card>
 
       <div className="grid w-full min-w-0 gap-4 lg:grid-cols-2">
-        <Card title="Top 5 ciudades vividas" icon={MapPin}>
+        <Card title={publicMode ? "Top 5 ciudades visitados (días)" : "Top 5 ciudades vividas"} icon={MapPin}>
           {cityRanking.length ? (
             <ul className="space-y-1.5 text-sm">
               {cityRanking.map((c) => (
@@ -668,7 +680,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
           ) : <EmptyLine />}
         </Card>
 
-        <Card title="Top 5 países vividos" icon={Globe2}>
+        <Card title={publicMode ? "Top 5 países visitados (días)" : "Top 5 países vividos"} icon={Globe2}>
           {countryRanking.length ? (
             <ul className="space-y-1.5 text-sm">
               {countryRanking.map((c) => (
