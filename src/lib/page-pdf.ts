@@ -184,8 +184,8 @@ export async function shareOrDownloadPagePdf(title: string) {
        // Native form controls are rasterized inconsistently by html2canvas (notably
        // select labels and date inputs). Print their visible value as regular text.
        clonedDocument.querySelectorAll<HTMLElement>("[data-pdf-profile] input, [data-pdf-profile] select, [data-pdf-profile] textarea").forEach((control) => {
-         const value = control instanceof HTMLSelectElement
-           ? control.selectedOptions[0]?.textContent ?? ""
+         const value = control.tagName === "SELECT"
+           ? (control as HTMLSelectElement).selectedOptions[0]?.textContent ?? ""
            : (control as HTMLInputElement | HTMLTextAreaElement).value;
          const printed = clonedDocument.createElement("span");
          printed.textContent = value || "—";
