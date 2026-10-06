@@ -23,6 +23,7 @@ import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { hasAiAccess } from "@/lib/ai-access";
+import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -727,7 +728,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
       <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar restaurante">
         {editItem && <RestaurantForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); }} />}
       </ItemDialog>
-      <SiteDetailDialog site={detailItem} siteType="restaurant" open={Boolean(detailItem)} onOpenChange={(v) => !v && setDetailItem(null)} />
+      {detailItem && <EssentialPlacesPage publicMode={false} initialPlaceId={detailItem.id} initialCityId={cityId} initialSiteType="restaurant" onInitialClose={() => setDetailItem(null)} />}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -860,7 +861,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
       <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar hotel">
         {editItem && <HotelForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); }} />}
       </ItemDialog>
-      <SiteDetailDialog site={detailItem} siteType="hotel" open={Boolean(detailItem)} onOpenChange={(v) => !v && setDetailItem(null)} />
+      {detailItem && <EssentialPlacesPage publicMode={false} initialPlaceId={detailItem.id} initialCityId={cityId} initialSiteType="hotel" onInitialClose={() => setDetailItem(null)} />}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
