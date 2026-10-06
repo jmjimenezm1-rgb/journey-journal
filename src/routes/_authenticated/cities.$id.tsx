@@ -80,6 +80,33 @@ function GoogleMeta({ item }: { item: any }) {
   );
 }
 
+type CitySiteOption = { id: string; name: string; site_type: "place" | "restaurant" | "hotel" };
+
+function siteOptionValue(siteType: CitySiteOption["site_type"], id: string) {
+  return `${siteType}:${id}`;
+}
+
+function parseSiteOption(value: string) {
+  if (value === "none") return { site_type: null, site_id: null };
+  const separator = value.indexOf(":");
+  if (separator < 1) return { site_type: null, site_id: null };
+  return { site_type: value.slice(0, separator), site_id: value.slice(separator + 1) };
+}
+
+function CitySiteOptions({ options }: { options: CitySiteOption[] }) {
+  return <>
+    <optgroup label="Lugares">
+      {options.filter((item) => item.site_type === "place").map((item) => <option key={siteOptionValue(item.site_type, item.id)} value={siteOptionValue(item.site_type, item.id)}>{item.name}</option>)}
+    </optgroup>
+    <optgroup label="Restaurantes">
+      {options.filter((item) => item.site_type === "restaurant").map((item) => <option key={siteOptionValue(item.site_type, item.id)} value={siteOptionValue(item.site_type, item.id)}>{item.name}</option>)}
+    </optgroup>
+    <optgroup label="Hoteles">
+      {options.filter((item) => item.site_type === "hotel").map((item) => <option key={siteOptionValue(item.site_type, item.id)} value={siteOptionValue(item.site_type, item.id)}>{item.name}</option>)}
+    </optgroup>
+  </>;
+}
+
 function CityDetail() {
   const { id } = Route.useParams();
   const { tab, newPlace, aiRoute } = Route.useSearch();
@@ -108,12 +135,21 @@ function CityDetail() {
       return (await supabase.from("photos").select("*").in("city_id", cityIds).order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(24)).data ?? [];
     },
   });
-  const { data: cityPlaces = [] } = useQuery({
-    queryKey: ["city-places-for-media", id],
+  const { data: citySites = [] } = useQuery<CitySiteOption[]>({
+    queryKey: ["city-sites-for-media", id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("places").select("id,name").eq("city_id", id).order("name");
-      if (error) throw error;
-      return data ?? [];
+      const [places, restaurants, hotels] = await Promise.all([
+        supabase.from("places").select("id,name").eq("city_id", id).order("name"),
+        supabase.from("restaurants").select("id,name").eq("city_id", id).order("name"),
+        supabase.from("hotels").select("id,name").eq("city_id", id).order("name"),
+      ]);
+      const failed = [places, restaurants, hotels].find((result) => result.error);
+      if (failed?.error) throw failed.error;
+      return [
+        ...(places.data ?? []).map((item) => ({ ...item, site_type: "place" as const })),
+        ...(restaurants.data ?? []).map((item) => ({ ...item, site_type: "restaurant" as const })),
+        ...(hotels.data ?? []).map((item) => ({ ...item, site_type: "hotel" as const })),
+      ];
     },
   });
   const { data: placeMediaSettings } = useQuery({
@@ -180,14 +216,15 @@ function CityDetail() {
     qc.invalidateQueries({ queryKey: ["city-photos", id] });
   };
 
-  const assignPhotoPlace = async (photoId: string, placeId: string) => {
+  const assignPhotoPlace = async (photoId: string, siteValue: string) => {
+    const { site_type, site_id } = parseSiteOption(siteValue);
     const { error } = await supabase.from("photos").update({
-      site_type: placeId === "none" ? null : "place",
-      site_id: placeId === "none" ? null : placeId,
+      site_type,
+      site_id,
     }).eq("id", photoId);
     if (error) toast.error(error.message);
     else {
-      toast.success(placeId === "none" ? "Lugar quitado" : "Foto asignada al lugar");
+      toast.success(siteValue === "none" ? "Lugar quitado" : "Foto asignada");
       qc.invalidateQueries({ queryKey: ["city-photos", id] });
       qc.invalidateQueries({ queryKey: ["place-media-preview"] });
     }
@@ -314,14 +351,14 @@ function CityDetail() {
                 </button>}
                 {p.is_cover && <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium backdrop-blur">Portada</span>}
                 <select
-                  value={p.site_type === "place" && p.site_id ? p.site_id : "none"}
+                  value={p.site_type && p.site_id ? siteOptionValue(p.site_type, p.site_id) : "none"}
                   onChange={(event) => void assignPhotoPlace(p.id, event.target.value)}
                   onClick={(event) => event.stopPropagation()}
                   className="absolute bottom-2 right-2 max-w-[calc(100%-1rem)] rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-soft backdrop-blur"
                   aria-label="Asignar foto a un lugar"
                 >
                   <option value="none">Sin lugar</option>
-                  {cityPlaces.map((place: any) => <option key={place.id} value={place.id}>{place.name}</option>)}
+                  <CitySiteOptions options={citySites} />
                 </select>
               </div>
             ))}
@@ -597,11 +634,74 @@ function PlaceForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
 }
 
 // ---------- RESTAURANTS ----------
+function SiteDetailDialog({
+  site,
+  siteType,
+  open,
+  onOpenChange,
+}: {
+  site: any | null;
+  siteType: "restaurant" | "hotel";
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [mediaId, setMediaId] = useState<string | null>(null);
+  const { data: media = [] } = useQuery({
+    queryKey: ["city-site-detail-media", siteType, site?.id],
+    enabled: Boolean(site?.id && open),
+    queryFn: async () => {
+      const [photos, posts] = await Promise.all([
+        supabase.from("photos").select("id,storage_path,caption,created_at,is_favorite").eq("site_type", siteType).eq("site_id", site.id).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(20),
+        supabase.from("instagram_embeds").select("id,url,caption,created_at,is_favorite").eq("site_type", siteType).eq("site_id", site.id).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(20),
+      ]);
+      if (photos.error) throw photos.error;
+      if (posts.error) throw posts.error;
+      return [
+        ...(photos.data ?? []).map((item) => ({ ...item, kind: "photo" as const })),
+        ...(posts.data ?? []).map((item) => ({ ...item, kind: "instagram" as const })),
+      ].sort((a, b) => Number(Boolean(b.is_favorite)) - Number(Boolean(a.is_favorite)) || String(b.created_at).localeCompare(String(a.created_at)));
+    },
+  });
+  const title = siteType === "restaurant" ? "Restaurante" : "Hotel";
+  const viewerItems = media.map((item: any) => ({ id: item.id, kind: item.kind, storage_path: item.storage_path, url: item.url, caption: item.caption }));
+
+  useEffect(() => {
+    if (open) setMediaId(null);
+  }, [open, site?.id]);
+
+  return <>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle className="font-display text-3xl">{site?.name}</DialogTitle></DialogHeader>
+        {site && <div className="space-y-4">
+          <p className="text-sm uppercase tracking-wider text-primary">{title}</p>
+          <div className="flex flex-wrap items-center gap-3"><Rating value={site.rating} /><span className="text-sm text-muted-foreground">{site.visited ? "Visitado" : "Pendiente"}</span></div>
+          {site.address && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{site.address}</p>}
+          {siteType === "restaurant" && (site.cuisine || site.price_level) && <p className="text-sm text-muted-foreground">{[site.cuisine, site.price_level].filter(Boolean).join(" · ")}</p>}
+          {site.notes && <p className="leading-relaxed text-foreground/85">{site.notes}</p>}
+          <GoogleMeta item={site} />
+          {media.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {media.map((item: any) => <button key={item.id} type="button" onClick={() => setMediaId(item.id)} className="overflow-hidden rounded-lg border border-border bg-secondary text-left focus:outline-none focus:ring-2 focus:ring-ring">
+              {item.kind === "photo" ? <HeicImage storagePath={item.storage_path} alt={item.caption ?? site.name} className="h-36 w-full object-cover" /> : <iframe src={`${String(item.url).replace(/\/$/, "")}/embed`} title={item.caption ?? site.name} loading="lazy" scrolling="no" className="pointer-events-none h-36 w-full border-0 bg-white" />}
+            </button>)}
+          </div>}
+          <div className="flex flex-wrap gap-2">
+            {site.website && <Button asChild variant="outline" size="sm"><a href={site.website} target="_blank" rel="noreferrer"><LinkIcon className="h-4 w-4" /> Sitio web</a></Button>}
+            {site.google_maps_url && <Button asChild variant="outline" size="sm"><a href={site.google_maps_url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Google Maps</a></Button>}
+          </div>
+        </div>}
+      </DialogContent>
+    </Dialog>
+    <MediaViewerDialog items={viewerItems} selectedId={mediaId} open={Boolean(mediaId)} onOpenChange={(value) => { if (!value) setMediaId(null); }} />
+  </>;
+}
+
 function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const qc = useQueryClient();
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
+  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["restaurants", cityId],
     queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
@@ -627,6 +727,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
       <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar restaurante">
         {editItem && <RestaurantForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); }} />}
       </ItemDialog>
+      <SiteDetailDialog site={detailItem} siteType="restaurant" open={Boolean(detailItem)} onOpenChange={(v) => !v && setDetailItem(null)} />
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -637,7 +738,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                   <article key={r.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-lg font-semibold">{r.name}</h3>
+                        <button type="button" onClick={() => setDetailItem(r)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{r.name}</button>
                         <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
                       </div>
                       <Rating value={r.rating} onChange={(rating) => void updateRating(r, rating)} />
@@ -733,6 +834,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
+  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["hotels", cityId],
     queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", cityId).order("created_at", { ascending: false })).data ?? [],
@@ -758,6 +860,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
       <ItemDialog open={!!editItem} onOpenChange={(v) => !v && setEditItem(null)} title="Editar hotel">
         {editItem && <HotelForm cityId={cityId} userId={userId} bias={bias} item={editItem} onDone={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); }} />}
       </ItemDialog>
+      <SiteDetailDialog site={detailItem} siteType="hotel" open={Boolean(detailItem)} onOpenChange={(v) => !v && setDetailItem(null)} />
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -768,7 +871,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                   <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-lg font-semibold">{h.name}</h3>
+                        <button type="button" onClick={() => setDetailItem(h)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{h.name}</button>
                         {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
                       </div>
                       <Rating value={h.rating} onChange={(rating) => void updateRating(h, rating)} />
