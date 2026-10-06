@@ -9,6 +9,7 @@ import { Table2, Map as MapIcon, ArrowLeft, Landmark, Images, Hotel, UtensilsCro
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { fetchSites, SITE_KIND_LABEL, type Site } from "@/lib/sites";
 import { fetchCityRoutes, type CityRoute } from "@/lib/city-routes";
+import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 
 export const Route = createFileRoute("/_authenticated/countries/$country/cities/$cityId")({
   head: ({ params }) => ({
@@ -42,6 +43,7 @@ url: window.location.href
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
   const [selectedMedia, setSelectedMedia] = useState<any | null>(null);
+  const [selectedSite, setSelectedSite] = useState<Site | null>(null);
 
  const { data: city } = useQuery({
     queryKey: ["cc-city", cityId],
@@ -141,7 +143,7 @@ console.log("CITY ID =", cityId);
       {tab === "routes" ? (
         <RoutesList routes={routes ?? []} city={city} />
       ) : tab === "sites" ? (
-        view === "table" ? <SitesTable sites={sites ?? []} cityId={cityId} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
+        view === "table" ? <SitesTable sites={sites ?? []} cityId={cityId} onOpenSite={setSelectedSite} /> : <PointsMap points={(sites ?? []).map((s) => ({ id: s.id, title: `${SITE_KIND_LABEL[s.kind]} · ${s.name}`, lat: s.lat, lng: s.lng }))} fallback={city} connectPoints={false} />
       ) : view === "table" ? (
         <MediaTable media={mediaWithSites} onOpenMedia={setSelectedMedia} />
       ) : (
@@ -156,13 +158,22 @@ console.log("CITY ID =", cityId);
         />
       )}
       <MediaViewer media={selectedMedia} onClose={() => setSelectedMedia(null)} />
+      {selectedSite && selectedSite.kind !== "place" && (
+        <EssentialPlacesPage
+          publicMode={false}
+          initialPlaceId={selectedSite.id}
+          initialCityId={cityId}
+          initialSiteType={selectedSite.kind}
+          onInitialClose={() => setSelectedSite(null)}
+        />
+      )}
     </div>
   );
 }
 
 const SITE_KIND_ORDER: Record<Site["kind"], number> = { place: 0, hotel: 1, restaurant: 2 };
 
-function SitesTable({ sites, cityId }: { sites: Site[]; cityId: string }) {
+function SitesTable({ sites, cityId, onOpenSite }: { sites: Site[]; cityId: string; onOpenSite: (site: Site) => void }) {
   const navigate = useNavigate();
   if (!sites.length) return <Empty text="No hay sitios registrados en esta ciudad." />;
   const orderedSites = [...sites].sort((a, b) => SITE_KIND_ORDER[a.kind] - SITE_KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
@@ -187,7 +198,7 @@ function SitesTable({ sites, cityId }: { sites: Site[]; cityId: string }) {
                   {s.kind === "place" ? <Landmark className="h-4 w-4" /> : s.kind === "hotel" ? <Hotel className="h-4 w-4" /> : <UtensilsCrossed className="h-4 w-4" />}
                 </a>
               </td>
-              <td className="p-3 font-medium"><button type="button" onClick={() => void navigate({ to: "/essential-places", search: { placeId: s.id, cityId } })} className="text-left text-primary hover:underline">{s.name}</button></td>
+              <td className="p-3 font-medium"><button type="button" onClick={() => s.kind === "place" ? void navigate({ to: "/essential-places", search: { placeId: s.id, cityId } }) : onOpenSite(s)} className="text-left text-primary hover:underline">{s.name}</button></td>
               <td className="p-3 text-muted-foreground">{s.address ?? "-"}</td>
             </tr>
           ))}
