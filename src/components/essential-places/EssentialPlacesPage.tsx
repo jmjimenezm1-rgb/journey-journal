@@ -17,7 +17,13 @@ import {
 } from "@/components/ui/select";
 import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
 
-type EssentialPlacesPageProps = { publicMode: boolean; initialPlaceId?: string; initialCityId?: string };
+type EssentialPlacesPageProps = {
+  publicMode: boolean;
+  initialPlaceId?: string;
+  initialCityId?: string;
+  initialSiteType?: "place" | "restaurant" | "hotel";
+  onInitialClose?: () => void;
+};
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
 type Trip = {
   id: string;
@@ -133,7 +139,7 @@ async function resolveCopiedPlaceIdsBatch(placeIds: string[]) {
   );
 }
 
-export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId }: EssentialPlacesPageProps) {
+export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId, initialSiteType = "place", onInitialClose }: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [text, setText] = useState("");
   const [country] = useState("all");
@@ -149,7 +155,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
   });
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["essential-places", publicMode, userId, initialPlaceId, initialCityId],
+    queryKey: ["essential-places", publicMode, userId, initialPlaceId, initialCityId, initialSiteType],
     enabled: publicMode || userId !== undefined,
     queryFn: async (): Promise<PlaceCard[]> => {
       let cityQuery = supabase.from("cities").select("id,name,country,lat,lng");
@@ -163,12 +169,13 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       if (!cityRows.length) return [];
       const cityIds = cityRows.map((c) => c.id);
 
-      let placeQuery = supabase
-        .from("places")
+      const siteTable = initialSiteType === "place" ? "places" : initialSiteType === "restaurant" ? "restaurants" : "hotels";
+      let placeQuery = (supabase.from(siteTable) as any)
         .select("*")
-        .eq("relevance", "imprescindible")
-        .eq("rating", 5)
         .in("city_id", cityIds);
+      if (initialSiteType === "place") {
+        placeQuery = placeQuery.eq("relevance", "imprescindible").eq("rating", 5);
+      }
       if (initialPlaceId) placeQuery = placeQuery.eq("id", initialPlaceId);
       if (publicMode) placeQuery = placeQuery.eq("visibility", "public");
       else if (userId) placeQuery = placeQuery.eq("user_id", userId);
@@ -176,8 +183,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       if (placeError) throw placeError;
       let placeRows = places ?? [];
       if (initialPlaceId && !placeRows.some((place: any) => place.id === initialPlaceId)) {
-        let focusedQuery = supabase
-          .from("places")
+        let focusedQuery = (supabase.from(siteTable) as any)
           .select("*")
           .eq("id", initialPlaceId)
           .in("city_id", cityIds);
@@ -189,7 +195,9 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       }
       if (!placeRows.length) return [];
       const placeIds = placeRows.map((p: any) => p.id);
-      const placeAncestors = await resolveCopiedPlaceIdsBatch(placeIds);
+      const placeAncestors: Map<string, string[]> = initialSiteType === "place"
+        ? await resolveCopiedPlaceIdsBatch(placeIds)
+        : new Map<string, string[]>(placeIds.map((placeId: string) => [placeId, [placeId]]));
       const mediaPlaceIds = new Set<string>(
         [...placeAncestors.values()].flat(),
       );
@@ -221,12 +229,12 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       let photoQuery = supabase
         .from("photos")
         .select("id,storage_path,caption,is_favorite,created_at,site_id")
-        .eq("site_type", "place")
+        .eq("site_type", initialSiteType)
         .in("site_id", [...mediaPlaceIds]);
       let embedQuery = supabase
         .from("instagram_embeds")
         .select("id,url,caption,is_favorite,created_at,site_id")
-        .eq("site_type", "place")
+        .eq("site_type", initialSiteType)
         .in("site_id", [...mediaPlaceIds]);
       if (publicMode) {
         photoQuery = photoQuery.eq("visibility", "public");
@@ -292,7 +300,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
           favoriteKeys,
         );
         return {
-          place,
+          place: { ...place, description: place.description ?? place.notes ?? null, site_type: initialSiteType },
           city,
           trips: associatedTrips,
           media: chooseMedia(
@@ -503,7 +511,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId 
       <Dialog open={!!dialogCard} onOpenChange={(open) => {
         if (!open) {
           setSelected(null);
-          if (initialPlaceId) window.history.back();
+          if (initialPlaceId) onInitialClose ? onInitialClose() : window.history.back();
         }
       }}>
         {dialogCard && (
@@ -619,10 +627,11 @@ export function PlaceDetail({
     : placePoint
       ? [placePoint]
       : [];
+  const siteType = card.place.site_type ?? "place";
   const gallerySearch = {
     trip: undefined,
     city: card.city.id,
-    site: `place:${card.place.id}`,
+    site: `${siteType}:${card.place.id}`,
     upload: false,
   } as any;
   return (
@@ -637,7 +646,7 @@ export function PlaceDetail({
             {card.city.name} · {card.city.country}
           </p>
           <div className="mt-4 flex items-center gap-3 text-primary">
-            {categoryIcon(card.place.category)}
+            {siteType === "place" ? categoryIcon(card.place.category) : siteType === "restaurant" ? <Store className="h-5 w-5" aria-label="Restaurante" /> : <MoonStar className="h-5 w-5" aria-label="Hotel" />}
             {card.place.visited && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />}
           </div>
           {card.media && (
