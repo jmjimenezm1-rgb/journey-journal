@@ -14,6 +14,18 @@ function isValidInstagramUrl(url: string) {
 }
 
 type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean; collapsible?: boolean; defaultOpen?: boolean };
+type CitySite = { id: string; name: string; site_type: "place" | "restaurant" | "hotel" };
+
+function siteValue(siteType: CitySite["site_type"], id: string) {
+  return `${siteType}:${id}`;
+}
+
+function parseSiteValue(value: string) {
+  if (value === "none") return { site_type: null, site_id: null };
+  const separator = value.indexOf(":");
+  if (separator < 1) return { site_type: null, site_id: null };
+  return { site_type: value.slice(0, separator), site_id: value.slice(separator + 1) };
+}
 
 export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit, collapsible = false, defaultOpen = true }: Props) {
   const qc = useQueryClient();
@@ -64,17 +76,22 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     },
   });
 
-  const { data: cityPlaces } = useQuery({
-    queryKey: ["instagram-city-places", cityId],
+  const { data: citySites = [] } = useQuery<CitySite[]>({
+    queryKey: ["instagram-city-sites", cityId],
     enabled: Boolean(cityId),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("places")
-        .select("id,name")
-        .eq("city_id", cityId!)
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
+      const [places, restaurants, hotels] = await Promise.all([
+        supabase.from("places").select("id,name").eq("city_id", cityId!).order("name"),
+        supabase.from("restaurants").select("id,name").eq("city_id", cityId!).order("name"),
+        supabase.from("hotels").select("id,name").eq("city_id", cityId!).order("name"),
+      ]);
+      const failed = [places, restaurants, hotels].find((result) => result.error);
+      if (failed?.error) throw failed.error;
+      return [
+        ...(places.data ?? []).map((item) => ({ ...item, site_type: "place" as const })),
+        ...(restaurants.data ?? []).map((item) => ({ ...item, site_type: "restaurant" as const })),
+        ...(hotels.data ?? []).map((item) => ({ ...item, site_type: "hotel" as const })),
+      ];
     },
   });
 
@@ -88,7 +105,9 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     if (!user) { setSaving(false); return; }
     const linkedTripId = tripId ?? (selectedTripId !== "none" && cityTrips?.some((trip) => trip.id === selectedTripId) ? selectedTripId : null);
     const linkedCityId = cityId ?? (selectedCityId !== "none" && tripCities?.some((city) => city.id === selectedCityId) ? selectedCityId : null);
-    const linkedPlaceId = cityId && selectedPlaceId !== "none" && cityPlaces?.some((place) => place.id === selectedPlaceId) ? selectedPlaceId : null;
+    const linkedSite = cityId && citySites.some((site) => siteValue(site.site_type, site.id) === selectedPlaceId)
+      ? parseSiteValue(selectedPlaceId)
+      : { site_type: null, site_id: null };
     if (cityId && selectedTripId !== "none" && !cityTrips?.some((trip) => trip.id === selectedTripId)) {
       setSaving(false);
       toast.error("El viaje seleccionado no pertenece a esta ciudad");
@@ -105,8 +124,8 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
       caption: caption.trim().slice(0, 500) || null,
       trip_id: linkedTripId,
       city_id: linkedCityId,
-      site_type: linkedPlaceId ? "place" : null,
-      site_id: linkedPlaceId,
+      site_type: linkedSite.site_type,
+      site_id: linkedSite.site_id,
       visibility: "private",
     });
     setSaving(false);
@@ -126,10 +145,11 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     qc.invalidateQueries({ queryKey: key });
   };
 
-  const assignPlace = async (itemId: string, placeId: string) => {
+  const assignPlace = async (itemId: string, selectedSite: string) => {
+    const { site_type, site_id } = parseSiteValue(selectedSite);
     const { error } = await supabase.from("instagram_embeds").update({
-      site_type: placeId === "none" ? null : "place",
-      site_id: placeId === "none" ? null : placeId,
+      site_type,
+      site_id,
     }).eq("id", itemId);
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: key });
@@ -186,7 +206,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
                 <SelectTrigger><SelectValue placeholder="Lugar de esta ciudad (opcional)" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Sin lugar</SelectItem>
-                  {cityPlaces?.map((place) => <SelectItem key={place.id} value={place.id}>{place.name}</SelectItem>)}
+                  {citySites.map((site) => <SelectItem key={siteValue(site.site_type, site.id)} value={siteValue(site.site_type, site.id)}>{site.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             )}
@@ -224,11 +244,11 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
               {canEdit && ((cityId && it.city_id === cityId) || (tripId && it.trip_id === tripId)) && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   {cityId && (
-                    <Select value={it.site_type === "place" && it.site_id ? it.site_id : "none"} onValueChange={(value) => void assignPlace(it.id, value)}>
+                    <Select value={it.site_type && it.site_id ? siteValue(it.site_type, it.site_id) : "none"} onValueChange={(value) => void assignPlace(it.id, value)}>
                       <SelectTrigger className="h-8 min-w-36 text-xs"><SelectValue placeholder="Asignar lugar" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Sin lugar</SelectItem>
-                        {cityPlaces?.map((place) => <SelectItem key={place.id} value={place.id}>{place.name}</SelectItem>)}
+                        {citySites.map((site) => <SelectItem key={siteValue(site.site_type, site.id)} value={siteValue(site.site_type, site.id)}>{site.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   )}
