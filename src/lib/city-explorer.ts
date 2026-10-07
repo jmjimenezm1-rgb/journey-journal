@@ -85,7 +85,7 @@ export function fallbackPromptFor(q: CityQuery) {
 }
 
 /** Instrucción añadida a cada consulta para obtener datos de mapa en segundo plano. */
-export const MAP_JSON_INSTRUCTION = `Al final de la respuesta añade un bloque de código \`\`\`json con la forma {"places":[{"name":"...","address":"...","lat":0,"lng":0}]} con los lugares citados y sus coordenadas reales. Ese bloque es de uso interno: no lo menciones ni lo describas en el texto.`;
+export const MAP_JSON_INSTRUCTION = `Al final de la respuesta añade un bloque de código \`\`\`json con la forma {"places":[{"name":"...","description":"...","address":"...","google_maps_url":"https://www.google.com/maps/...","google_rating":4.5,"phone":"...","lat":0,"lng":0}]} con los lugares citados y sus datos reales. Incluye descripción, dirección física, enlace de Google Maps, valoración de Google y teléfono cuando estén disponibles; si no conoces un dato, usa null. Ese bloque es de uso interno: no lo menciones ni lo describas en el texto.`;
 
 export interface HiddenJsonResult {
   /** Texto visible, sin los bloques JSON internos. */
@@ -115,7 +115,11 @@ export function extractHiddenJson(raw: string): HiddenJsonResult {
 
 export interface ExtractedPlace {
   name: string;
+  description?: string;
   address?: string;
+  google_maps_url?: string;
+  google_rating?: number;
+  phone?: string;
   lat: number;
   lng: number;
 }
@@ -128,7 +132,25 @@ export function placesFromJson(data: any[]): ExtractedPlace[] {
     const lng = Number(p?.lng ?? p?.lon ?? p?.longitude);
     const name = typeof p?.name === "string" ? p.name : typeof p?.title === "string" ? p.title : null;
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    out.push({ name, address: typeof p?.address === "string" ? p.address : undefined, lat, lng });
+    const description = [p?.description, p?.descripcion]
+      .find((value) => typeof value === "string" && value.trim());
+    const address = [p?.address, p?.direccion]
+      .find((value) => typeof value === "string" && value.trim());
+    const googleMapsUrl = [p?.google_maps_url, p?.googleMapsUrl, p?.googleMapsUri, p?.url_google_maps]
+      .find((value) => typeof value === "string" && value.trim());
+    const googleRatingValue = Number(p?.google_rating ?? p?.googleRating ?? p?.rating);
+    const phone = [p?.phone, p?.telefono, p?.internationalPhoneNumber]
+      .find((value) => typeof value === "string" && value.trim());
+    out.push({
+      name,
+      description: typeof description === "string" ? description.trim() : undefined,
+      address: typeof address === "string" ? address.trim() : undefined,
+      google_maps_url: typeof googleMapsUrl === "string" ? googleMapsUrl.trim() : undefined,
+      google_rating: Number.isFinite(googleRatingValue) ? googleRatingValue : undefined,
+      phone: typeof phone === "string" ? phone.trim() : undefined,
+      lat,
+      lng,
+    });
   };
   for (const entry of data) {
     if (Array.isArray(entry)) entry.forEach(push);
