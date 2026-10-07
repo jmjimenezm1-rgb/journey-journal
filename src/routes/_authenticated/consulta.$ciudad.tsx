@@ -371,11 +371,18 @@ function ConsultaPage() {
           city_id: cityContext.id,
           name: candidate.place.name,
           address: candidate.place.address ?? null,
+          google_maps_url: candidate.place.google_maps_url ?? null,
+          google_rating: candidate.place.google_rating ?? null,
+          phone: candidate.place.phone ?? null,
           lat: candidate.place.lat,
           lng: candidate.place.lng,
         };
         const table = candidate.kind === "restaurant" ? "restaurants" : candidate.kind === "hotel" ? "hotels" : "places";
-        const payload = candidate.kind === "place" ? { ...row, category: "other" } : row;
+        const payload = candidate.kind === "place"
+          ? { ...row, description: candidate.place.description ?? null, category: "other" }
+          : candidate.kind === "restaurant"
+            ? { ...row, description: candidate.place.description ?? null }
+            : { ...row, notes: candidate.place.description ?? null };
         const { error } = await supabase.from(table).insert(payload as any);
         if (error) throw error;
       }
