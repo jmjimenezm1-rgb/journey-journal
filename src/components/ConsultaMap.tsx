@@ -3,7 +3,11 @@ import { hasMapsKey, loadMaps } from "@/lib/gmaps";
 
 export interface ConsultaPlace {
   name: string;
+  description?: string;
   address?: string;
+  google_maps_url?: string;
+  google_rating?: number;
+  phone?: string;
   lat: number;
   lng: number;
 }
