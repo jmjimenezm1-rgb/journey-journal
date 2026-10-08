@@ -357,7 +357,7 @@ function CitiesPage() {
       recommended_days: fd.get("recommended_days")
         ? Number(fd.get("recommended_days"))
         : null,
-      visibility: ((fd.get("visibility") as string) || "private") as
+      visibility: ((fd.get("visibility") as string) || "public") as
         | "private"
         | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
@@ -550,7 +550,7 @@ function CitiesPage() {
 
                 <div>
                   <Label htmlFor="visibility">Visibilidad</Label>
-                  <select id="visibility" name="visibility" defaultValue="private" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <select id="visibility" name="visibility" defaultValue="public" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                     <option value="private">Privada (solo tú y usuarios invitados)</option>
                     <option value="public">Pública (visible para cualquiera)</option>
                   </select>

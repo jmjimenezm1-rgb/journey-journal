@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
   beforeLoad: async () => {
     if (!(await hasAiAccess())) throw redirect({ to: "/dashboard" });
   },
-  validateSearch: (s: Record<string, unknown>): { tripId?: string } => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
   component: () => (
     <AIManagerProvider>
       <TripGeneratorPage />
@@ -358,6 +358,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         const cityId = cityIdByName.get(String(lp.ciudad ?? "").toLowerCase()) ?? null;
         await supabase.from("places").insert({
           user_id: user.id,
+          visibility: "public",
           trip_id: tripId,
           city_id: cityId,
           name: String(lp.nombre ?? "Lugar"),
@@ -381,6 +382,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         const cityId = cityIdByName.get(String(rp.ciudad ?? "").toLowerCase()) ?? null;
         await supabase.from("restaurants").insert({
           user_id: user.id,
+          visibility: "public",
           trip_id: tripId,
           city_id: cityId,
           name: String(rp.nombre ?? "Restaurante"),
@@ -408,6 +410,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
         if (cityJson && (cityJson.es_pivote || cityJson.tiene_alojamiento_propio)) continue;
         await supabase.from("hotels").insert({
           user_id: user.id,
+          visibility: "public",
           trip_id: tripId,
           city_id: cityId,
           name: String(hp.nombre ?? "Alojamiento"),

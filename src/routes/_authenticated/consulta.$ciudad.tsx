@@ -369,6 +369,7 @@ function ConsultaPage() {
         const row = {
           user_id: user.id,
           city_id: cityContext.id,
+          visibility: "public" as const,
           name: candidate.place.name,
           address: candidate.place.address ?? null,
           google_maps_url: candidate.place.google_maps_url ?? null,

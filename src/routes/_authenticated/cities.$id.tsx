@@ -481,6 +481,12 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
 
   const del = async (pid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("places").delete().eq("id", pid); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
   const toggleVisited = async (p: any) => { await supabase.from("places").update({ visited: !p.visited }).eq("id", p.id); qc.invalidateQueries({ queryKey: ["places", cityId] }); };
+  const toggleVisibility = async (place: any) => {
+    const next = place.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("places").update({ visibility: next }).eq("id", place.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["places", cityId] });
+  };
   const updateRating = async (place: any, rating: number) => {
     const { error } = await supabase.from("places").update({ rating }).eq("id", place.id);
     if (error) toast.error(error.message);
@@ -534,7 +540,12 @@ function PlacesSection({ cityId, bias, initialOpen = false, showPhotos, showPost
                           <Link to="/essential-places" search={{ placeId: p.id, cityId }} className="font-display text-lg font-semibold text-primary hover:underline">{p.name}</Link>
                           <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
                         </div>
-                        <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => void toggleVisibility(p)} title={p.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} aria-label={p.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} className="rounded-md p-1 text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring">
+                            {p.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                          </button>
+                          <Rating value={p.rating} onChange={(rating) => void updateRating(p, rating)} />
+                        </div>
                       </div>
                       {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
                       {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
@@ -584,7 +595,7 @@ function PlaceForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
     if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
     const { error } = item
       ? await supabase.from("places").update(base).eq("id", item.id)
-      : await supabase.from("places").insert({ user_id: userId, city_id: cityId, ...base });
+      : await supabase.from("places").insert({ user_id: userId, city_id: cityId, visibility: "public", ...base });
     if (error) toast.error(error.message);
     else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
   };
@@ -717,6 +728,12 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["restaurants", cityId] });
   };
+  const toggleVisibility = async (restaurant: any) => {
+    const next = restaurant.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("restaurants").update({ visibility: next }).eq("id", restaurant.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["restaurants", cityId] });
+  };
   const del = async (rid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("restaurants").delete().eq("id", rid); qc.invalidateQueries({ queryKey: ["restaurants", cityId] }); };
 
   return (
@@ -742,7 +759,12 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                         <button type="button" onClick={() => setDetailItem(r)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{r.name}</button>
                         <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
                       </div>
-                      <Rating value={r.rating} onChange={(rating) => void updateRating(r, rating)} />
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => void toggleVisibility(r)} title={r.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} aria-label={r.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} className="rounded-md p-1 text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring">
+                          {r.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                        </button>
+                        <Rating value={r.rating} onChange={(rating) => void updateRating(r, rating)} />
+                      </div>
                     </div>
                     {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
                     {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
@@ -792,7 +814,7 @@ function RestaurantForm({ cityId, userId, bias, item, onDone }: { cityId: string
     if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
     const { error } = item
       ? await supabase.from("restaurants").update(base).eq("id", item.id)
-      : await supabase.from("restaurants").insert({ user_id: userId, city_id: cityId, ...base });
+      : await supabase.from("restaurants").insert({ user_id: userId, city_id: cityId, visibility: "public", ...base });
     if (error) toast.error(error.message); else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
   };
   return (
@@ -850,6 +872,12 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: ["hotels", cityId] });
   };
+  const toggleVisibility = async (hotel: any) => {
+    const next = hotel.visibility === "public" ? "private" : "public";
+    const { error } = await supabase.from("hotels").update({ visibility: next }).eq("id", hotel.id);
+    if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["hotels", cityId] });
+  };
   const del = async (hid: string) => { if (!confirm("¿Eliminar?")) return; await supabase.from("hotels").delete().eq("id", hid); qc.invalidateQueries({ queryKey: ["hotels", cityId] }); };
 
   return (
@@ -875,7 +903,12 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                         <button type="button" onClick={() => setDetailItem(h)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{h.name}</button>
                         {h.check_in && <p className="text-xs text-muted-foreground">{h.check_in} → {h.check_out ?? "?"}</p>}
                       </div>
-                      <Rating value={h.rating} onChange={(rating) => void updateRating(h, rating)} />
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => void toggleVisibility(h)} title={h.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} aria-label={h.visibility === "public" ? "Público: hacer privado" : "Privado: hacer público"} className="rounded-md p-1 text-primary transition hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring">
+                          {h.visibility === "public" ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                        </button>
+                        <Rating value={h.rating} onChange={(rating) => void updateRating(h, rating)} />
+                      </div>
                     </div>
                     {h.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
                     {h.price && <p className="mt-2 text-sm font-medium">{h.price} €</p>}
@@ -929,7 +962,7 @@ function HotelForm({ cityId, userId, bias, item, onDone }: { cityId: string; use
     if (g) { base.lat = g.lat; base.lng = g.lng; base.address = g.address; base.google_place_id = g.id; base.google_maps_url = g.googleMapsUri; base.google_rating = g.rating; base.phone = g.phone ?? base.phone; base.website = g.website ?? base.website; }
     const { error } = item
       ? await supabase.from("hotels").update(base).eq("id", item.id)
-      : await supabase.from("hotels").insert({ user_id: userId, city_id: cityId, ...base });
+      : await supabase.from("hotels").insert({ user_id: userId, city_id: cityId, visibility: "public", ...base });
     if (error) toast.error(error.message); else { toast.success(item ? "Actualizado" : "Añadido"); onDone(); }
   };
   return (
