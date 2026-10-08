@@ -8,6 +8,7 @@ import { resolveCopiedIds } from "@/lib/copied-media";
 type PlaceMediaPreviewProps = {
   placeId: string;
   sourcePlaceId?: string | null;
+  siteType?: "place" | "restaurant" | "hotel";
   showPhotos: boolean;
   showPosts: boolean;
   publicOnly?: boolean;
@@ -19,7 +20,7 @@ function newestFirst(a: any, b: any) {
   return String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
 }
 
-export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPosts, publicOnly = false }: PlaceMediaPreviewProps) {
+export function PlaceMediaPreview({ placeId, sourcePlaceId, siteType = "place", showPhotos, showPosts, publicOnly = false }: PlaceMediaPreviewProps) {
   const [expanded, setExpanded] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -40,15 +41,17 @@ export function PlaceMediaPreview({ placeId, sourcePlaceId, showPhotos, showPost
     return () => observer.disconnect();
   }, [showPhotos, showPosts]);
   const { data } = useQuery({
-    queryKey: ["place-media-preview", placeId, sourcePlaceId, publicOnly],
+    queryKey: ["place-media-preview", siteType, placeId, sourcePlaceId, publicOnly],
     enabled: (showPhotos || showPosts) && isVisible,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const sourceIds = await resolveCopiedIds("places", placeId, "copied_from_place_id");
-      if (sourcePlaceId && !sourceIds.includes(sourcePlaceId)) sourceIds.push(sourcePlaceId);
-      let photosQuery = supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,visibility").eq("site_type", "place").in("site_id", sourceIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
-      let postsQuery = supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,visibility").eq("site_type", "place").in("site_id", sourceIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
+      const sourceIds = siteType === "place"
+        ? await resolveCopiedIds("places", placeId, "copied_from_place_id")
+        : [placeId];
+      if (siteType === "place" && sourcePlaceId && !sourceIds.includes(sourcePlaceId)) sourceIds.push(sourcePlaceId);
+      let photosQuery = supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,visibility").eq("site_type", siteType).in("site_id", sourceIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
+      let postsQuery = supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,visibility").eq("site_type", siteType).in("site_id", sourceIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
       if (publicOnly) {
         photosQuery = photosQuery.eq("visibility", "public");
         postsQuery = postsQuery.eq("visibility", "public");
