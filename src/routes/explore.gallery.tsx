@@ -405,7 +405,7 @@ function PublicGalleryPage() {
             Cargando…
           </p>
         ) : visibleItems.length > 0 ? (
-          <div className="columns-1 gap-4 sm:columns-2 md:columns-3 lg:columns-4 [&>*]:mb-4">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {visibleItems.map((photo) => {
               const meta = [
                 photo.site_name,
@@ -422,7 +422,7 @@ function PublicGalleryPage() {
                   role="button"
                   tabIndex={0}
                   onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setViewerItem(photo); }}
-                  className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft break-inside-avoid"
+                  className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft"
                 >
                   {photo.kind === "photo" ? (
                     <HeicImage
