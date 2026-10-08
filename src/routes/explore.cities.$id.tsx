@@ -119,7 +119,7 @@ function PublicCityDetail() {
           </>
         )} />
 
-        <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} render={(r: any) => (
+        <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} mediaPreview={{ siteType: "restaurant", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(r: any) => (
           <>
             <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
             {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
@@ -127,7 +127,7 @@ function PublicCityDetail() {
           </>
         )} />
 
-        <Section title="Hoteles" icon={<HotelIcon className="h-5 w-5" />} items={hotels ?? []} render={(h: any) => (
+        <Section title="Hoteles" icon={<HotelIcon className="h-5 w-5" />} items={hotels ?? []} mediaPreview={{ siteType: "hotel", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(h: any) => (
           <>
             {h.address && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
             {h.notes && <p className="mt-2 text-sm text-foreground/80">{h.notes}</p>}
@@ -156,7 +156,7 @@ function PublicCityDetail() {
   );
 }
 
-function Section({ title, icon, items, render, mediaPreview, photoIds, onOpenPlace }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { showPhotos: boolean; showPosts: boolean }; photoIds?: Set<string>; onOpenPlace?: (item: any) => { to: string; search: Record<string, unknown> } }) {
+function Section({ title, icon, items, render, mediaPreview, photoIds, onOpenPlace }: { title: string; icon: React.ReactNode; items: any[]; render: (item: any) => React.ReactNode; mediaPreview?: { siteType?: "place" | "restaurant" | "hotel"; showPhotos: boolean; showPosts: boolean }; photoIds?: Set<string>; onOpenPlace?: (item: any) => { to: string; search: Record<string, unknown> } }) {
   if (!items || items.length === 0) return null;
   const groups = groupByRelevance(items).map((group) => ({
     ...group,
@@ -175,7 +175,7 @@ function Section({ title, icon, items, render, mediaPreview, photoIds, onOpenPla
             <div className="grid gap-3 md:grid-cols-2">
               {g.items.map((it: any) => (
                 <article key={it.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
-                  {mediaPreview && <PlaceMediaPreview placeId={it.id} showPhotos={mediaPreview.showPhotos} showPosts={mediaPreview.showPosts} publicOnly />}
+                  {mediaPreview && <PlaceMediaPreview placeId={it.id} siteType={mediaPreview.siteType} showPhotos={mediaPreview.showPhotos} showPosts={mediaPreview.showPosts} publicOnly />}
                   <div className="flex items-start justify-between gap-2">
                     {onOpenPlace ? <Link to={onOpenPlace(it).to as any} search={onOpenPlace(it).search as any} className="font-display text-lg font-semibold text-primary hover:underline">{it.name}</Link> : <h4 className="font-display text-lg font-semibold">{it.name}</h4>}
                     <Rating value={it.rating ?? null} />
