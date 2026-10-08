@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/trip-generator")({
   beforeLoad: async () => {
     if (!(await hasAiAccess())) throw redirect({ to: "/dashboard" });
   },
-  validateSearch: (s: Record<string, unknown>) => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tripId?: string } => ({ tripId: typeof s.tripId === "string" ? s.tripId : undefined }),
   component: () => (
     <AIManagerProvider>
       <TripGeneratorPage />
