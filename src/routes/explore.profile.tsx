@@ -32,11 +32,9 @@ async function loadPublicDashboard() {
   const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] = await Promise.all([
     fetchAllPublicRows("cities", "id,user_id,name,country,dias,relevance", true),
     fetchAllPublicRows("trips", "id,user_id,name,countries,veces_visitado,km_avion,relevance", true),
-    // La política pública también permite lugares asociados a una ciudad pública
-    // aunque el propio registro del lugar no tenga visibility = public.
-    fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at"),
-    fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating"),
-    fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating"),
+    fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at", true),
+    fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating", true),
+    fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating", true),
     supabase.from("photos").select("id", { count: "exact", head: true }).eq("visibility", "public"),
     supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("visibility", "public"),
     fetchAllPublicRows("profiles", ["id", "birth_date", "birth_city", "residence_city", "residence_country", "residence_records", ...publicKmFields].join(",")),
@@ -61,7 +59,11 @@ async function loadPublicDashboard() {
 
   const publicPlaces = places.data ?? [];
   const publicCityIds = new Set(publicCitiesWithUserStats.map((city: any) => city.id));
-  const cityIds = [...new Set(publicPlaces.map((place: any) => place.city_id).filter(Boolean))];
+  const cityIds = [...new Set([
+    ...publicPlaces.map((place: any) => place.city_id),
+    ...(restaurants.data ?? []).map((restaurant: any) => restaurant.city_id),
+    ...(hotels.data ?? []).map((hotel: any) => hotel.city_id),
+  ].filter(Boolean))];
   const placeCities = cityIds.length
     ? (await supabase.from("cities").select("id,name,country").eq("visibility", "public").in("id", cityIds)).data ?? []
     : [];
