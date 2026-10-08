@@ -1511,10 +1511,7 @@ export type Database = {
         Returns: undefined
       }
       set_ai_permission: {
-        Args: {
-          _enabled: boolean
-          _user_id: string
-        }
+        Args: { _enabled: boolean; _user_id: string }
         Returns: undefined
       }
     }
