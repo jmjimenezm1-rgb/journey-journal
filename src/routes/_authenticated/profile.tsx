@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Clock, CalendarDays, Hourglass, MapPin, Globe2, Plane, Bus, Footprints, PersonStanding, Camera, Instagram, Landmark, UtensilsCrossed, BedDouble, Star, Plus, Minus } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
+import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 import {
   cityDaysMap, countryDaysMap, daysLived, hoursFor,
   TRANSPORT_ICON, TRANSPORT_LABEL, type ProfileLite, type ResidenceRecord,
@@ -478,6 +479,7 @@ export type ProfileDashboardData = {
 export function ProfileDashboard({ profile, kms, publicMode = false, publicData }: { profile: ProfileLite | null; kms: Array<{ key: string; km: number }>; publicMode?: boolean; publicData?: ProfileDashboardData }) {
   const lived = publicMode ? Math.max(0, Number(publicData?.livedDays ?? 0)) : daysLived(profile);
   const [now, setNow] = useState(() => Date.now());
+  const [selectedSite, setSelectedSite] = useState<{ id: string; type: "place" | "restaurant" | "hotel" } | null>(null);
   useEffect(() => {
     if (!profile?.birth_date) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -504,7 +506,11 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
         supabase.from("restaurants").select("id,name,city_id,relevance").eq("user_id", user.id),
         supabase.from("hotels").select("id,name,city_id,relevance").eq("user_id", user.id),
       ]);
-      const placeCityIds = [...new Set((places ?? []).map((place: any) => place.city_id).filter(Boolean))];
+      const placeCityIds = [...new Set([
+        ...(places ?? []).map((place: any) => place.city_id),
+        ...(rests.data ?? []).map((restaurant: any) => restaurant.city_id),
+        ...(hotels.data ?? []).map((hotel: any) => hotel.city_id),
+      ].filter(Boolean))];
       const { data: placeCities } = placeCityIds.length
         ? await supabase.from("cities").select("id,name,country").in("id", placeCityIds)
         : { data: [] };
@@ -673,7 +679,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
       </Card>
 
       <div className="grid w-full min-w-0 gap-4 lg:grid-cols-2">
-        <Card title={publicMode ? "Top 5 ciudades visitados (días)" : "Top 5 ciudades vividas"} icon={MapPin}>
+        <Card title={publicMode ? "Top 5 ciudades visitadas (años/días)" : "Top 5 ciudades vividas"} icon={MapPin}>
           {cityRanking.length ? (
             <ul className="space-y-1.5 text-sm">
               {cityRanking.map((c) => (
@@ -686,7 +692,7 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
           ) : <EmptyLine />}
         </Card>
 
-        <Card title={publicMode ? "Top 5 países visitados (días)" : "Top 5 países vividos"} icon={Globe2}>
+        <Card title={publicMode ? "Top 5 países visitados (años/días)" : "Top 5 países vividos"} icon={Globe2}>
           {countryRanking.length ? (
             <ul className="space-y-1.5 text-sm">
               {countryRanking.map((c) => (
@@ -775,27 +781,30 @@ export function ProfileDashboard({ profile, kms, publicMode = false, publicData 
         </Card>
 
         <Card title="Lugares favoritos" icon={Landmark}>
-          <SiteList rows={topPlaces} cityById={cityById} publicMode={publicMode} />
+          <SiteList rows={topPlaces} cityById={cityById} publicMode={publicMode} onOpenSite={(id) => setSelectedSite({ id, type: "place" })} />
         </Card>
 
         <Card title="Restaurantes favoritos" icon={UtensilsCrossed}>
-          <SiteList rows={topRests} cityById={cityById} publicMode={publicMode} />
+          <SiteList rows={topRests} cityById={cityById} publicMode={publicMode} onOpenSite={(id) => setSelectedSite({ id, type: "restaurant" })} />
         </Card>
 
         <Card title="Hoteles favoritos" icon={BedDouble}>
-          <SiteList rows={topHotels} cityById={cityById} publicMode={publicMode} />
+          <SiteList rows={topHotels} cityById={cityById} publicMode={publicMode} onOpenSite={(id) => setSelectedSite({ id, type: "hotel" })} />
         </Card>
       </div>
+      {selectedSite && <EssentialPlacesPage publicMode={publicMode} initialPlaceId={selectedSite.id} initialSiteType={selectedSite.type} onInitialClose={() => setSelectedSite(null)} />}
     </div>
   );
 }
 
-function SiteList({ rows, cityById, publicMode = false }: { rows: any[]; cityById: Map<string, any>; publicMode?: boolean }) {
+function SiteList({ rows, cityById, publicMode = false, onOpenSite }: { rows: any[]; cityById: Map<string, any>; publicMode?: boolean; onOpenSite: (id: string) => void }) {
   if (!rows.length) return <EmptyLine />;
   const orderedRows = [...rows].sort((a, b) => {
-    const cityA = a.city_id ? cityById.get(a.city_id)?.name ?? "" : "";
-    const cityB = b.city_id ? cityById.get(b.city_id)?.name ?? "" : "";
-    return String(cityA).localeCompare(String(cityB), "es") || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es");
+    const cityA = a.city_id ? cityById.get(a.city_id) : null;
+    const cityB = b.city_id ? cityById.get(b.city_id) : null;
+    return String(cityA?.country ?? a.country ?? "").localeCompare(String(cityB?.country ?? b.country ?? ""), "es")
+      || String(cityA?.name ?? "").localeCompare(String(cityB?.name ?? ""), "es")
+      || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es");
   });
   return (
     <ul className="space-y-1.5 text-sm">
@@ -804,8 +813,8 @@ function SiteList({ rows, cityById, publicMode = false }: { rows: any[]; cityByI
         return (
           <li key={r.id} className="flex items-center justify-between gap-3">
             {r.city_id ? (
-              <Link to={(publicMode ? "/explore/cities/$id" : "/cities/$id") as any} params={{ id: r.city_id } as any} search={{ tab: undefined } as any} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(city?.country)}</span><span className="truncate">{r.name}</span></Link>
-            ) : <span className="flex min-w-0 items-center gap-1.5 truncate font-medium"><span aria-hidden="true">{countryFlag(r.country)}</span><span className="truncate">{r.name}</span></span>}
+              <button type="button" onClick={() => onOpenSite(r.id)} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(city?.country)}</span><span className="truncate">{r.name}</span></button>
+            ) : <button type="button" onClick={() => onOpenSite(r.id)} className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"><span aria-hidden="true">{countryFlag(r.country)}</span><span className="truncate">{r.name}</span></button>}
             <span className="shrink-0 text-xs text-muted-foreground">{city?.name ?? ""}</span>
           </li>
         );
