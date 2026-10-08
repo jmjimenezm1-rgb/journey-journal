@@ -230,7 +230,7 @@ function ProfilePage() {
   if (loading) return <p className="text-muted-foreground">Cargando…</p>;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 sm:px-4 lg:space-y-10">
+    <div data-pdf-profile className="mx-auto flex w-full max-w-5xl min-w-0 flex-col space-y-6 px-2 sm:px-4 lg:space-y-10">
       <div className="order-1">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Tu cuenta</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -241,7 +241,7 @@ function ProfilePage() {
 
       <div className="order-3"><ProfileDashboard profile={profile} kms={KM_FIELDS.map((f) => ({ key: f.key, km: transportRecords.find((record) => record.key === f.key)?.total_km ?? (Number(form[f.field] || 0) || 0) }))} /></div>
 
-      <form id="user-data" onSubmit={save} className="order-2 w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
+      <form id="user-data" data-pdf-avoid-break="profile-card" onSubmit={save} className="order-2 w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-8">
         <div className="flex items-center gap-3">
           <button
             type="button"
