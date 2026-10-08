@@ -754,6 +754,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
               <div className="grid gap-3 md:grid-cols-2">
                 {group.items.map((r: any) => (
                   <article key={r.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <PlaceMediaPreview placeId={r.id} siteType="restaurant" showPhotos={true} showPosts={true} />
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <button type="button" onClick={() => setDetailItem(r)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{r.name}</button>
@@ -898,6 +899,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
               <div className="grid gap-3 md:grid-cols-2">
                 {group.items.map((h: any) => (
                   <article key={h.id} className="rounded-xl border border-border bg-card p-5 shadow-soft">
+                    <PlaceMediaPreview placeId={h.id} siteType="hotel" showPhotos={true} showPosts={true} />
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <button type="button" onClick={() => setDetailItem(h)} className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring">{h.name}</button>
