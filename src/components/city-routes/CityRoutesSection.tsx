@@ -518,17 +518,17 @@ async function replaceRouteContent(
       address: p.direccion ?? null, google_maps_url: p.google_maps_url ?? null,
     };
     if (kind === "restaurant") {
-      const { data } = await supabase.from("restaurants").insert({ ...base, cuisine: p.categoria ?? null, description: p.descripcion ?? null, horario: p.horario ?? null }).select("id").single();
+      const { data } = await supabase.from("restaurants").insert({ ...base, visibility: "public", cuisine: p.categoria ?? null, description: p.descripcion ?? null, horario: p.horario ?? null }).select("id").single();
       if (!data) return null;
       index.set(key, data.id); return { kind, id: data.id };
     }
     if (kind === "hotel") {
-      const { data } = await supabase.from("hotels").insert({ ...base, notes: p.descripcion ?? null }).select("id").single();
+      const { data } = await supabase.from("hotels").insert({ ...base, visibility: "public", notes: p.descripcion ?? null }).select("id").single();
       if (!data) return null;
       index.set(key, data.id); return { kind, id: data.id };
     }
     const { data } = await supabase.from("places").insert({
-      ...base, category: "other", description: p.descripcion ?? null,
+      ...base, visibility: "public", category: "other", description: p.descripcion ?? null,
       horario_visita: p.horario ?? null, motivo_visita: p.motivo_visita ?? null,
     }).select("id").single();
     if (!data) return null;
