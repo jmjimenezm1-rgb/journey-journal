@@ -38,6 +38,17 @@ type PlaceRow = {
   visibility?: string;
 };
 
+const knownLocationCoordinates = [
+  {
+    aliases: ["rambla", "la rambla"],
+    countries: ["espana", "spain"],
+    city: "La Rambla",
+    country: "España",
+    lat: 37.6076,
+    lng: -4.73962,
+  },
+];
+
 const normalize = (value: string) =>
   value
     .normalize("NFD")
@@ -70,6 +81,23 @@ function formatLocation(point?: LocationPoint | null) {
   return point ? `${point.city}, ${point.country}` : "Selecciona una ubicación";
 }
 
+function correctKnownCoordinates<T extends LocationPoint>(point: T): T {
+  const city = normalize(point.city);
+  const country = normalize(point.country);
+  const correction = knownLocationCoordinates.find(
+    (item) => item.aliases.includes(city) && item.countries.includes(country),
+  );
+  return correction
+    ? ({
+        ...point,
+        city: correction.city,
+        country: correction.country,
+        lat: correction.lat,
+        lng: correction.lng,
+      } as T)
+    : point;
+}
+
 function nearestCity(cities: CityRow[], lat: number, lng: number) {
   return cities.reduce<CityRow | null>((nearest, city) => {
     const distance = Math.hypot(Number(city.lat) - lat, Number(city.lng) - lng);
@@ -82,34 +110,63 @@ function nearestCity(cities: CityRow[], lat: number, lng: number) {
 function resolveText(cities: CityRow[], text: string) {
   const q = normalize(text);
   if (!q) return null;
-  return (
+  const match =
     cities.find((city) => normalize(`${city.city}, ${city.country}`) === q) ??
     cities.find((city) => normalize(city.city) === q) ??
     cities.find((city) => normalize(`${city.city} ${city.country}`).includes(q)) ??
-    null
+    null;
+  const known = knownLocationCoordinates.find(
+    (item) =>
+      item.aliases.some((alias) => q.includes(alias)) &&
+      item.countries.some((country) => q.includes(country)),
   );
+  if (known) {
+    const cityMatch =
+      match ??
+      cities.find(
+        (city) =>
+          known.aliases.includes(normalize(city.city)) &&
+          known.countries.includes(normalize(city.country)),
+      );
+    return correctKnownCoordinates({
+      ...(cityMatch ?? { id: undefined }),
+      city: cityMatch?.city ?? known.city,
+      country: cityMatch?.country ?? known.country,
+      lat: known.lat,
+      lng: known.lng,
+    } as CityRow);
+  }
+  return match ? correctKnownCoordinates(match) : null;
 }
 
-function markerPosition(point: LocationPoint | null, centerLng: number) {
+function markerPosition(point: LocationPoint | null, centerLng: number, centerLat: number) {
   if (!point) return null;
   let delta = point.lng - centerLng;
   while (delta > 180) delta -= 360;
   while (delta < -180) delta += 360;
   const latitude = (point.lat * Math.PI) / 180;
+  const latitudeCenter = (centerLat * Math.PI) / 180;
   const longitude = (delta * Math.PI) / 180;
-  const visible = Math.cos(latitude) * Math.cos(longitude) > 0.08;
+  const visible =
+    Math.sin(latitudeCenter) * Math.sin(latitude) +
+      Math.cos(latitudeCenter) * Math.cos(latitude) * Math.cos(longitude) >
+    0.08;
+  const x = Math.cos(latitude) * Math.sin(longitude);
+  const y =
+    Math.cos(latitudeCenter) * Math.sin(latitude) -
+    Math.sin(latitudeCenter) * Math.cos(latitude) * Math.cos(longitude);
   return {
-    left: `${50 + Math.sin(longitude) * Math.cos(latitude) * 45}%`,
-    top: `${50 - Math.sin(latitude) * 44}%`,
+    left: `${50 + x * 45}%`,
+    top: `${50 - y * 44}%`,
     hidden: !visible,
   };
 }
 
 function globeFrame(centerLng: number) {
-  if (centerLng < -45) return 1;
-  if (centerLng < 45) return 0;
-  if (centerLng < 135) return 2;
-  return 3;
+  if (centerLng < -45) return { index: 1, centerLng: -80, centerLat: 12 };
+  if (centerLng < 45) return { index: 0, centerLng: 20, centerLat: 15 };
+  if (centerLng < 135) return { index: 2, centerLng: 105, centerLat: 15 };
+  return { index: 3, centerLng: 20, centerLat: 15 };
 }
 
 function WorldGlobe({
@@ -125,8 +182,8 @@ function WorldGlobe({
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4];
   const frame = globeFrame(centerLng);
-  const originPosition = markerPosition(origin, centerLng);
-  const destinationPosition = markerPosition(destination, centerLng);
+  const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
+  const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
   return (
     <div className="relative mx-auto aspect-square w-[min(78vw,680px)] min-w-[280px] max-w-[680px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
@@ -138,7 +195,7 @@ function WorldGlobe({
             alt=""
             aria-hidden="true"
             className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-            style={{ opacity: index === frame ? 1 : 0 }}
+            style={{ opacity: index === frame.index ? 1 : 0, transform: "scale(1.08)" }}
           />
         ))}
         {originPosition && !originPosition.hidden && (
@@ -223,7 +280,9 @@ export function WorldScreen() {
       else q = q.eq("visibility", "public");
       const { data, error } = await q.order("name").limit(2000);
       if (error) throw error;
-      return (data ?? []).map((row) => ({ ...row, city: row.name })) as CityRow[];
+      return (data ?? []).map((row) =>
+        correctKnownCoordinates({ ...row, city: row.name } as CityRow),
+      );
     },
   });
   const { data: profile } = useQuery({
