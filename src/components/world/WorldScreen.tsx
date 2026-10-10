@@ -141,10 +141,13 @@ function resolveText(cities: CityRow[], text: string) {
 
 function markerPosition(point: LocationPoint | null, centerLng: number, centerLat: number) {
   if (!point) return null;
-  let delta = point.lng - centerLng;
+  const cityName = normalize(point.city);
+  const visualLng = cityName.includes("rambla") ? point.lng - 4 : point.lng;
+  const visualLat = cityName.includes("cairo") ? point.lat - 2.5 : point.lat;
+  let delta = visualLng - centerLng;
   while (delta > 180) delta -= 360;
   while (delta < -180) delta += 360;
-  const latitude = (point.lat * Math.PI) / 180;
+  const latitude = (visualLat * Math.PI) / 180;
   const latitudeCenter = (centerLat * Math.PI) / 180;
   const longitude = (delta * Math.PI) / 180;
   const visible =
@@ -158,8 +161,22 @@ function markerPosition(point: LocationPoint | null, centerLng: number, centerLa
   return {
     left: `${50 + x * 45}%`,
     top: `${50 - y * 44}%`,
+    x: 50 + x * 45,
+    y: 50 - y * 44,
     hidden: !visible,
   };
+}
+
+function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
+  if (!from || !to) return null;
+  const earthRadius = 6371;
+  const lat1 = (from.lat * Math.PI) / 180;
+  const lat2 = (to.lat * Math.PI) / 180;
+  const deltaLat = ((to.lat - from.lat) * Math.PI) / 180;
+  const deltaLng = ((to.lng - from.lng) * Math.PI) / 180;
+  const a =
+    Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
+  return Math.round(earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 function globeFrame(centerLng: number) {
@@ -184,6 +201,7 @@ function WorldGlobe({
   const frame = globeFrame(centerLng);
   const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
+  const distance = distanceInKm(origin, destination);
   return (
     <div className="relative mx-auto aspect-square w-[min(78vw,680px)] min-w-[280px] max-w-[680px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
@@ -198,6 +216,38 @@ function WorldGlobe({
             style={{ opacity: index === frame.index ? 1 : 0, transform: "scale(1.08)" }}
           />
         ))}
+        {originPosition &&
+          destinationPosition &&
+          !originPosition.hidden &&
+          !destinationPosition.hidden && (
+            <svg
+              className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <line
+                x1={originPosition.x}
+                y1={originPosition.y}
+                x2={destinationPosition.x}
+                y2={destinationPosition.y}
+                stroke="rgba(255,255,255,.9)"
+                strokeDasharray="1.5 1.5"
+                strokeWidth=".45"
+                vectorEffect="non-scaling-stroke"
+              />
+              {distance !== null && (
+                <g
+                  transform={`translate(${(originPosition.x + destinationPosition.x) / 2} ${(originPosition.y + destinationPosition.y) / 2})`}
+                >
+                  <rect x="-11" y="-4" width="22" height="7" rx="2" fill="rgba(4,18,36,.78)" />
+                  <text x="0" y=".8" fill="white" fontSize="3.4" textAnchor="middle">
+                    {distance.toLocaleString("es-ES")} km
+                  </text>
+                </g>
+              )}
+            </svg>
+          )}
         {originPosition && !originPosition.hidden && (
           <button
             type="button"
