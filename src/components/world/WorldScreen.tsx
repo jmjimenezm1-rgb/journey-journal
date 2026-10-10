@@ -216,38 +216,34 @@ function WorldGlobe({
             style={{ opacity: index === frame.index ? 1 : 0, transform: "scale(1.08)" }}
           />
         ))}
-        {originPosition &&
-          destinationPosition &&
-          !originPosition.hidden &&
-          !destinationPosition.hidden && (
-            <svg
-              className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <line
-                x1={originPosition.x}
-                y1={originPosition.y}
-                x2={destinationPosition.x}
-                y2={destinationPosition.y}
-                stroke="rgba(255,255,255,.9)"
-                strokeDasharray="1.5 1.5"
-                strokeWidth=".45"
-                vectorEffect="non-scaling-stroke"
-              />
-              {distance !== null && (
-                <g
-                  transform={`translate(${(originPosition.x + destinationPosition.x) / 2} ${(originPosition.y + destinationPosition.y) / 2})`}
-                >
-                  <rect x="-11" y="-4" width="22" height="7" rx="2" fill="rgba(4,18,36,.78)" />
-                  <text x="0" y=".8" fill="white" fontSize="3.4" textAnchor="middle">
-                    {distance.toLocaleString("es-ES")} km
-                  </text>
-                </g>
-              )}
-            </svg>
-          )}
+        {originPosition && destinationPosition && (
+          <svg
+            className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <line
+              x1={originPosition.x}
+              y1={originPosition.y}
+              x2={destinationPosition.x}
+              y2={destinationPosition.y}
+              stroke="rgba(255,255,255,.9)"
+              strokeDasharray="1.4 1.4"
+              strokeWidth=".55"
+              vectorEffect="non-scaling-stroke"
+            />
+            {distance !== null && (
+              <g
+                transform={`translate(${(originPosition.x + destinationPosition.x) / 2} ${(originPosition.y + destinationPosition.y) / 2})`}
+              >
+                <text x="0" y=".8" fill="white" fontSize="2.5" textAnchor="middle">
+                  {distance.toLocaleString("es-ES")} km
+                </text>
+              </g>
+            )}
+          </svg>
+        )}
         {originPosition && !originPosition.hidden && (
           <button
             type="button"
@@ -271,7 +267,7 @@ function WorldGlobe({
           </button>
         )}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[-2.2rem] text-center text-xs uppercase tracking-[.22em] text-white/60">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[-1rem] text-center text-[10px] uppercase tracking-[.18em] text-white/60">
         Oeste · este · norte · sur
       </div>
     </div>
@@ -519,7 +515,7 @@ export function WorldScreen() {
               centerLng={centerLng}
               onOpenCity={openCity}
             />
-            <div className="mt-4 text-center text-xs text-white/65">
+            <div className="mt-9 text-center text-xs text-white/65">
               Pulsa un marcador para abrir la ciudad. El globo se orienta al cambiar de lugar.
             </div>
           </div>
