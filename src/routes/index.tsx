@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, MapPin, Globe2, Plane, Landmark, UserRound, BookOpen, Maximize2, Minimize2, X, Map as MapIcon } from "lucide-react";
+import { Camera, MapPin, Globe2, Plane, Landmark, UserRound, BookOpen, Maximize2, Minimize2, X, Satellite } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
@@ -139,12 +139,12 @@ function Index() {
             <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Accesos rápidos">
               {[
                 { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
-                { icon: MapIcon, label: "Mi mundo", to: "/world" as const },
                 { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
                 { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
                 { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
                 { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
                 { icon: UserRound, label: "Perfil público", to: "/explore/profile" as const },
+                { icon: Satellite, label: "Mi mundo", to: "/world" as const },
               ].map(({ icon: Icon, label, to }) => (
                 <Link key={label} to={to} aria-label={label} title={label} className="inline-flex h-7 w-7 items-center justify-center rounded-full text-cream/85 transition hover:bg-white/15 hover:text-accent sm:h-8 sm:w-8">
                   <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
