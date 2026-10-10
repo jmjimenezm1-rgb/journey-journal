@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, MapPin, Globe2, Plane, Landmark, UserRound, BookOpen, Maximize2, Minimize2, X } from "lucide-react";
+import { Camera, MapPin, Globe2, Plane, Landmark, UserRound, BookOpen, Maximize2, Minimize2, X, Map as MapIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg"; 
 import bgTrips from "@/assets/viajes.jpg";
@@ -139,6 +139,7 @@ function Index() {
             <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Accesos rápidos">
               {[
                 { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
+                { icon: MapIcon, label: "Mi mundo", to: "/world" as const },
                 { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
                 { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
                 { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
