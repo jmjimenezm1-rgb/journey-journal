@@ -8,6 +8,10 @@ import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
 import globe3 from "@/assets/world/world-3.png";
 import globe4 from "@/assets/world/world-4.png";
+import skyDay from "@/assets/world/sky-day.png";
+import skyNight from "@/assets/world/sky-night.png";
+import skySunset from "@/assets/world/sky-sunset.png";
+import skySunrise from "@/assets/world/sky-sunrise.png";
 
 type LocationPoint = {
   id?: string;
@@ -50,7 +54,8 @@ function localHour(lng: number) {
 function skyMode(lng: number) {
   const hour = localHour(lng);
   if (hour >= 6.5 && hour < 17.5) return "day";
-  if ((hour >= 5 && hour < 6.5) || (hour >= 17.5 && hour < 19.5)) return "twilight";
+  if (hour >= 17.5 && hour < 19.5) return "sunset";
+  if (hour >= 5 && hour < 6.5) return "sunrise";
   return "night";
 }
 
@@ -90,11 +95,21 @@ function markerPosition(point: LocationPoint | null, centerLng: number) {
   let delta = point.lng - centerLng;
   while (delta > 180) delta -= 360;
   while (delta < -180) delta += 360;
+  const latitude = (point.lat * Math.PI) / 180;
+  const longitude = (delta * Math.PI) / 180;
+  const visible = Math.cos(latitude) * Math.cos(longitude) > 0.08;
   return {
-    left: `${50 + (delta / 180) * 44}%`,
-    top: `${50 - (point.lat / 90) * 40}%`,
-    hidden: Math.abs(delta) > 145,
+    left: `${50 + Math.sin(longitude) * Math.cos(latitude) * 45}%`,
+    top: `${50 - Math.sin(latitude) * 44}%`,
+    hidden: !visible,
   };
+}
+
+function globeFrame(centerLng: number) {
+  if (centerLng < -45) return 1;
+  if (centerLng < 45) return 0;
+  if (centerLng < 135) return 2;
+  return 3;
 }
 
 function WorldGlobe({
@@ -109,18 +124,13 @@ function WorldGlobe({
   onOpenCity: (point: LocationPoint) => void;
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4];
-  const frame =
-    ((Math.round((centerLng + 180) / 90) % globeFrames.length) + globeFrames.length) %
-    globeFrames.length;
+  const frame = globeFrame(centerLng);
   const originPosition = markerPosition(origin, centerLng);
   const destinationPosition = markerPosition(destination, centerLng);
   return (
     <div className="relative mx-auto aspect-square w-[min(78vw,680px)] min-w-[280px] max-w-[680px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
-      <div
-        className="absolute inset-0 overflow-hidden rounded-full border border-white/45 bg-[#071c32] shadow-[inset_-45px_-20px_70px_rgba(0,0,0,.7),0_0_55px_rgba(140,225,255,.4)] transition-transform duration-1000 ease-out"
-        style={{ transform: `rotateY(${centerLng / 4}deg)` }}
-      >
+      <div className="absolute inset-0 overflow-hidden rounded-full bg-[#071c32] shadow-[inset_-45px_-20px_70px_rgba(0,0,0,.7),0_0_55px_rgba(140,225,255,.4)]">
         {globeFrames.map((source, index) => (
           <img
             key={source}
@@ -285,6 +295,8 @@ export function WorldScreen() {
   });
   const sky = skyMode(destination?.lng ?? origin?.lng ?? 0);
   const centerLng = destination?.lng ?? origin?.lng ?? 0;
+  const skyImage =
+    sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
   const applyText = (
     text: string,
     setter: (value: string) => void,
@@ -336,7 +348,10 @@ export function WorldScreen() {
     } as never);
   return (
     <main
-      className={`min-h-screen overflow-hidden text-white transition-colors duration-1000 ${sky === "day" ? "bg-[#79b8d0]" : sky === "twilight" ? "bg-[#955d70]" : "bg-[#071326]"}`}
+      className="min-h-screen overflow-hidden bg-cover bg-center bg-no-repeat text-white transition-colors duration-1000"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(5, 15, 30, .25), rgba(5, 15, 30, .58)), url(${skyImage})`,
+      }}
     >
       <div className="absolute inset-0 overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.14),transparent_35%),linear-gradient(180deg,transparent,rgba(0,0,0,.28))]" />
       <SiteHeader />
@@ -350,13 +365,15 @@ export function WorldScreen() {
             {sky === "night" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}{" "}
             {sky === "day"
               ? "Día local"
-              : sky === "twilight"
-                ? "Amanecer o atardecer"
-                : "Noche local"}
+              : sky === "sunset"
+                ? "Atardecer local"
+                : sky === "sunrise"
+                  ? "Amanecer local"
+                  : "Noche local"}
           </div>
         </header>
         <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="order-2 rounded-[2rem] border border-white/15 bg-black/10 p-4 shadow-2xl backdrop-blur-sm sm:p-8 lg:order-1">
+          <div className="order-2 rounded-[2rem] bg-black/5 p-4 shadow-2xl backdrop-blur-sm sm:p-8 lg:order-1">
             <WorldGlobe
               origin={origin}
               destination={destination}
