@@ -164,9 +164,9 @@ function markerPosition(point: LocationPoint | null, centerLng: number, centerLa
 
 function globeFrame(centerLng: number) {
   if (centerLng < -45) return { index: 1, centerLng: -80, centerLat: 12 };
-  if (centerLng < 45) return { index: 0, centerLng: 0, centerLat: 0 };
+  if (centerLng < 45) return { index: 0, centerLng: 10, centerLat: 0 };
   if (centerLng < 135) return { index: 2, centerLng: 105, centerLat: 15 };
-  return { index: 3, centerLng: 0, centerLat: 0 };
+  return { index: 3, centerLng: 10, centerLat: 0 };
 }
 
 function WorldGlobe({
