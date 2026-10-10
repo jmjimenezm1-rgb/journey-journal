@@ -203,7 +203,7 @@ function WorldGlobe({
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
   const distance = distanceInKm(origin, destination);
   return (
-    <div className="relative mx-auto aspect-square w-[min(78vw,680px)] min-w-[280px] max-w-[680px]">
+    <div className="relative mx-auto aspect-square w-[min(82vw,440px)] min-w-[260px] max-w-[440px] lg:w-[min(48vw,560px)] lg:max-w-[560px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
       <div className="absolute inset-0 overflow-hidden rounded-full bg-[#071c32] shadow-[inset_-45px_-20px_70px_rgba(0,0,0,.7),0_0_55px_rgba(140,225,255,.4)]">
         {globeFrames.map((source, index) => (
@@ -294,7 +294,7 @@ function InfoCard({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className="group flex min-h-24 flex-1 items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4 text-left backdrop-blur transition hover:-translate-y-1 hover:bg-white/20 disabled:cursor-default"
+      className="group flex min-h-16 flex-1 items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-left backdrop-blur transition hover:-translate-y-1 hover:bg-white/20 disabled:cursor-default"
     >
       <span className="rounded-xl bg-white/15 p-2 text-accent">{icon}</span>
       <span>
@@ -455,6 +455,37 @@ export function WorldScreen() {
       to: userId ? "/essential-places" : "/explore/essential-places",
       ...(userId ? {} : { search: { cityId: destinationCity?.id, placeId: undefined } }),
     } as never);
+  const destinationResults = destinationCity ? (
+    <div className="space-y-2.5">
+      <p className="px-1 text-[11px] uppercase tracking-[.16em] text-white/55">
+        {destinationCity.city} · {destinationCity.country}
+      </p>
+      <InfoCard
+        icon={<MapPin className="h-4 w-4" />}
+        label="Ciudad"
+        value="Ver la ciudad"
+        onClick={() => openCity(destinationCity)}
+      />
+      {tripLinks.length > 0 &&
+        tripLinks.map((trip) => (
+          <InfoCard
+            key={trip.id}
+            icon={<Navigation className="h-4 w-4" />}
+            label="Viaje"
+            value={trip.name}
+            onClick={() => openTrip(trip.id)}
+          />
+        ))}
+      {essentialPlaces.length > 0 && (
+        <InfoCard
+          icon={<span className="text-base">★</span>}
+          label="Lugares imprescindibles"
+          value={`${essentialPlaces.length} registrados`}
+          onClick={openPlaces}
+        />
+      )}
+    </div>
+  ) : null;
   return (
     <main
       className="min-h-screen overflow-hidden bg-cover bg-center bg-no-repeat text-white transition-colors duration-1000"
@@ -464,11 +495,10 @@ export function WorldScreen() {
     >
       <div className="absolute inset-0 overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.14),transparent_35%),linear-gradient(180deg,transparent,rgba(0,0,0,.28))]" />
       <SiteHeader />
-      <div className="relative z-10 mx-auto max-w-[1500px] px-4 pb-12 pt-24 sm:px-8">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="relative z-10 mx-auto max-w-[1500px] px-4 pb-8 pt-20 sm:px-8 lg:pt-16">
+        <header className="mb-2 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-[.26em] text-white/65">Atlas · horizonte</p>
-            <h1 className="font-display text-3xl font-bold sm:text-5xl">Tu mundo, de un vistazo</h1>
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">Tu mundo, de un vistazo</h1>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/10 px-3 py-2 text-xs text-white/70">
             {sky === "night" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}{" "}
@@ -481,21 +511,21 @@ export function WorldScreen() {
                   : "Noche local"}
           </div>
         </header>
-        <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="order-2 rounded-[2rem] bg-black/5 p-4 shadow-2xl backdrop-blur-sm sm:p-8 lg:order-1">
+        <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-4">
+          <div className="order-2 rounded-[2rem] bg-black/5 p-1 shadow-2xl backdrop-blur-sm sm:p-3 lg:order-1">
             <WorldGlobe
               origin={origin}
               destination={destination}
               centerLng={centerLng}
               onOpenCity={openCity}
             />
-            <div className="mt-10 text-center text-sm text-white/65">
+            <div className="mt-4 text-center text-xs text-white/65">
               Pulsa un marcador para abrir la ciudad. El globo se orienta al cambiar de lugar.
             </div>
           </div>
-          <aside className="order-1 space-y-4 lg:order-2">
-            <div className="rounded-3xl border border-white/20 bg-black/15 p-4 backdrop-blur-md">
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[.18em] text-white/60">
+          <aside className="order-1 space-y-2.5 lg:order-2">
+            <div className="rounded-3xl border border-white/20 bg-black/15 p-3 backdrop-blur-md">
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
                 Dónde estás
               </label>
               <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3">
@@ -505,7 +535,7 @@ export function WorldScreen() {
                   onChange={(e) => applyText(e.target.value, setOriginText, setOrigin)}
                   list="world-city-options"
                   placeholder="Ciudad, país"
-                  className="min-w-0 flex-1 bg-transparent py-3 text-sm text-white outline-none placeholder:text-white/45"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/45"
                 />
                 <button
                   type="button"
@@ -516,12 +546,12 @@ export function WorldScreen() {
                   <LocateFixed className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-2 text-xs text-white/50">
+              <p className="mt-1 text-[11px] leading-snug text-white/50">
                 {locationStatus || "Puedes cambiar el punto de partida cuando quieras."}
               </p>
             </div>
-            <div className="rounded-3xl border border-white/20 bg-black/15 p-4 backdrop-blur-md">
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[.18em] text-white/60">
+            <div className="rounded-3xl border border-white/20 bg-black/15 p-3 backdrop-blur-md">
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
                 A dónde quieres ir
               </label>
               <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3">
@@ -531,7 +561,7 @@ export function WorldScreen() {
                   onChange={(e) => applyText(e.target.value, setDestinationText, setDestination)}
                   list="world-city-options"
                   placeholder="Busca una ciudad"
-                  className="min-w-0 flex-1 bg-transparent py-3 text-sm text-white outline-none placeholder:text-white/45"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/45"
                 />
                 {destination && (
                   <button
@@ -551,39 +581,10 @@ export function WorldScreen() {
                 ))}
               </datalist>
             </div>
-            {destinationCity && (
-              <div className="space-y-3">
-                <p className="px-1 text-xs uppercase tracking-[.18em] text-white/55">
-                  {destinationCity.city} · {destinationCity.country}
-                </p>
-                <InfoCard
-                  icon={<MapPin className="h-4 w-4" />}
-                  label="Ciudad"
-                  value="Ver la ciudad"
-                  onClick={() => openCity(destinationCity)}
-                />
-                {tripLinks.length > 0 &&
-                  tripLinks.map((trip) => (
-                    <InfoCard
-                      key={trip.id}
-                      icon={<Navigation className="h-4 w-4" />}
-                      label="Viaje"
-                      value={trip.name}
-                      onClick={() => openTrip(trip.id)}
-                    />
-                  ))}
-                {essentialPlaces.length > 0 && (
-                  <InfoCard
-                    icon={<span className="text-base">★</span>}
-                    label="Lugares imprescindibles"
-                    value={`${essentialPlaces.length} registrados`}
-                    onClick={openPlaces}
-                  />
-                )}
-              </div>
-            )}
+            <div className="hidden lg:block">{destinationResults}</div>
           </aside>
         </section>
+        <div className="mt-4 lg:hidden">{destinationResults}</div>
       </div>
     </main>
   );
