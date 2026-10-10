@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
+import globe1 from "@/assets/world/world-1.png";
+import globe2 from "@/assets/world/world-2.png";
+import globe3 from "@/assets/world/world-3.png";
+import globe4 from "@/assets/world/world-4.png";
 
 type LocationPoint = {
   id?: string;
@@ -104,51 +108,29 @@ function WorldGlobe({
   centerLng: number;
   onOpenCity: (point: LocationPoint) => void;
 }) {
+  const globeFrames = [globe1, globe2, globe3, globe4];
+  const frame =
+    ((Math.round((centerLng + 180) / 90) % globeFrames.length) + globeFrames.length) %
+    globeFrames.length;
   const originPosition = markerPosition(origin, centerLng);
   const destinationPosition = markerPosition(destination, centerLng);
   return (
     <div className="relative mx-auto aspect-square w-[min(78vw,680px)] min-w-[280px] max-w-[680px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
       <div
-        className="absolute inset-0 overflow-hidden rounded-full border border-white/45 bg-[radial-gradient(circle_at_32%_25%,rgba(255,255,255,.72),transparent_13%),radial-gradient(circle_at_50%_45%,#2c93a3_0%,#126078_48%,#071c32_100%)] shadow-[inset_-45px_-20px_70px_rgba(0,0,0,.7),0_0_55px_rgba(140,225,255,.4)] transition-transform duration-1000 ease-out"
+        className="absolute inset-0 overflow-hidden rounded-full border border-white/45 bg-[#071c32] shadow-[inset_-45px_-20px_70px_rgba(0,0,0,.7),0_0_55px_rgba(140,225,255,.4)] transition-transform duration-1000 ease-out"
         style={{ transform: `rotateY(${centerLng / 4}deg)` }}
       >
-        <svg
-          viewBox="0 0 800 800"
-          className="absolute inset-0 h-full w-full opacity-90"
-          aria-label="Globo terráqueo"
-        >
-          <defs>
-            <clipPath id="globe-clip">
-              <circle cx="400" cy="400" r="390" />
-            </clipPath>
-            <linearGradient id="land" x1="0" x2="1" y1="0" y2="1">
-              <stop stopColor="#d7d29d" />
-              <stop offset="1" stopColor="#6a9b72" />
-            </linearGradient>
-          </defs>
-          <g
-            clipPath="url(#globe-clip)"
-            fill="url(#land)"
-            stroke="#d9e7b0"
-            strokeOpacity=".42"
-            strokeWidth="4"
-          >
-            <path d="M85 230 150 175 225 185 270 245 246 305 185 308 137 350 93 310Z" />
-            <path d="M255 355 315 345 345 405 318 475 286 548 248 505 260 435Z" />
-            <path d="M352 175 415 135 478 165 505 225 477 270 442 258 415 307 360 285 330 230Z" />
-            <path d="M455 305 525 277 598 306 650 365 625 432 575 443 552 505 500 488 485 420 430 390Z" />
-            <path d="M610 165 690 185 737 238 698 280 642 266 610 225Z" />
-            <path d="M630 495 702 510 747 575 708 640 640 632 605 580Z" />
-            <path d="M430 560 488 535 535 580 510 645 455 680 410 626Z" />
-          </g>
-          <g fill="none" stroke="#b6e5e3" strokeOpacity=".13" strokeWidth="3">
-            <ellipse cx="400" cy="400" rx="260" ry="390" />
-            <ellipse cx="400" cy="400" rx="130" ry="390" />
-            <ellipse cx="400" cy="400" rx="390" ry="120" />
-            <ellipse cx="400" cy="400" rx="390" ry="245" />
-          </g>
-        </svg>
+        {globeFrames.map((source, index) => (
+          <img
+            key={source}
+            src={source}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+            style={{ opacity: index === frame ? 1 : 0 }}
+          />
+        ))}
         {originPosition && !originPosition.hidden && (
           <button
             type="button"
