@@ -175,6 +175,16 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
   return Math.round(earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+function longitudeDistance(a: number, b: number) {
+  const difference = Math.abs(a - b) % 360;
+  return Math.min(difference, 360 - difference);
+}
+
+function isFarEnoughFromSelected(point: LocationPoint, selected: LocationPoint | null) {
+  if (!selected) return true;
+  return Math.abs(point.lat - selected.lat) >= 5 || longitudeDistance(point.lng, selected.lng) >= 5;
+}
+
 const globeFrameCalibrations: GlobeFrameCalibration[] = [
   // Calibrado con Madrid, París, Roma y El Cairo sobre world-1.png.
   {
@@ -281,21 +291,30 @@ function WorldGlobe({
   destination,
   centerLng,
   frameIndex,
-  spotlight,
+  spotlights,
   onOpenCity,
 }: {
   origin: LocationPoint | null;
   destination: LocationPoint | null;
   centerLng: number;
   frameIndex?: number;
-  spotlight: LocationPoint | null;
+  spotlights: LocationPoint[];
   onOpenCity: (point: LocationPoint) => void;
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4, globe5, globe6, globe7, globe8];
   const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
   const originPosition = markerPosition(origin, frame);
   const destinationPosition = markerPosition(destination, frame);
-  const spotlightPosition = markerPosition(spotlight, frame);
+  const spotlightMarkers = spotlights
+    .map((spotlight) => ({ city: spotlight, position: markerPosition(spotlight, frame) }))
+    .filter(
+      (
+        item,
+      ): item is {
+        city: LocationPoint;
+        position: NonNullable<ReturnType<typeof markerPosition>>;
+      } => Boolean(item.position && !item.position.hidden),
+    );
   const distance = distanceInKm(origin, destination);
   return (
     <div className="relative mx-auto aspect-square w-[min(82vw,440px)] min-w-[260px] max-w-[440px] lg:w-[min(48vw,560px)] lg:max-w-[560px]">
@@ -361,24 +380,25 @@ function WorldGlobe({
             <Navigation className="h-4 w-4 rotate-45 text-rose-950" />
           </button>
         )}
-        {spotlightPosition && !spotlightPosition.hidden && spotlight && (
+        {spotlightMarkers.map(({ city, position }) => (
           <button
+            key={`${city.id ?? city.city}-${city.lat}-${city.lng}`}
             type="button"
-            title={`Ciudad: ${formatLocation(spotlight)}`}
-            onClick={() => onOpenCity(spotlight)}
+            title={`Ciudad: ${formatLocation(city)}`}
+            onClick={() => onOpenCity(city)}
             className="group absolute z-10 h-9 min-w-9 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: spotlightPosition.left, top: spotlightPosition.top }}
+            style={{ left: position.left, top: position.top }}
           >
-            <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white shadow-[0_0_18px_7px_rgba(253,224,71,.95)] [clip-path:polygon(50%_0,63%_37%,100%_50%,63%_63%,50%_100%,37%_63%,0_50%,37%_37%)] animate-pulse" />
-            <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse" />
-            <span className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:180ms]" />
-            <span className="absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:360ms]" />
-            <span className="absolute right-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:540ms]" />
+            <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white shadow-[0_0_18px_7px_rgba(253,224,71,.95)] [clip-path:polygon(50%_0,63%_37%,100%_50%,63%_63%,50%_100%,37%_63%,0_50%,37%_37%)] animate-[pulse_1.35s_ease-in-out_infinite]" />
+            <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-[pulse_1.35s_ease-in-out_infinite]" />
+            <span className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-[pulse_1.35s_ease-in-out_infinite] [animation-delay:180ms]" />
+            <span className="absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-[pulse_1.35s_ease-in-out_infinite] [animation-delay:360ms]" />
+            <span className="absolute right-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-[pulse_1.35s_ease-in-out_infinite] [animation-delay:540ms]" />
             <span className="absolute left-[calc(100%+0.35rem)] top-1/2 -translate-y-1/2 whitespace-nowrap text-left text-[10px] font-medium leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.9)] sm:text-xs">
-              {spotlight.city}
+              {city.city}
             </span>
           </button>
-        )}
+        ))}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[-1rem] text-center text-[10px] uppercase tracking-[.18em] text-white/60">
         Oeste · este · norte · sur
@@ -467,14 +487,6 @@ export function WorldScreen() {
     const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 8), 3200);
     return () => window.clearInterval(timer);
   }, [hasManualLocation]);
-  useEffect(() => {
-    if (!sortedCities.length) return;
-    const timer = window.setInterval(
-      () => setSpotlightIndex((current) => (current + 1) % sortedCities.length),
-      1800,
-    );
-    return () => window.clearInterval(timer);
-  }, [sortedCities.length]);
   const destinationCity = useMemo(
     () => (destination?.id ? cities.find((city) => city.id === destination.id) : null),
     [cities, destination],
@@ -522,7 +534,40 @@ export function WorldScreen() {
   const centerLng = hasManualLocation
     ? (destination?.lng ?? origin?.lng ?? 0)
     : autoFrameDetails.centerLng;
-  const spotlight = sortedCities[spotlightIndex] ?? null;
+  const activeFrame = hasManualLocation ? globeFrame(centerLng) : globeFrameFromIndex(autoFrame);
+  const eligibleSpotlightCities = useMemo(
+    () =>
+      sortedCities.filter((city) => {
+        const position = markerPosition(city, activeFrame);
+        return (
+          position &&
+          !position.hidden &&
+          isFarEnoughFromSelected(city, origin) &&
+          isFarEnoughFromSelected(city, destination)
+        );
+      }),
+    [sortedCities, activeFrame, origin, destination],
+  );
+  useEffect(() => {
+    if (!eligibleSpotlightCities.length) {
+      setSpotlightIndex(0);
+      return;
+    }
+    setSpotlightIndex((current) => current % eligibleSpotlightCities.length);
+    const timer = window.setInterval(
+      () => setSpotlightIndex((current) => (current + 1) % eligibleSpotlightCities.length),
+      1800,
+    );
+    return () => window.clearInterval(timer);
+  }, [eligibleSpotlightCities.length]);
+  const spotlights = useMemo(() => {
+    if (!eligibleSpotlightCities.length) return [];
+    return Array.from(
+      { length: Math.min(3, eligibleSpotlightCities.length) },
+      (_, offset) =>
+        eligibleSpotlightCities[(spotlightIndex + offset) % eligibleSpotlightCities.length],
+    );
+  }, [eligibleSpotlightCities, spotlightIndex]);
   const skyImage =
     sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
   const applyText = (
@@ -737,7 +782,7 @@ export function WorldScreen() {
               destination={destination}
               centerLng={centerLng}
               frameIndex={hasManualLocation ? undefined : autoFrame}
-              spotlight={spotlight}
+              spotlights={spotlights}
               onOpenCity={openCity}
             />
             <div className="mt-9 text-center text-xs text-white/65">
