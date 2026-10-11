@@ -572,7 +572,7 @@ export function WorldScreen() {
                   onChange={(e) => applyText(e.target.value, setOriginText, setOrigin)}
                   list="world-city-options"
                   placeholder="Ciudad, país"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/45"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-base text-white outline-none placeholder:text-white/45 sm:text-sm"
                 />
                 <button
                   type="button"
@@ -598,7 +598,7 @@ export function WorldScreen() {
                   onChange={(e) => applyText(e.target.value, setDestinationText, setDestination)}
                   list="world-city-options"
                   placeholder="Busca una ciudad"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/45"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-base text-white outline-none placeholder:text-white/45 sm:text-sm"
                 />
                 {destination && (
                   <button

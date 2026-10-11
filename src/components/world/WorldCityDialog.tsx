@@ -27,6 +27,16 @@ function countryKey(value?: string | null) {
   return aliases[key] ?? key;
 }
 
+function countryRegion(country?: string | null) {
+  const key = countryKey(country);
+  if (["venezuela", "colombia", "ecuador", "peru", "bolivia", "chile", "argentina", "uruguay", "brazil", "paraguay"].includes(key)) return { lat: -8, lng: -62, zoom: 3.4 };
+  if (["mexico", "unitedstatesofamerica", "canada", "guatemala", "nicaragua", "costarica", "panama", "cuba", "dominicanrepublic"].includes(key)) return { lat: 24, lng: -102, zoom: 3.2 };
+  if (["spain", "portugal", "france", "italy", "germany", "unitedkingdom", "ireland", "netherlands", "belgium", "switzerland", "austria", "czechia", "poland"].includes(key)) return { lat: 49, lng: 10, zoom: 3.8 };
+  if (["egypt", "morocco", "southafrica"].includes(key)) return { lat: 15, lng: 20, zoom: 3.2 };
+  if (["india", "thailand", "philippines", "indonesia", "malaysia", "singapore", "japan", "china", "southkorea"].includes(key)) return { lat: 20, lng: 105, zoom: 3.2 };
+  return { lat: 20, lng: 0, zoom: 2.2 };
+}
+
 function CityMaps({ city }: { city: any }) {
   const countryRef = useRef<HTMLDivElement>(null);
   const cityRef = useRef<HTMLDivElement>(null);
@@ -36,7 +46,8 @@ function CityMaps({ city }: { city: any }) {
     void loadMaps().then(async () => {
       if (cancelled || !countryRef.current || !cityRef.current) return;
       const g = (window as any).google;
-      const countryMap = new g.maps.Map(countryRef.current, { zoom: 2, center: { lat: 20, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      const region = countryRegion(city.country);
+      const countryMap = new g.maps.Map(countryRef.current, { zoom: region.zoom, center: { lat: region.lat, lng: region.lng }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       const cityMap = new g.maps.Map(cityRef.current, { zoom: 11, center: { lat: Number(city.lat), lng: Number(city.lng) }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       const response = await fetch(GEOJSON_URL);
       if (!response.ok || cancelled) return;
@@ -128,16 +139,16 @@ export function WorldCityDialog({
                 Abrir ficha de ciudad <ArrowUpRight className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,.8fr)]">
-              <div className="overflow-hidden rounded-2xl border border-border bg-secondary">
-                <div className="aspect-[16/7]">
-                  {cover?.storage_path ? <HeicImage storagePath={cover.storage_path} alt={city.name} className="h-full w-full object-cover" /> : city.cover_url ? <img src={city.cover_url} alt={city.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-muted-foreground">Sin fotografía de portada</div>}
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,.95fr)] lg:items-start">
+              <div>
+                <div className="overflow-hidden rounded-2xl border border-border bg-secondary">
+                  <div className="aspect-[16/7]">
+                    {cover?.storage_path ? <HeicImage storagePath={cover.storage_path} alt={city.name} className="h-full w-full object-cover" /> : city.cover_url ? <img src={city.cover_url} alt={city.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-muted-foreground">Sin fotografía de portada</div>}
+                  </div>
                 </div>
+                <p className="mt-3 text-sm leading-relaxed text-foreground/75">{city.description || "No hay una descripción registrada para esta ciudad."}</p>
               </div>
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="text-xs uppercase tracking-[.16em] text-muted-foreground">Sobre la ciudad</p>
-                <p className="mt-3 leading-relaxed text-foreground/80">{city.description || "No hay una descripción registrada para esta ciudad."}</p>
-              </div>
+              {city.lat != null && city.lng != null && <CityMaps city={city} />}
             </div>
             {trips.length > 0 && (
               <section>
@@ -145,19 +156,6 @@ export function WorldCityDialog({
                 <div className="grid gap-2 sm:grid-cols-2">
                   {trips.map((trip: any) => <button key={trip.id} type="button" onClick={() => onOpenTrip(trip.id)} className="rounded-xl border border-border bg-card p-3 text-left hover:bg-secondary"><span className="flex items-center gap-2 font-medium"><Navigation className="h-4 w-4 text-primary" />{trip.name}</span>{trip.start_date && <span className="mt-1 block text-xs text-muted-foreground">{new Date(trip.start_date).getFullYear()}</span>}</button>)}
                 </div>
-              </section>
-            )}
-            {city.lat != null && city.lng != null && (
-              <section className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <h3 className="font-display text-xl font-semibold">País y ubicación</h3>
-                  <p className="text-sm text-muted-foreground">El país aparece contorneado en rojo y la ciudad se marca en su ubicación.</p>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="font-display text-xl font-semibold">Detalle de la ciudad</h3>
-                  <p className="text-sm text-muted-foreground">Mapa centrado en {city.name}.</p>
-                </div>
-                <div className="md:col-span-2"><CityMaps city={city} /></div>
               </section>
             )}
           </div>
