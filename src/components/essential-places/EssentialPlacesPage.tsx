@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
+import { norm } from "@/lib/profile-stats";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -347,7 +348,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
     [allCards],
   );
   const visible = useMemo(() => {
-    const q = text.trim().toLocaleLowerCase();
+    const q = norm(text);
     const result = allCards.filter((card) => {
       if (country !== "all" && card.city.country !== country) return false;
       if (cityId !== "all" && card.city.id !== cityId) return false;
@@ -362,9 +363,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
           card.year,
           ...card.trips.map((t) => t.name),
         ].some((v) =>
-          String(v ?? "")
-            .toLocaleLowerCase()
-            .includes(q),
+          norm(String(v ?? "")).includes(q),
         )
       )
         return false;
