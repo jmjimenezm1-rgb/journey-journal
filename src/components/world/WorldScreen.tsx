@@ -147,10 +147,12 @@ const globeFrameCalibrations: GlobeFrameCalibration[] = [
   { index: 0, centerLng: 10, centerLat: 18, scaleX: 54.1, scaleY: 55.3, offsetX: -3.0, offsetY: -3.9 },
   { index: 1, centerLng: 55, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
   { index: 2, centerLng: 95, centerLat: 14, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
-  { index: 3, centerLng: 135, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  // Calibrado con Dubái, Mumbai, Bangkok, Chiang Rai, Manila y Sídney sobre world-4.png.
+  { index: 3, centerLng: 103, centerLat: 7, scaleX: 51.3, scaleY: 43.9, offsetX: -1.2, offsetY: 4.2 },
   { index: 4, centerLng: 180, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
   { index: 5, centerLng: -150, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
-  { index: 6, centerLng: -110, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  // Calibrado con Ciudad de México, Miami, Cartagena, São Paulo y Madrid sobre world-7.png.
+  { index: 6, centerLng: -74, centerLat: 15, scaleX: 52.9, scaleY: 47.6, offsetX: 2.7, offsetY: 0.4 },
   { index: 7, centerLng: -80, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
 ];
 
