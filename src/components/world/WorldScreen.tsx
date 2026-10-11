@@ -145,15 +145,20 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
 const globeFrameCalibrations: GlobeFrameCalibration[] = [
   // Calibrado con Madrid, París, Roma y El Cairo sobre world-1.png.
   { index: 0, centerLng: 10, centerLat: 18, scaleX: 54.1, scaleY: 55.3, offsetX: -3.0, offsetY: -3.9 },
-  { index: 1, centerLng: 55, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
-  { index: 2, centerLng: 95, centerLat: 14, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  // Calibrado con Madrid, París, Roma, El Cairo, Moscú, Dubái y Mumbai sobre world-2.png.
+  { index: 1, centerLng: 52.8, centerLat: 11.6, scaleX: 52.75, scaleY: 52.69, offsetX: -1.25, offsetY: 4.6 },
+  // Calibrado con El Cairo, Moscú, Dubái, Mumbai, Bangkok y Manila sobre world-3.png.
+  { index: 2, centerLng: 72, centerLat: 21, scaleX: 61.9, scaleY: 51.3, offsetX: -7.6, offsetY: -1.7 },
   // Calibrado con Dubái, Mumbai, Bangkok, Chiang Rai, Manila y Sídney sobre world-4.png.
   { index: 3, centerLng: 103, centerLat: 7, scaleX: 51.3, scaleY: 43.9, offsetX: -1.2, offsetY: 4.2 },
-  { index: 4, centerLng: 180, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
-  { index: 5, centerLng: -150, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  // Calibrado con Dubái, Mumbai, Bangkok, Tokio y Sídney sobre world-5.png.
+  { index: 4, centerLng: 131.9, centerLat: -3.2, scaleX: 50.06, scaleY: 51.47, offsetX: 0.03, offsetY: 6.39 },
+  // Calibrado con Ciudad de México, Miami, Cartagena de Indias y São Paulo sobre world-6.png.
+  { index: 5, centerLng: -102.6, centerLat: 18, scaleX: 67.49, scaleY: 48.48, offsetX: -7.97, offsetY: -6.9 },
   // Calibrado con Ciudad de México, Miami, Cartagena, São Paulo y Madrid sobre world-7.png.
   { index: 6, centerLng: -74, centerLat: 15, scaleX: 52.9, scaleY: 47.6, offsetX: 2.7, offsetY: 0.4 },
-  { index: 7, centerLng: -80, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  // Calibrado con Ciudad de México, Miami, Cartagena, São Paulo y Madrid sobre world-8.png.
+  { index: 7, centerLng: -64, centerLat: 19, scaleX: 63, scaleY: 53.7, offsetX: -2.3, offsetY: -0.7 },
 ];
 
 function globeFrame(centerLng: number) {
