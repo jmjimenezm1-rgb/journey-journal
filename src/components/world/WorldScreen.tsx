@@ -43,16 +43,15 @@ type PlaceRow = {
   visibility?: string;
 };
 
-const knownLocationCoordinates = [
-  {
-    aliases: ["rambla", "la rambla"],
-    countries: ["espana", "spain"],
-    city: "La Rambla",
-    country: "España",
-    lat: 37.6076,
-    lng: -4.73962,
-  },
-];
+type GlobeFrameCalibration = {
+  index: number;
+  centerLng: number;
+  centerLat: number;
+  scaleX: number;
+  scaleY: number;
+  offsetX: number;
+  offsetY: number;
+};
 
 const normalize = (value: string) =>
   value
@@ -86,23 +85,6 @@ function formatLocation(point?: LocationPoint | null) {
   return point ? `${point.city}, ${point.country}` : "Selecciona una ubicación";
 }
 
-function correctKnownCoordinates<T extends LocationPoint>(point: T): T {
-  const city = normalize(point.city);
-  const country = normalize(point.country);
-  const correction = knownLocationCoordinates.find(
-    (item) => item.aliases.includes(city) && item.countries.includes(country),
-  );
-  return correction
-    ? ({
-        ...point,
-        city: correction.city,
-        country: correction.country,
-        lat: correction.lat,
-        lng: correction.lng,
-      } as T)
-    : point;
-}
-
 function nearestCity(cities: CityRow[], lat: number, lng: number) {
   return cities.reduce<CityRow | null>((nearest, city) => {
     const distance = Math.hypot(Number(city.lat) - lat, Number(city.lng) - lng);
@@ -120,40 +102,16 @@ function resolveText(cities: CityRow[], text: string) {
     cities.find((city) => normalize(city.city) === q) ??
     cities.find((city) => normalize(`${city.city} ${city.country}`).includes(q)) ??
     null;
-  const known = knownLocationCoordinates.find(
-    (item) =>
-      item.aliases.some((alias) => q.includes(alias)) &&
-      item.countries.some((country) => q.includes(country)),
-  );
-  if (known) {
-    const cityMatch =
-      match ??
-      cities.find(
-        (city) =>
-          known.aliases.includes(normalize(city.city)) &&
-          known.countries.includes(normalize(city.country)),
-      );
-    return correctKnownCoordinates({
-      ...(cityMatch ?? { id: undefined }),
-      city: cityMatch?.city ?? known.city,
-      country: cityMatch?.country ?? known.country,
-      lat: known.lat,
-      lng: known.lng,
-    } as CityRow);
-  }
-  return match ? correctKnownCoordinates(match) : null;
+  return match;
 }
 
-function markerPosition(point: LocationPoint | null, centerLng: number, centerLat: number) {
+function markerPosition(point: LocationPoint | null, frame: GlobeFrameCalibration) {
   if (!point) return null;
-  const cityName = normalize(point.city);
-  const visualLng = cityName.includes("rambla") ? point.lng - 4 : point.lng;
-  const visualLat = cityName.includes("cairo") ? point.lat - 2.5 : point.lat;
-  let delta = visualLng - centerLng;
+  let delta = point.lng - frame.centerLng;
   while (delta > 180) delta -= 360;
   while (delta < -180) delta += 360;
-  const latitude = (visualLat * Math.PI) / 180;
-  const latitudeCenter = (centerLat * Math.PI) / 180;
+  const latitude = (point.lat * Math.PI) / 180;
+  const latitudeCenter = (frame.centerLat * Math.PI) / 180;
   const longitude = (delta * Math.PI) / 180;
   const visible =
     Math.sin(latitudeCenter) * Math.sin(latitude) +
@@ -164,10 +122,10 @@ function markerPosition(point: LocationPoint | null, centerLng: number, centerLa
     Math.cos(latitudeCenter) * Math.sin(latitude) -
     Math.sin(latitudeCenter) * Math.cos(latitude) * Math.cos(longitude);
   return {
-    left: `${50 + x * 45}%`,
-    top: `${50 - y * 44}%`,
-    x: 50 + x * 45,
-    y: 50 - y * 44,
+    left: `${50 + frame.offsetX + x * frame.scaleX}%`,
+    top: `${50 + frame.offsetY - y * frame.scaleY}%`,
+    x: 50 + frame.offsetX + x * frame.scaleX,
+    y: 50 + frame.offsetY - y * frame.scaleY,
     hidden: !visible,
   };
 }
@@ -184,29 +142,30 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
   return Math.round(earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+const globeFrameCalibrations: GlobeFrameCalibration[] = [
+  { index: 0, centerLng: 10, centerLat: 18, scaleX: 45, scaleY: 43, offsetX: 0, offsetY: 1 },
+  { index: 1, centerLng: 55, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 2, centerLng: 95, centerLat: 14, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 3, centerLng: 135, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 4, centerLng: 180, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 5, centerLng: -150, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 6, centerLng: -110, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+  { index: 7, centerLng: -80, centerLat: 10, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
+];
+
 function globeFrame(centerLng: number) {
-  if (centerLng < -130) return { index: 5, centerLng: -150, centerLat: 12 };
-  if (centerLng < -95) return { index: 6, centerLng: -110, centerLat: 12 };
-  if (centerLng < -45) return { index: 7, centerLng: -80, centerLat: 12 };
-  if (centerLng < 35) return { index: 0, centerLng: 10, centerLat: 0 };
-  if (centerLng < 85) return { index: 1, centerLng: 55, centerLat: 12 };
-  if (centerLng < 125) return { index: 2, centerLng: 95, centerLat: 12 };
-  if (centerLng < 165) return { index: 3, centerLng: 135, centerLat: 12 };
-  return { index: 4, centerLng: 180, centerLat: 12 };
+  if (centerLng < -130) return globeFrameCalibrations[5];
+  if (centerLng < -95) return globeFrameCalibrations[6];
+  if (centerLng < -45) return globeFrameCalibrations[7];
+  if (centerLng < 35) return globeFrameCalibrations[0];
+  if (centerLng < 85) return globeFrameCalibrations[1];
+  if (centerLng < 125) return globeFrameCalibrations[2];
+  if (centerLng < 165) return globeFrameCalibrations[3];
+  return globeFrameCalibrations[4];
 }
 
 function globeFrameFromIndex(index: number) {
-  const frames = [
-    { index: 0, centerLng: 10, centerLat: 0 },
-    { index: 1, centerLng: 55, centerLat: 12 },
-    { index: 2, centerLng: 95, centerLat: 12 },
-    { index: 3, centerLng: 135, centerLat: 12 },
-    { index: 4, centerLng: 180, centerLat: 12 },
-    { index: 5, centerLng: -150, centerLat: 12 },
-    { index: 6, centerLng: -110, centerLat: 12 },
-    { index: 7, centerLng: -80, centerLat: 12 },
-  ];
-  return frames[((index % frames.length) + frames.length) % frames.length];
+  return globeFrameCalibrations[((index % globeFrameCalibrations.length) + globeFrameCalibrations.length) % globeFrameCalibrations.length];
 }
 
 function WorldGlobe({
@@ -226,9 +185,9 @@ function WorldGlobe({
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4, globe5, globe6, globe7, globe8];
   const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
-  const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
-  const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
-  const spotlightPosition = markerPosition(spotlight, frame.centerLng, frame.centerLat);
+  const originPosition = markerPosition(origin, frame);
+  const destinationPosition = markerPosition(destination, frame);
+  const spotlightPosition = markerPosition(spotlight, frame);
   const distance = distanceInKm(origin, destination);
   return (
     <div className="relative mx-auto aspect-square w-[min(82vw,440px)] min-w-[260px] max-w-[440px] lg:w-[min(48vw,560px)] lg:max-w-[560px]">
@@ -380,9 +339,7 @@ export function WorldScreen() {
         rows.push(...(data ?? []));
         if (!data || data.length < 1000) break;
       }
-      return rows.map((row) =>
-        correctKnownCoordinates({ ...row, city: row.name } as CityRow),
-      );
+      return rows.map((row) => ({ ...row, city: row.name }) as CityRow);
     },
   });
   const sortedCities = useMemo(
