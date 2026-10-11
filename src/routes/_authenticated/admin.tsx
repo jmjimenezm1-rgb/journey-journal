@@ -1,20 +1,42 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Shield, Users, Plane, MapPin, Image as ImageIcon, Upload, Video, Trash2, Globe2 } from "lucide-react";
+import {
+  Shield,
+  Users,
+  Plane,
+  MapPin,
+  Image as ImageIcon,
+  Upload,
+  Video,
+  Trash2,
+  Globe2,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { COUNTRY_FIGURE_OPTIONS, countryFigureValues, normalizeCountryKey, type CountryFigureSettings } from "@/lib/country-figures";
+import {
+  COUNTRY_FIGURE_OPTIONS,
+  countryFigureValues,
+  normalizeCountryKey,
+  type CountryFigureSettings,
+} from "@/lib/country-figures";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin · Atlas" }] }),
   beforeLoad: async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) throw redirect({ to: "/login" });
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+    const { data } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .maybeSingle();
     if (!data) throw redirect({ to: "/dashboard" });
   },
   component: AdminPage,
@@ -46,43 +68,70 @@ function AdminPage() {
   const { data: recent } = useQuery({
     queryKey: ["admin-recent"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("trips").select("id,name,status,created_at,user_id").order("created_at", { ascending: false }).limit(10);
+      const { data, error } = await supabase
+        .from("trips")
+        .select("id,name,status,created_at,user_id")
+        .order("created_at", { ascending: false })
+        .limit(10);
       if (error) throw error;
       return { trips: data ?? [] };
     },
   });
 
-  const { data: allUsers } = useQuery<Array<{ id: string; requestId: string | null; display_name: string | null; email: string | null; status: string; created_at: string; can_use_ai: boolean }>>({
+  const { data: allUsers } = useQuery<
+    Array<{
+      id: string;
+      requestId: string | null;
+      display_name: string | null;
+      email: string | null;
+      status: string;
+      created_at: string;
+      can_use_ai: boolean;
+    }>
+  >({
     queryKey: ["admin-all-users"],
     queryFn: async () => {
       const [profiles, requests, roles] = await Promise.all([
         supabase.from("profiles").select("id,display_name,created_at"),
-        supabase.from("access_requests").select("id,user_id,display_name,email,status,can_use_ai,created_at"),
+        supabase
+          .from("access_requests")
+          .select("id,user_id,display_name,email,status,can_use_ai,created_at"),
         supabase.from("user_roles").select("user_id,role"),
       ]);
       if (profiles.error) throw profiles.error;
       if (requests.error) throw requests.error;
       if (roles.error) throw roles.error;
-      const requestByUser = new Map((requests.data ?? []).map((request) => [request.user_id, request]));
+      const requestByUser = new Map(
+        (requests.data ?? []).map((request) => [request.user_id, request]),
+      );
       const rolesByUser = new Map<string, string[]>();
-      for (const role of roles.data ?? []) rolesByUser.set(role.user_id, [...(rolesByUser.get(role.user_id) ?? []), role.role]);
-      return (profiles.data ?? []).map((profile) => {
-        const request = requestByUser.get(profile.id);
-        const hasRole = (rolesByUser.get(profile.id) ?? []).some((role) => role === "admin" || role === "collaborator");
-        const status = request?.status ?? (hasRole ? "approved" : "pending");
-        return {
-          id: profile.id,
-          requestId: request?.id ?? null,
-          display_name: request?.display_name ?? profile.display_name,
-          email: request?.email ?? null,
-          status,
-          created_at: request?.created_at ?? profile.created_at,
-          can_use_ai: request?.can_use_ai ?? status === "approved",
-        };
-      }).sort((a, b) => {
-        const rank = (status: string) => status === "pending" ? 0 : status === "approved" ? 1 : 2;
-        return rank(a.status) - rank(b.status) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
+      for (const role of roles.data ?? [])
+        rolesByUser.set(role.user_id, [...(rolesByUser.get(role.user_id) ?? []), role.role]);
+      return (profiles.data ?? [])
+        .map((profile) => {
+          const request = requestByUser.get(profile.id);
+          const hasRole = (rolesByUser.get(profile.id) ?? []).some(
+            (role) => role === "admin" || role === "collaborator",
+          );
+          const status = request?.status ?? (hasRole ? "approved" : "pending");
+          return {
+            id: profile.id,
+            requestId: request?.id ?? null,
+            display_name: request?.display_name ?? profile.display_name,
+            email: request?.email ?? null,
+            status,
+            created_at: request?.created_at ?? profile.created_at,
+            can_use_ai: request?.can_use_ai ?? status === "approved",
+          };
+        })
+        .sort((a, b) => {
+          const rank = (status: string) =>
+            status === "pending" ? 0 : status === "approved" ? 1 : 2;
+          return (
+            rank(a.status) - rank(b.status) ||
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        });
     },
   });
 
@@ -103,7 +152,9 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts")
+        .select(
+          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts",
+        )
         .eq("id", true)
         .maybeSingle();
       // Mantener la pantalla operativa si el despliegue de la migración de
@@ -114,6 +165,7 @@ function AdminPage() {
         console.warn("No se pudieron cargar los parámetros multimedia de lugares:", error.message);
         return {
           button_pulse: false,
+          icon_menu_pulse: false,
           welcome_button_label: "Mensaje de bienvenida",
           welcome_content_type: "home_media" as WelcomeContentType,
           welcome_content_id: null,
@@ -138,51 +190,96 @@ function AdminPage() {
       if (trips.error) throw trips.error;
       if (cities.error) throw cities.error;
       const values = [
-        ...(trips.data ?? []).flatMap((trip: any) => Array.isArray(trip.countries) ? trip.countries : []),
+        ...(trips.data ?? []).flatMap((trip: any) =>
+          Array.isArray(trip.countries) ? trip.countries : [],
+        ),
         ...(cities.data ?? []).map((city: any) => city.country),
       ];
-      return Array.from(new Map(values.filter(Boolean).map((country) => [normalizeCountryKey(country), String(country).trim()])).entries())
+      return Array.from(
+        new Map(
+          values
+            .filter(Boolean)
+            .map((country) => [normalizeCountryKey(country), String(country).trim()]),
+        ).entries(),
+      )
         .map(([key, country]) => ({ key, country }))
         .sort((a, b) => a.country.localeCompare(b.country, "es"));
     },
   });
 
-  const welcomeType = (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
-  const { data: welcomeTargets = [], isLoading: welcomeTargetsLoading, error: welcomeTargetsError } = useQuery({
+  const welcomeType =
+    (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
+  const {
+    data: welcomeTargets = [],
+    isLoading: welcomeTargetsLoading,
+    error: welcomeTargetsError,
+  } = useQuery({
     queryKey: ["admin-welcome-targets", welcomeType],
     enabled: welcomeType !== "home_media",
     queryFn: async () => {
       if (welcomeType === "trip") {
-        const { data, error } = await supabase.from("trips").select("id,name,start_date").eq("visibility", "public").order("name");
+        const { data, error } = await supabase
+          .from("trips")
+          .select("id,name,start_date")
+          .eq("visibility", "public")
+          .order("name");
         if (error) throw error;
         return data ?? [];
       }
       if (welcomeType === "city") {
-        const { data, error } = await supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name");
+        const { data, error } = await supabase
+          .from("cities")
+          .select("id,name,country")
+          .eq("visibility", "public")
+          .order("name");
         if (error) throw error;
         return data ?? [];
       }
       if (welcomeType === "place") {
-        const { data, error } = await supabase.from("places").select("id,name,city_id").eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).order("name");
+        const { data, error } = await supabase
+          .from("places")
+          .select("id,name,city_id")
+          .eq("visibility", "public")
+          .eq("relevance", "imprescindible")
+          .eq("rating", 5)
+          .order("name");
         if (error) throw error;
         return data ?? [];
       }
       if (welcomeType === "photo") {
-        const { data, error } = await supabase.from("photos").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500);
+        const { data, error } = await supabase
+          .from("photos")
+          .select("id,caption,city_name,site_name")
+          .eq("visibility", "public")
+          .order("created_at", { ascending: false })
+          .limit(500);
         if (error) throw error;
         return data ?? [];
       }
-      const { data, error } = await supabase.from("instagram_embeds").select("id,caption,city_name,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500);
+      const { data, error } = await supabase
+        .from("instagram_embeds")
+        .select("id,caption,city_name,site_name")
+        .eq("visibility", "public")
+        .order("created_at", { ascending: false })
+        .limit(500);
       if (error) throw error;
       return data ?? [];
     },
   });
 
-  const setWelcomeContent = async (update: { welcome_button_label?: string; welcome_content_type?: WelcomeContentType; welcome_content_id?: string | null }) => {
-    const { error } = await (supabase.from("home_media_settings") as any).update({ ...update, updated_at: new Date().toISOString() }).eq("id", true);
+  const setWelcomeContent = async (update: {
+    welcome_button_label?: string;
+    welcome_content_type?: WelcomeContentType;
+    welcome_content_id?: string | null;
+  }) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ ...update, updated_at: new Date().toISOString() })
+      .eq("id", true);
     if (error) toast.error(error.message);
     else {
-      queryClient.setQueryData(["admin-home-media-settings"], (current: any) => current ? { ...current, ...update } : current);
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+        current ? { ...current, ...update } : current,
+      );
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-welcome-content"] });
@@ -205,15 +302,21 @@ function AdminPage() {
 
     setUploadingMedia(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) throw new Error("No hay una sesión activa.");
 
-      const extension = mediaFile.name.split(".").pop()?.toLowerCase() || (mediaFile.type.startsWith("video/") ? "mp4" : "jpg");
+      const extension =
+        mediaFile.name.split(".").pop()?.toLowerCase() ||
+        (mediaFile.type.startsWith("video/") ? "mp4" : "jpg");
       const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("home-media").upload(storagePath, mediaFile, {
-        contentType: mediaFile.type,
-        upsert: false,
-      });
+      const { error: uploadError } = await supabase.storage
+        .from("home-media")
+        .upload(storagePath, mediaFile, {
+          contentType: mediaFile.type,
+          upsert: false,
+        });
       if (uploadError) throw uploadError;
 
       const { error: insertError } = await supabase.from("home_media").insert({
@@ -242,28 +345,53 @@ function AdminPage() {
     if (current) {
       for (const field of ["show_on_home", "show_in_guide"] as const) {
         const activeOthers = (homeMedia ?? []).filter((media) => media[field] && media.id !== id);
-        if (current[field] && (activeOthers.length >= 2 || activeOthers.some((media) => media.display_target === "both" || target === "both" || media.display_target === target))) {
+        if (
+          current[field] &&
+          (activeOthers.length >= 2 ||
+            activeOthers.some(
+              (media) =>
+                media.display_target === "both" ||
+                target === "both" ||
+                media.display_target === target,
+            ))
+        ) {
           toast.error("Ya existe otro contenido asignado a ese canal.");
           return;
         }
       }
     }
-    const { error } = await supabase.from("home_media").update({ display_target: target }).eq("id", id);
+    const { error } = await supabase
+      .from("home_media")
+      .update({ display_target: target })
+      .eq("id", id);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
   };
 
-  const setHomeMediaDestination = async (id: string, field: "show_on_home" | "show_in_guide", enabled: boolean) => {
+  const setHomeMediaDestination = async (
+    id: string,
+    field: "show_on_home" | "show_in_guide",
+    enabled: boolean,
+  ) => {
     const current = (homeMedia ?? []).find((media) => media.id === id);
     if (!current) return;
     if (enabled) {
       const activeOthers = (homeMedia ?? []).filter((media) => media[field] && media.id !== id);
-      if (activeOthers.length >= 2 || activeOthers.some((media) => media.display_target === "both" || current.display_target === "both" || media.display_target === current.display_target)) {
+      if (
+        activeOthers.length >= 2 ||
+        activeOthers.some(
+          (media) =>
+            media.display_target === "both" ||
+            current.display_target === "both" ||
+            media.display_target === current.display_target,
+        )
+      ) {
         toast.error("Solo puedes asignar un contenido por canal en cada destino.");
         return;
       }
     }
-    const update = field === "show_on_home" ? { show_on_home: enabled } : { show_in_guide: enabled };
+    const update =
+      field === "show_on_home" ? { show_on_home: enabled } : { show_in_guide: enabled };
     const { error } = await supabase.from("home_media").update(update).eq("id", id);
     if (error) toast.error(error.message);
     else {
@@ -274,7 +402,10 @@ function AdminPage() {
   };
 
   const setGlobalButtonPulse = async (enabled: boolean) => {
-    const { error } = await supabase.from("home_media_settings").update({ button_pulse: enabled, updated_at: new Date().toISOString() }).eq("id", true);
+    const { error } = await supabase
+      .from("home_media_settings")
+      .update({ button_pulse: enabled, updated_at: new Date().toISOString() })
+      .eq("id", true);
     if (error) toast.error(error.message);
     else {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
@@ -282,8 +413,25 @@ function AdminPage() {
     }
   };
 
+  const setIconMenuPulse = async (enabled: boolean) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ icon_menu_pulse: enabled, updated_at: new Date().toISOString() })
+      .eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+        current ? { ...current, icon_menu_pulse: enabled } : current,
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
+    }
+  };
+
   const setCountryFigureVisibility = async (channel: "web" | "mobile", enabled: boolean) => {
-    const update = channel === "web" ? { show_country_figures_web: enabled } : { show_country_figures_mobile: enabled };
+    const update =
+      channel === "web"
+        ? { show_country_figures_web: enabled }
+        : { show_country_figures_mobile: enabled };
     const { error } = await supabase.from("home_media_settings").update(update).eq("id", true);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
@@ -291,24 +439,36 @@ function AdminPage() {
 
   const setCountryFigureIcon = async (country: string, slot: 0 | 1, icon: string) => {
     const key = normalizeCountryKey(country);
-    const currentSettings = ((homeMediaSettings as any)?.country_figure_icons ?? {}) as CountryFigureSettings;
+    const currentSettings = ((homeMediaSettings as any)?.country_figure_icons ??
+      {}) as CountryFigureSettings;
     const current = Object.prototype.hasOwnProperty.call(currentSettings, key)
       ? [...(currentSettings[key] ?? [])]
       : countryFigureValues(country);
     current[slot] = icon;
     const nextValues = Array.from(new Set(current.filter(Boolean))).slice(0, 2);
     const nextSettings: CountryFigureSettings = { ...currentSettings, [key]: nextValues };
-    const { error } = await (supabase.from("home_media_settings") as any).update({ country_figure_icons: nextSettings, updated_at: new Date().toISOString() }).eq("id", true);
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ country_figure_icons: nextSettings, updated_at: new Date().toISOString() })
+      .eq("id", true);
     if (error) {
       toast.error(error.message);
       return;
     }
-    queryClient.setQueryData(["admin-home-media-settings"], (currentSettingsData: any) => currentSettingsData ? { ...currentSettingsData, country_figure_icons: nextSettings } : currentSettingsData);
+    queryClient.setQueryData(["admin-home-media-settings"], (currentSettingsData: any) =>
+      currentSettingsData
+        ? { ...currentSettingsData, country_figure_icons: nextSettings }
+        : currentSettingsData,
+    );
     queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
   };
 
-  const setPlaceMediaVisibility = async (field: "show_place_photos" | "show_place_posts", enabled: boolean) => {
-    const { error } = await (supabase.from("home_media_settings") as any).update({ [field]: enabled, updated_at: new Date().toISOString() }).eq("id", true);
+  const setPlaceMediaVisibility = async (
+    field: "show_place_photos" | "show_place_posts",
+    enabled: boolean,
+  ) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ [field]: enabled, updated_at: new Date().toISOString() })
+      .eq("id", true);
     if (error) toast.error(error.message);
     else {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
@@ -323,8 +483,11 @@ function AdminPage() {
       toast.error(rowError.message);
       return;
     }
-    const { error: fileError } = await supabase.storage.from("home-media").remove([media.storage_path]);
-    if (fileError) toast.warning("El registro se borró, pero no se pudo borrar el archivo almacenado.");
+    const { error: fileError } = await supabase.storage
+      .from("home-media")
+      .remove([media.storage_path]);
+    if (fileError)
+      toast.warning("El registro se borró, pero no se pudo borrar el archivo almacenado.");
     else toast.success("Contenido borrado.");
     queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
     queryClient.invalidateQueries({ queryKey: ["home-media-visible"] });
@@ -334,18 +497,32 @@ function AdminPage() {
     const media = (homeMedia ?? []).find((item) => item.id === id);
     if (visible && media) {
       const activeOthers = (homeMedia ?? []).filter((item) => item.show_on_home && item.id !== id);
-      if (activeOthers.length >= 2 || activeOthers.some((item) => item.display_target === "both" || media.display_target === "both" || item.display_target === media.display_target)) {
+      if (
+        activeOthers.length >= 2 ||
+        activeOthers.some(
+          (item) =>
+            item.display_target === "both" ||
+            media.display_target === "both" ||
+            item.display_target === media.display_target,
+        )
+      ) {
         toast.error("Solo puedes tener un contenido por canal: uno web y uno móvil.");
         return;
       }
     }
     if (visible && media) {
-      const { error } = await supabase.from("home_media").update({ show_on_home: true }).eq("id", id);
+      const { error } = await supabase
+        .from("home_media")
+        .update({ show_on_home: true })
+        .eq("id", id);
       if (error) toast.error(error.message);
       else queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
       return;
     }
-    const { error } = await supabase.from("home_media").update({ show_on_home: false }).eq("id", id);
+    const { error } = await supabase
+      .from("home_media")
+      .update({ show_on_home: false })
+      .eq("id", id);
     if (error) toast.error(error.message);
     else {
       queryClient.invalidateQueries({ queryKey: ["admin-home-media"] });
@@ -366,7 +543,10 @@ function AdminPage() {
   };
 
   const toggleAiPermission = async (userId: string, enabled: boolean) => {
-    const { error } = await supabase.rpc("set_ai_permission", { _user_id: userId, _enabled: enabled });
+    const { error } = await supabase.rpc("set_ai_permission", {
+      _user_id: userId,
+      _enabled: enabled,
+    });
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
   };
@@ -383,13 +563,15 @@ function AdminPage() {
       <div className="flex items-center gap-3">
         <Shield className="h-6 w-6 text-primary" />
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Administración</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
+            Administración
+          </p>
           <h1 className="font-display text-4xl font-bold">Panel admin</h1>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">
-        {cards.map(c => (
+        {cards.map((c) => (
           <div key={c.label} className="rounded-2xl border border-border bg-card p-6 shadow-soft">
             <c.icon className="h-5 w-5 text-primary" />
             <p className="mt-3 font-display text-3xl font-bold">{c.value}</p>
@@ -405,7 +587,9 @@ function AdminPage() {
             {recent?.trips.map((t: any) => (
               <li key={t.id} className="flex justify-between py-2.5">
                 <span className="font-medium">{t.name}</span>
-                <span className="text-xs text-muted-foreground">{t.status} · {new Date(t.created_at).toLocaleDateString()}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t.status} · {new Date(t.created_at).toLocaleDateString()}
+                </span>
               </li>
             )) ?? <li className="py-2 text-muted-foreground">—</li>}
           </ul>
@@ -415,20 +599,43 @@ function AdminPage() {
           <ul className="divide-y divide-border text-sm">
             {(allUsers ?? []).map((user) => (
               <li key={user.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0 truncate font-medium">{user.display_name ?? user.email ?? "-"}</span>
+                <span className="min-w-0 truncate font-medium">
+                  {user.display_name ?? user.email ?? "-"}
+                </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   {new Date(user.created_at).toLocaleDateString()}
-                  <button type="button" disabled={!user.requestId} onClick={() => toggleUserAuthorization({ id: user.requestId ?? "", status: user.status })} className={user.status === "approved" ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700 disabled:opacity-50" : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700 disabled:opacity-50"}>
+                  <button
+                    type="button"
+                    disabled={!user.requestId}
+                    onClick={() =>
+                      toggleUserAuthorization({ id: user.requestId ?? "", status: user.status })
+                    }
+                    className={
+                      user.status === "approved"
+                        ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700 disabled:opacity-50"
+                        : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700 disabled:opacity-50"
+                    }
+                  >
                     {user.status === "approved" ? "Autorizado" : "No autorizado"}
                   </button>
-                  <label className="inline-flex items-center gap-1.5 whitespace-nowrap" title="Permitir uso de IA">
-                    <input type="checkbox" checked={user.can_use_ai} disabled={user.status !== "approved"} onChange={(event) => void toggleAiPermission(user.id, event.target.checked)} />
+                  <label
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                    title="Permitir uso de IA"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={user.can_use_ai}
+                      disabled={user.status !== "approved"}
+                      onChange={(event) => void toggleAiPermission(user.id, event.target.checked)}
+                    />
                     IA
                   </label>
                 </span>
               </li>
             ))}
-            {(!allUsers || allUsers.length === 0) && <li className="py-2 text-muted-foreground">-</li>}
+            {(!allUsers || allUsers.length === 0) && (
+              <li className="py-2 text-muted-foreground">-</li>
+            )}
           </ul>
         </section>
       </div>
@@ -437,11 +644,19 @@ function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ImageIcon className="h-5 w-5 text-primary" />
           <div className="mr-auto">
-            <h2 className="font-display text-xl font-semibold">Contenido de la pantalla de inicio y guía</h2>
-            <p className="text-sm text-muted-foreground">Carga una imagen o un vídeo y decide si se muestra al entrar en la aplicación.</p>
+            <h2 className="font-display text-xl font-semibold">
+              Contenido de la pantalla de inicio y guía
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Carga una imagen o un vídeo y decide si se muestra al entrar en la aplicación.
+            </p>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={Boolean(homeMediaSettings?.button_pulse)} onChange={(event) => setGlobalButtonPulse(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={Boolean(homeMediaSettings?.button_pulse)}
+              onChange={(event) => setGlobalButtonPulse(event.target.checked)}
+            />
             Efecto rojo parpadeante
           </label>
         </div>
@@ -451,8 +666,16 @@ function AdminPage() {
             Literal del botón
             <input
               value={homeMediaSettings?.welcome_button_label ?? "Mensaje de bienvenida"}
-              onChange={(event) => queryClient.setQueryData(["admin-home-media-settings"], (current: any) => current ? { ...current, welcome_button_label: event.target.value } : current)}
-              onBlur={(event) => void setWelcomeContent({ welcome_button_label: event.target.value.trim() || "Mensaje de bienvenida" })}
+              onChange={(event) =>
+                queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+                  current ? { ...current, welcome_button_label: event.target.value } : current,
+                )
+              }
+              onBlur={(event) =>
+                void setWelcomeContent({
+                  welcome_button_label: event.target.value.trim() || "Mensaje de bienvenida",
+                })
+              }
               className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               maxLength={80}
             />
@@ -460,8 +683,16 @@ function AdminPage() {
           <label className="text-sm font-medium">
             Tipo de contenido
             <select
-              value={(homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media"}
-              onChange={(event) => void setWelcomeContent({ welcome_content_type: event.target.value as WelcomeContentType, welcome_content_id: null })}
+              value={
+                (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ??
+                "home_media"
+              }
+              onChange={(event) =>
+                void setWelcomeContent({
+                  welcome_content_type: event.target.value as WelcomeContentType,
+                  welcome_content_id: null,
+                })
+              }
               className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               <option value="home_media">Contenido almacenado</option>
@@ -477,21 +708,43 @@ function AdminPage() {
               Elemento
               <select
                 value={homeMediaSettings.welcome_content_id ?? ""}
-                onChange={(event) => void setWelcomeContent({ welcome_content_id: event.target.value || null })}
+                onChange={(event) =>
+                  void setWelcomeContent({ welcome_content_id: event.target.value || null })
+                }
                 className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
-                <option value="">{welcomeTargetsLoading ? "Cargando elementos..." : "Selecciona un elemento"}</option>
+                <option value="">
+                  {welcomeTargetsLoading ? "Cargando elementos..." : "Selecciona un elemento"}
+                </option>
                 {(welcomeTargets as any[]).map((item: any) => (
                   <option key={item.id} value={item.id}>
-                    {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}{item.country ? ` · ${item.country}` : item.city_name ? ` · ${item.city_name}` : ""}
+                    {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}
+                    {item.country
+                      ? ` · ${item.country}`
+                      : item.city_name
+                        ? ` · ${item.city_name}`
+                        : ""}
                   </option>
                 ))}
               </select>
-              {welcomeTargetsError && <span className="mt-1 block text-xs text-destructive">No se pudieron cargar los elementos públicos.</span>}
-              {!welcomeTargetsLoading && !welcomeTargetsError && welcomeTargets.length === 0 && <span className="mt-1 block text-xs text-muted-foreground">No hay elementos públicos disponibles.</span>}
+              {welcomeTargetsError && (
+                <span className="mt-1 block text-xs text-destructive">
+                  No se pudieron cargar los elementos públicos.
+                </span>
+              )}
+              {!welcomeTargetsLoading && !welcomeTargetsError && welcomeTargets.length === 0 && (
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  No hay elementos públicos disponibles.
+                </span>
+              )}
             </label>
           )}
-          {welcomeType === "home_media" && <p className="self-end text-xs text-muted-foreground">Usa las casillas "Inicio" de los contenidos almacenados para elegir el contenido actual.</p>}
+          {welcomeType === "home_media" && (
+            <p className="self-end text-xs text-muted-foreground">
+              Usa las casillas "Inicio" de los contenidos almacenados para elegir el contenido
+              actual.
+            </p>
+          )}
         </div>
 
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
@@ -503,7 +756,9 @@ function AdminPage() {
               onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
               className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">Imagen o vídeo de hasta 50 MB.</span>
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">
+              Imagen o vídeo de hasta 50 MB.
+            </span>
           </label>
           <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
             <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
@@ -513,20 +768,90 @@ function AdminPage() {
         {homeMedia && homeMedia.length > 0 && (
           <div className="mt-6 divide-y divide-border rounded-xl border border-border">
             {homeMedia.slice(0, 10).map((media) => (
-              <div key={media.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+              <div
+                key={media.id}
+                className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
+              >
                 <span className="flex min-w-0 items-center gap-2">
-                  {media.media_type === "video" ? <Video className="h-4 w-4 shrink-0 text-primary" /> : <ImageIcon className="h-4 w-4 shrink-0 text-primary" />}
+                  {media.media_type === "video" ? (
+                    <Video className="h-4 w-4 shrink-0 text-primary" />
+                  ) : (
+                    <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
+                  )}
                   <span className="truncate">{new Date(media.created_at).toLocaleString()}</span>
                 </span>
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <span className="flex items-center gap-2">
                     Canales
-                    <label className="flex items-center gap-1"><input type="checkbox" checked={media.display_target === "web" || media.display_target === "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.checked ? (media.display_target === "mobile" ? "both" : "web") : media.display_target === "both" ? "mobile" : "mobile")} /> Web</label>
-                    <label className="flex items-center gap-1"><input type="checkbox" checked={media.display_target === "mobile" || media.display_target === "both"} onChange={(event) => setHomeMediaTarget(media.id, event.target.checked ? (media.display_target === "web" ? "both" : "mobile") : media.display_target === "both" ? "web" : "web")} /> Móvil</label>
+                    <label className="flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={media.display_target === "web" || media.display_target === "both"}
+                        onChange={(event) =>
+                          setHomeMediaTarget(
+                            media.id,
+                            event.target.checked
+                              ? media.display_target === "mobile"
+                                ? "both"
+                                : "web"
+                              : media.display_target === "both"
+                                ? "mobile"
+                                : "mobile",
+                          )
+                        }
+                      />{" "}
+                      Web
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={
+                          media.display_target === "mobile" || media.display_target === "both"
+                        }
+                        onChange={(event) =>
+                          setHomeMediaTarget(
+                            media.id,
+                            event.target.checked
+                              ? media.display_target === "web"
+                                ? "both"
+                                : "mobile"
+                              : media.display_target === "both"
+                                ? "web"
+                                : "web",
+                          )
+                        }
+                      />{" "}
+                      Móvil
+                    </label>
                   </span>
-                  <label className="flex items-center gap-1"><input type="checkbox" checked={media.show_on_home} onChange={(event) => setHomeMediaDestination(media.id, "show_on_home", event.target.checked)} /> Inicio</label>
-                  <label className="flex items-center gap-1"><input type="checkbox" checked={media.show_in_guide} onChange={(event) => setHomeMediaDestination(media.id, "show_in_guide", event.target.checked)} /> Guía</label>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => deleteHomeMedia(media)} aria-label="Borrar contenido" title="Borrar contenido">
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={media.show_on_home}
+                      onChange={(event) =>
+                        setHomeMediaDestination(media.id, "show_on_home", event.target.checked)
+                      }
+                    />{" "}
+                    Inicio
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={media.show_in_guide}
+                      onChange={(event) =>
+                        setHomeMediaDestination(media.id, "show_in_guide", event.target.checked)
+                      }
+                    />{" "}
+                    Guía
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteHomeMedia(media)}
+                    aria-label="Borrar contenido"
+                    title="Borrar contenido"
+                  >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
@@ -534,6 +859,15 @@ function AdminPage() {
             ))}
           </div>
         )}
+
+        <label className="mt-5 flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={Boolean((homeMediaSettings as any)?.icon_menu_pulse)}
+            onChange={(event) => void setIconMenuPulse(event.target.checked)}
+          />
+          Activar efecto cambio de color rotativo en el menú de iconos de la página de inicio
+        </label>
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
@@ -541,16 +875,26 @@ function AdminPage() {
           <Globe2 className="h-5 w-5 text-primary" />
           <div>
             <h2 className="font-display text-xl font-semibold">Parámetros Datos País</h2>
-            <p className="text-sm text-muted-foreground">Configura las figuras que aparecen en la vista Datos, separando web y móvil.</p>
+            <p className="text-sm text-muted-foreground">
+              Configura las figuras que aparecen en la vista Datos, separando web y móvil.
+            </p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-6 text-sm">
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={homeMediaSettings?.show_country_figures_web !== false} onChange={(event) => void setCountryFigureVisibility("web", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={homeMediaSettings?.show_country_figures_web !== false}
+              onChange={(event) => void setCountryFigureVisibility("web", event.target.checked)}
+            />
             Mostrar figuras en datos · Web
           </label>
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={homeMediaSettings?.show_country_figures_mobile !== false} onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={homeMediaSettings?.show_country_figures_mobile !== false}
+              onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)}
+            />
             Mostrar figuras en datos · Móvil
           </label>
         </div>
@@ -565,8 +909,11 @@ function AdminPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {(countrySources ?? []).map(({ key, country }) => {
-                const settings = ((homeMediaSettings as any)?.country_figure_icons ?? {}) as CountryFigureSettings;
-                const values = Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] ?? [] : countryFigureValues(country);
+                const settings = ((homeMediaSettings as any)?.country_figure_icons ??
+                  {}) as CountryFigureSettings;
+                const values = Object.prototype.hasOwnProperty.call(settings, key)
+                  ? (settings[key] ?? [])
+                  : countryFigureValues(country);
                 return (
                   <tr key={key}>
                     <td className="p-3 font-medium">{country}</td>
@@ -574,19 +921,31 @@ function AdminPage() {
                       <td className="p-3" key={slot}>
                         <select
                           value={values[slot] ?? ""}
-                          onChange={(event) => void setCountryFigureIcon(country, slot as 0 | 1, event.target.value)}
+                          onChange={(event) =>
+                            void setCountryFigureIcon(country, slot as 0 | 1, event.target.value)
+                          }
                           className="w-full rounded-md border border-input bg-background px-3 py-2 text-2xl"
                           aria-label={`${country}: icono ${slot + 1}`}
                         >
                           <option value="">Ninguno</option>
-                          {COUNTRY_FIGURE_OPTIONS.map((icon) => <option key={icon} value={icon}>{icon}</option>)}
+                          {COUNTRY_FIGURE_OPTIONS.map((icon) => (
+                            <option key={icon} value={icon}>
+                              {icon}
+                            </option>
+                          ))}
                         </select>
                       </td>
                     ))}
                   </tr>
                 );
               })}
-              {(!countrySources || countrySources.length === 0) && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">No hay países registrados en viajes o ciudades.</td></tr>}
+              {(!countrySources || countrySources.length === 0) && (
+                <tr>
+                  <td colSpan={3} className="p-4 text-center text-muted-foreground">
+                    No hay países registrados en viajes o ciudades.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -594,16 +953,32 @@ function AdminPage() {
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div>
-          <h2 className="font-display text-xl font-semibold">Contenido multimedia de los lugares</h2>
-          <p className="text-sm text-muted-foreground">Controla qué contenido asociado a cada lugar aparece en sus cuadros.</p>
+          <h2 className="font-display text-xl font-semibold">
+            Contenido multimedia de los lugares
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Controla qué contenido asociado a cada lugar aparece en sus cuadros.
+          </p>
         </div>
         <div className="mt-4 flex flex-wrap gap-6 text-sm">
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={(homeMediaSettings as any)?.show_place_photos !== false} onChange={(event) => void setPlaceMediaVisibility("show_place_photos", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={(homeMediaSettings as any)?.show_place_photos !== false}
+              onChange={(event) =>
+                void setPlaceMediaVisibility("show_place_photos", event.target.checked)
+              }
+            />
             Mostrar fotografías de lugar
           </label>
           <label className="inline-flex items-center gap-2">
-            <input type="checkbox" checked={(homeMediaSettings as any)?.show_place_posts !== false} onChange={(event) => void setPlaceMediaVisibility("show_place_posts", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={(homeMediaSettings as any)?.show_place_posts !== false}
+              onChange={(event) =>
+                void setPlaceMediaVisibility("show_place_posts", event.target.checked)
+              }
+            />
             Mostrar post de lugar
           </label>
         </div>
