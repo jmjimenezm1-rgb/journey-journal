@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, LocateFixed, MapPin, Moon, Navigation, Search, Sun, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { WorldCityDialog } from "@/components/world/WorldCityDialog";
+import { hasMapsKey, loadMaps } from "@/lib/gmaps";
 import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
 import globe3 from "@/assets/world/world-3.png";
@@ -27,6 +28,31 @@ type LocationPoint = {
 };
 
 type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string };
+type GoogleLocationSuggestion = { description: string; placeId: string };
+type GooglePrediction = { description: string; place_id: string };
+type GoogleAddressComponent = { long_name?: string; types?: string[] };
+type GoogleGeocodeResult = {
+  address_components?: GoogleAddressComponent[];
+  geometry?: { location?: { lat: () => number; lng: () => number } };
+};
+type GoogleMapsApi = {
+  maps: {
+    places: {
+      AutocompleteService: new () => {
+        getPlacePredictions: (
+          request: { input: string; types: string[] },
+          callback: (predictions: GooglePrediction[] | null, status: string) => void,
+        ) => void;
+      };
+    };
+    Geocoder: new () => {
+      geocode: (
+        request: { placeId: string },
+        callback: (results: GoogleGeocodeResult[], status: string) => void,
+      ) => void;
+    };
+  };
+};
 type TripRow = {
   id: string;
   name: string;
@@ -144,21 +170,85 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
 
 const globeFrameCalibrations: GlobeFrameCalibration[] = [
   // Calibrado con Madrid, París, Roma y El Cairo sobre world-1.png.
-  { index: 0, centerLng: 10, centerLat: 18, scaleX: 54.1, scaleY: 55.3, offsetX: -3.0, offsetY: -3.9 },
+  {
+    index: 0,
+    centerLng: 10,
+    centerLat: 18,
+    scaleX: 54.1,
+    scaleY: 55.3,
+    offsetX: -3.0,
+    offsetY: -3.9,
+  },
   // Calibrado con Madrid, París, Roma, El Cairo, Moscú, Dubái y Mumbai sobre world-2.png.
-  { index: 1, centerLng: 52.8, centerLat: 11.6, scaleX: 52.75, scaleY: 52.69, offsetX: -1.25, offsetY: 4.6 },
+  {
+    index: 1,
+    centerLng: 52.8,
+    centerLat: 11.6,
+    scaleX: 52.75,
+    scaleY: 52.69,
+    offsetX: -1.25,
+    offsetY: 4.6,
+  },
   // Calibrado con El Cairo, Moscú, Dubái, Mumbai, Bangkok y Manila sobre world-3.png.
-  { index: 2, centerLng: 72, centerLat: 21, scaleX: 61.9, scaleY: 51.3, offsetX: -7.6, offsetY: -1.7 },
+  {
+    index: 2,
+    centerLng: 72,
+    centerLat: 21,
+    scaleX: 61.9,
+    scaleY: 51.3,
+    offsetX: -7.6,
+    offsetY: -1.7,
+  },
   // Calibrado con Dubái, Mumbai, Bangkok, Chiang Rai, Manila y Sídney sobre world-4.png.
-  { index: 3, centerLng: 103, centerLat: 7, scaleX: 51.3, scaleY: 43.9, offsetX: -1.2, offsetY: 4.2 },
+  {
+    index: 3,
+    centerLng: 103,
+    centerLat: 7,
+    scaleX: 51.3,
+    scaleY: 43.9,
+    offsetX: -1.2,
+    offsetY: 4.2,
+  },
   // Calibrado con Dubái, Mumbai, Bangkok, Tokio y Sídney sobre world-5.png.
-  { index: 4, centerLng: 131.9, centerLat: -3.2, scaleX: 50.06, scaleY: 51.47, offsetX: 0.03, offsetY: 6.39 },
+  {
+    index: 4,
+    centerLng: 131.9,
+    centerLat: -3.2,
+    scaleX: 50.06,
+    scaleY: 51.47,
+    offsetX: 0.03,
+    offsetY: 6.39,
+  },
   // Calibrado con Ciudad de México, Miami, Cartagena de Indias y São Paulo sobre world-6.png.
-  { index: 5, centerLng: -102.6, centerLat: 18, scaleX: 67.49, scaleY: 48.48, offsetX: -7.97, offsetY: -6.9 },
+  {
+    index: 5,
+    centerLng: -102.6,
+    centerLat: 18,
+    scaleX: 67.49,
+    scaleY: 48.48,
+    offsetX: -7.97,
+    offsetY: -6.9,
+  },
   // Calibrado con Ciudad de México, Miami, Cartagena, São Paulo y Madrid sobre world-7.png.
-  { index: 6, centerLng: -74, centerLat: 15, scaleX: 52.9, scaleY: 47.6, offsetX: 2.7, offsetY: 0.4 },
+  {
+    index: 6,
+    centerLng: -74,
+    centerLat: 15,
+    scaleX: 52.9,
+    scaleY: 47.6,
+    offsetX: 2.7,
+    offsetY: 0.4,
+  },
   // Calibrado con Ciudad de México, Miami, Cartagena, São Paulo y Madrid sobre world-8.png.
-  { index: 7, centerLng: -64, centerLat: 19, scaleX: 63, scaleY: 53.7, offsetX: -2.3, offsetY: -0.7 },
+  {
+    index: 7,
+    centerLng: -64,
+    centerLat: 19,
+    scaleX: 63,
+    scaleY: 53.7,
+    offsetX: -2.3,
+    offsetY: -0.7,
+  },
 ];
 
 function globeFrame(centerLng: number) {
@@ -173,7 +263,10 @@ function globeFrame(centerLng: number) {
 }
 
 function globeFrameFromIndex(index: number) {
-  return globeFrameCalibrations[((index % globeFrameCalibrations.length) + globeFrameCalibrations.length) % globeFrameCalibrations.length];
+  return globeFrameCalibrations[
+    ((index % globeFrameCalibrations.length) + globeFrameCalibrations.length) %
+      globeFrameCalibrations.length
+  ];
 }
 
 function WorldGlobe({
@@ -323,6 +416,12 @@ export function WorldScreen() {
   const [origin, setOrigin] = useState<LocationPoint | null>(null);
   const [destination, setDestination] = useState<LocationPoint | null>(null);
   const [locationStatus, setLocationStatus] = useState("");
+  const [registeredCitiesOnly, setRegisteredCitiesOnly] = useState(true);
+  const [googleSuggestions, setGoogleSuggestions] = useState<GoogleLocationSuggestion[]>([]);
+  const [activeLocationField, setActiveLocationField] = useState<"origin" | "destination" | null>(
+    null,
+  );
+  const googleSearchRequest = useRef(0);
   const [autoFrame, setAutoFrame] = useState(0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [cityDialogId, setCityDialogId] = useState<string | null>(null);
@@ -333,7 +432,7 @@ export function WorldScreen() {
   const { data: cities = [] } = useQuery<CityRow[]>({
     queryKey: ["world-cities", userId],
     queryFn: async () => {
-      const rows: any[] = [];
+      const rows: CityRow[] = [];
       for (let from = 0; ; from += 1000) {
         let q = supabase
           .from("cities")
@@ -411,7 +510,9 @@ export function WorldScreen() {
   const sky = hasManualLocation
     ? skyMode(destination?.lng ?? origin?.lng ?? 0)
     : (["day", "sunset", "night", "sunrise"] as const)[autoFrame % 4];
-  const centerLng = hasManualLocation ? (destination?.lng ?? origin?.lng ?? 0) : autoFrameDetails.centerLng;
+  const centerLng = hasManualLocation
+    ? (destination?.lng ?? origin?.lng ?? 0)
+    : autoFrameDetails.centerLng;
   const spotlight = sortedCities[spotlightIndex] ?? null;
   const skyImage =
     sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
@@ -424,6 +525,87 @@ export function WorldScreen() {
     const point = resolveText(cities, text);
     setPoint(point);
     setLocationStatus(point ? "" : text ? "Selecciona una ubicación de la lista" : "");
+  };
+  const searchGoogleLocations = async (text: string, field: "origin" | "destination") => {
+    setActiveLocationField(field);
+    setGoogleSuggestions([]);
+    const requestId = ++googleSearchRequest.current;
+    if (!text.trim()) return;
+    if (!hasMapsKey) {
+      setLocationStatus(
+        "No hay una clave de Google Maps disponible para buscar ubicaciones externas",
+      );
+      return;
+    }
+    try {
+      await loadMaps();
+      const googleMaps = (window as unknown as { google: GoogleMapsApi }).google.maps;
+      const service = new googleMaps.places.AutocompleteService();
+      service.getPlacePredictions(
+        { input: text, types: ["geocode", "establishment"] },
+        (predictions: GooglePrediction[] | null, status: string) => {
+          if (requestId !== googleSearchRequest.current) return;
+          if (status !== "OK" || !predictions) {
+            setGoogleSuggestions([]);
+            return;
+          }
+          setGoogleSuggestions(
+            predictions.slice(0, 6).map((prediction) => ({
+              description: prediction.description,
+              placeId: prediction.place_id,
+            })),
+          );
+        },
+      );
+    } catch {
+      setLocationStatus("No se pudo cargar la búsqueda de Google Maps");
+    }
+  };
+  const selectGoogleLocation = async (
+    suggestion: GoogleLocationSuggestion,
+    field: "origin" | "destination",
+  ) => {
+    try {
+      await loadMaps();
+      const googleMaps = (window as unknown as { google: GoogleMapsApi }).google.maps;
+      const geocoder = new googleMaps.Geocoder();
+      geocoder.geocode(
+        { placeId: suggestion.placeId },
+        (results: GoogleGeocodeResult[], status: string) => {
+          const result = results?.[0];
+          if (status !== "OK" || !result?.geometry?.location) {
+            setLocationStatus("No se pudo recuperar la ubicación seleccionada");
+            return;
+          }
+          const components = result.address_components ?? [];
+          const component = (type: string) =>
+            components.find((item) => item.types?.includes(type))?.long_name ?? "";
+          const point: LocationPoint = {
+            city:
+              component("locality") ||
+              component("postal_town") ||
+              component("administrative_area_level_2") ||
+              suggestion.description.split(",")[0],
+            country: component("country"),
+            lat: result.geometry.location.lat(),
+            lng: result.geometry.location.lng(),
+          };
+          const label = formatLocation(point);
+          if (field === "origin") {
+            setOrigin(point);
+            setOriginText(label);
+          } else {
+            setDestination(point);
+            setDestinationText(label);
+          }
+          setGoogleSuggestions([]);
+          setActiveLocationField(null);
+          setLocationStatus("");
+        },
+      );
+    } catch {
+      setLocationStatus("No se pudo recuperar la ubicación seleccionada");
+    }
   };
   const useCurrentLocation = () => {
     if (!navigator.geolocation) {
@@ -538,6 +720,20 @@ export function WorldScreen() {
             </div>
           </div>
           <aside className="order-1 space-y-2.5 lg:order-2">
+            <label className="flex items-center gap-2 px-1 text-xs text-white/75">
+              <input
+                type="checkbox"
+                checked={registeredCitiesOnly}
+                onChange={(event) => {
+                  setRegisteredCitiesOnly(event.target.checked);
+                  setGoogleSuggestions([]);
+                  setActiveLocationField(null);
+                  setLocationStatus("");
+                }}
+                className="h-4 w-4 accent-cyan-400"
+              />
+              Solo ciudades registradas
+            </label>
             <div className="rounded-3xl border border-white/20 bg-black/15 p-3 backdrop-blur-md">
               <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
                 Dónde estás
@@ -546,8 +742,16 @@ export function WorldScreen() {
                 <MapPin className="h-4 w-4 text-emerald-300" />
                 <input
                   value={originText}
-                  onChange={(e) => applyText(e.target.value, setOriginText, setOrigin)}
-                  list="world-city-options"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (registeredCitiesOnly) applyText(value, setOriginText, setOrigin);
+                    else {
+                      setOriginText(value);
+                      setOrigin(null);
+                      void searchGoogleLocations(value, "origin");
+                    }
+                  }}
+                  list={registeredCitiesOnly ? "world-city-options" : undefined}
                   placeholder="Ciudad, país"
                   className="min-w-0 flex-1 bg-transparent py-2 text-base text-white outline-none placeholder:text-white/45 sm:text-sm"
                 />
@@ -560,6 +764,22 @@ export function WorldScreen() {
                   <LocateFixed className="h-4 w-4" />
                 </button>
               </div>
+              {!registeredCitiesOnly &&
+                activeLocationField === "origin" &&
+                googleSuggestions.length > 0 && (
+                  <div className="mt-1 overflow-hidden rounded-xl border border-white/15 bg-slate-950/90">
+                    {googleSuggestions.map((suggestion) => (
+                      <button
+                        key={suggestion.placeId}
+                        type="button"
+                        onClick={() => void selectGoogleLocation(suggestion, "origin")}
+                        className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
+                      >
+                        {suggestion.description}
+                      </button>
+                    ))}
+                  </div>
+                )}
               <p className="mt-1 text-[11px] leading-snug text-white/50">
                 {locationStatus || "Puedes cambiar el punto de partida cuando quieras."}
               </p>
@@ -572,8 +792,16 @@ export function WorldScreen() {
                 <Search className="h-4 w-4 text-rose-300" />
                 <input
                   value={destinationText}
-                  onChange={(e) => applyText(e.target.value, setDestinationText, setDestination)}
-                  list="world-city-options"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (registeredCitiesOnly) applyText(value, setDestinationText, setDestination);
+                    else {
+                      setDestinationText(value);
+                      setDestination(null);
+                      void searchGoogleLocations(value, "destination");
+                    }
+                  }}
+                  list={registeredCitiesOnly ? "world-city-options" : undefined}
                   placeholder="Busca una ciudad"
                   className="min-w-0 flex-1 bg-transparent py-2 text-base text-white outline-none placeholder:text-white/45 sm:text-sm"
                 />
@@ -589,6 +817,22 @@ export function WorldScreen() {
                   </button>
                 )}
               </div>
+              {!registeredCitiesOnly &&
+                activeLocationField === "destination" &&
+                googleSuggestions.length > 0 && (
+                  <div className="mt-1 overflow-hidden rounded-xl border border-white/15 bg-slate-950/90">
+                    {googleSuggestions.map((suggestion) => (
+                      <button
+                        key={suggestion.placeId}
+                        type="button"
+                        onClick={() => void selectGoogleLocation(suggestion, "destination")}
+                        className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
+                      >
+                        {suggestion.description}
+                      </button>
+                    ))}
+                  </div>
+                )}
               <datalist id="world-city-options">
                 {cities.map((city) => (
                   <option key={city.id} value={formatLocation(city)} />
@@ -604,7 +848,9 @@ export function WorldScreen() {
         cityId={cityDialogId ?? ""}
         publicMode={!userId}
         open={Boolean(cityDialogId)}
-        onOpenChange={(open) => { if (!open) setCityDialogId(null); }}
+        onOpenChange={(open) => {
+          if (!open) setCityDialogId(null);
+        }}
         onOpenCity={() => {
           const point = cities.find((city) => city.id === cityDialogId);
           if (point) openCityPage(point);
