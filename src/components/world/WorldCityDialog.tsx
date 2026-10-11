@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, MapPin, Navigation } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
 import { hasMapsKey, loadMaps } from "@/lib/gmaps";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type WorldCityDialogProps = {
@@ -37,8 +38,8 @@ function CityMaps({ city }: { city: any }) {
       if (cancelled || !countryRef.current || !cityRef.current) return;
       const g = (window as any).google;
       const center = { lat: Number(city.lat), lng: Number(city.lng) };
-      const countryMap = new g.maps.Map(countryRef.current, { zoom: 4, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
-      const cityMap = new g.maps.Map(cityRef.current, { zoom: 5, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      const countryMap = new g.maps.Map(countryRef.current, { zoom: 3, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      const cityMap = new g.maps.Map(cityRef.current, { zoom: 4, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       const response = await fetch(GEOJSON_URL);
       if (!response.ok || cancelled) return;
       const geojson = await response.json();
@@ -55,7 +56,18 @@ function CityMaps({ city }: { city: any }) {
     return () => { cancelled = true; };
   }, [city]);
   if (!hasMapsKey) return <div className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">Mapa no disponible.</div>;
-  return <div className="grid gap-4 sm:grid-cols-2"><div className="h-64 overflow-hidden rounded-2xl border border-border" ref={countryRef} /><div className="h-64 overflow-hidden rounded-2xl border border-border" ref={cityRef} /></div>;
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <div className="rotate-1 bg-white p-3 shadow-[0_8px_18px_rgba(30,55,55,0.16)]">
+        <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">País en el Mundo</p>
+        <div className="h-64 overflow-hidden border border-border" ref={countryRef} />
+      </div>
+      <div className="-rotate-1 bg-white p-3 shadow-[0_8px_18px_rgba(30,55,55,0.16)]">
+        <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Ciudad en el País</p>
+        <div className="h-64 overflow-hidden border border-border" ref={cityRef} />
+      </div>
+    </div>
+  );
 }
 
 export function WorldCityDialog({
@@ -66,6 +78,7 @@ export function WorldCityDialog({
   onOpenCity,
   onOpenTrip,
 }: WorldCityDialogProps) {
+  const [mediaOpen, setMediaOpen] = useState(false);
   const { data: city, isLoading } = useQuery({
     queryKey: ["world-city-detail", cityId, publicMode],
     enabled: open,
@@ -131,12 +144,13 @@ export function WorldCityDialog({
             </div>
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,.95fr)] lg:items-start">
               <div>
-                <div className="overflow-hidden rounded-2xl border border-border bg-secondary">
+                <button type="button" onClick={() => cover?.storage_path && setMediaOpen(true)} className="block w-full overflow-hidden rounded-2xl border border-border bg-secondary text-left shadow-soft focus:outline-none focus:ring-2 focus:ring-ring">
                   <div className="aspect-[16/7]">
                     {cover?.storage_path ? <HeicImage storagePath={cover.storage_path} alt={city.name} className="h-full w-full object-cover" /> : city.cover_url ? <img src={city.cover_url} alt={city.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-muted-foreground">Sin fotografía de portada</div>}
                   </div>
-                </div>
+                </button>
                 <p className="mt-3 text-sm leading-relaxed text-foreground/75">{city.description || "No hay una descripción registrada para esta ciudad."}</p>
+                {cover?.storage_path && <MediaViewerDialog items={[{ id: `city-cover-${city.id}`, kind: "photo", storage_path: cover.storage_path, caption: city.name }]} selectedId={`city-cover-${city.id}`} open={mediaOpen} onOpenChange={setMediaOpen} />}
               </div>
               {city.lat != null && city.lng != null && <CityMaps city={city} />}
             </div>
