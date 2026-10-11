@@ -143,7 +143,8 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
 }
 
 const globeFrameCalibrations: GlobeFrameCalibration[] = [
-  { index: 0, centerLng: 10, centerLat: 18, scaleX: 45, scaleY: 43, offsetX: 0, offsetY: 1 },
+  // Calibrado con Madrid, París, Roma y El Cairo sobre world-1.png.
+  { index: 0, centerLng: 10, centerLat: 18, scaleX: 54.1, scaleY: 55.3, offsetX: -3.0, offsetY: -3.9 },
   { index: 1, centerLng: 55, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
   { index: 2, centerLng: 95, centerLat: 14, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
   { index: 3, centerLng: 135, centerLat: 12, scaleX: 45, scaleY: 44, offsetX: 0, offsetY: 0 },
