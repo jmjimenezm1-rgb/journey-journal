@@ -29,12 +29,18 @@ type LocationPoint = {
 };
 
 type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string };
+type CityQueryRow = Omit<CityRow, "city"> & { name: string };
 type GoogleLocationSuggestion = { description: string; placeId: string };
 type GooglePrediction = { description: string; place_id: string };
 type GoogleAddressComponent = { long_name?: string; types?: string[] };
 type GoogleGeocodeResult = {
   address_components?: GoogleAddressComponent[];
   geometry?: { location?: { lat: () => number; lng: () => number } };
+};
+type GooglePlaceDetails = GoogleGeocodeResult & {
+  name?: string;
+  formatted_address?: string;
+  url?: string;
 };
 type GoogleMapsApi = {
   maps: {
@@ -45,12 +51,12 @@ type GoogleMapsApi = {
           callback: (predictions: GooglePrediction[] | null, status: string) => void,
         ) => void;
       };
-    };
-    Geocoder: new () => {
-      geocode: (
-        request: { placeId: string },
-        callback: (results: GoogleGeocodeResult[], status: string) => void,
-      ) => void;
+      PlacesService: new (container: HTMLElement) => {
+        getDetails: (
+          request: { placeId: string; fields: string[] },
+          callback: (place: GooglePlaceDetails | null, status: string) => void,
+        ) => void;
+      };
     };
   };
 };
@@ -433,7 +439,7 @@ export function WorldScreen() {
   const { data: cities = [] } = useQuery<CityRow[]>({
     queryKey: ["world-cities", userId],
     queryFn: async () => {
-      const rows: CityRow[] = [];
+      const rows: CityQueryRow[] = [];
       for (let from = 0; ; from += 1000) {
         let q = supabase
           .from("cities")
@@ -566,14 +572,17 @@ export function WorldScreen() {
     suggestion: GoogleLocationSuggestion,
     field: "origin" | "destination",
   ) => {
+    setLocationStatus("Recuperando la ubicación seleccionada…");
     try {
       await loadMaps();
       const googleMaps = (window as unknown as { google: GoogleMapsApi }).google.maps;
-      const geocoder = new googleMaps.Geocoder();
-      geocoder.geocode(
-        { placeId: suggestion.placeId },
-        (results: GoogleGeocodeResult[], status: string) => {
-          const result = results?.[0];
+      const service = new googleMaps.places.PlacesService(document.createElement("div"));
+      service.getDetails(
+        {
+          placeId: suggestion.placeId,
+          fields: ["name", "formatted_address", "address_components", "geometry", "url"],
+        },
+        (result: GooglePlaceDetails | null, status: string) => {
           if (status !== "OK" || !result?.geometry?.location) {
             setLocationStatus("No se pudo recuperar la ubicación seleccionada");
             return;
@@ -590,9 +599,11 @@ export function WorldScreen() {
             country: component("country"),
             lat: result.geometry.location.lat(),
             lng: result.geometry.location.lng(),
-            googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${result.geometry.location.lat()},${result.geometry.location.lng()}`,
-            )}&query_place_id=${encodeURIComponent(suggestion.placeId)}`,
+            googleMapsUrl:
+              result.url ??
+              `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                `${result.geometry.location.lat()},${result.geometry.location.lng()}`,
+              )}&query_place_id=${encodeURIComponent(suggestion.placeId)}`,
           };
           const label = formatLocation(point);
           if (field === "origin") {
