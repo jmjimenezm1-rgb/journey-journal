@@ -27,16 +27,6 @@ function countryKey(value?: string | null) {
   return aliases[key] ?? key;
 }
 
-function countryRegion(country?: string | null) {
-  const key = countryKey(country);
-  if (["venezuela", "colombia", "ecuador", "peru", "bolivia", "chile", "argentina", "uruguay", "brazil", "paraguay"].includes(key)) return { lat: -8, lng: -62, zoom: 3.4 };
-  if (["mexico", "unitedstatesofamerica", "canada", "guatemala", "nicaragua", "costarica", "panama", "cuba", "dominicanrepublic"].includes(key)) return { lat: 24, lng: -102, zoom: 3.2 };
-  if (["spain", "portugal", "france", "italy", "germany", "unitedkingdom", "ireland", "netherlands", "belgium", "switzerland", "austria", "czechia", "poland"].includes(key)) return { lat: 49, lng: 10, zoom: 3.8 };
-  if (["egypt", "morocco", "southafrica"].includes(key)) return { lat: 15, lng: 20, zoom: 3.2 };
-  if (["india", "thailand", "philippines", "indonesia", "malaysia", "singapore", "japan", "china", "southkorea"].includes(key)) return { lat: 20, lng: 105, zoom: 3.2 };
-  return { lat: 20, lng: 0, zoom: 2.2 };
-}
-
 function CityMaps({ city }: { city: any }) {
   const countryRef = useRef<HTMLDivElement>(null);
   const cityRef = useRef<HTMLDivElement>(null);
@@ -46,9 +36,9 @@ function CityMaps({ city }: { city: any }) {
     void loadMaps().then(async () => {
       if (cancelled || !countryRef.current || !cityRef.current) return;
       const g = (window as any).google;
-      const region = countryRegion(city.country);
-      const countryMap = new g.maps.Map(countryRef.current, { zoom: region.zoom, center: { lat: region.lat, lng: region.lng }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
-      const cityMap = new g.maps.Map(cityRef.current, { zoom: 11, center: { lat: Number(city.lat), lng: Number(city.lng) }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      const center = { lat: Number(city.lat), lng: Number(city.lng) };
+      const countryMap = new g.maps.Map(countryRef.current, { zoom: 4, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+      const cityMap = new g.maps.Map(cityRef.current, { zoom: 5, center, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       const response = await fetch(GEOJSON_URL);
       if (!response.ok || cancelled) return;
       const geojson = await response.json();
