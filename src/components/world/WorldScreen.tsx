@@ -287,9 +287,18 @@ function WorldGlobe({
             type="button"
             title={`Ciudad: ${formatLocation(spotlight)}`}
             onClick={() => onOpenCity(spotlight)}
-            className="absolute z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_5px_rgba(253,224,71,.22),0_0_22px_8px_rgba(253,224,71,.95)] animate-pulse"
+            className="group absolute z-10 h-9 min-w-9 -translate-x-1/2 -translate-y-1/2"
             style={{ left: spotlightPosition.left, top: spotlightPosition.top }}
-          />
+          >
+            <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white shadow-[0_0_18px_7px_rgba(253,224,71,.95)] [clip-path:polygon(50%_0,63%_37%,100%_50%,63%_63%,50%_100%,37%_63%,0_50%,37%_37%)] animate-pulse" />
+            <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse" />
+            <span className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:180ms]" />
+            <span className="absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:360ms]" />
+            <span className="absolute right-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_9px_3px_rgba(253,224,71,.9)] animate-pulse [animation-delay:540ms]" />
+            <span className="absolute left-[calc(100%+0.35rem)] top-1/2 -translate-y-1/2 whitespace-nowrap text-left text-[10px] font-medium leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.9)] sm:text-xs">
+              {spotlight.city}
+            </span>
+          </button>
         )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[-1rem] text-center text-[10px] uppercase tracking-[.18em] text-white/60">
