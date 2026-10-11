@@ -783,8 +783,10 @@ export function WorldScreen() {
                       <button
                         key={suggestion.placeId}
                         type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => void selectGoogleLocation(suggestion, "origin")}
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          void selectGoogleLocation(suggestion, "origin");
+                        }}
                         className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
                       >
                         {suggestion.description}
@@ -838,8 +840,10 @@ export function WorldScreen() {
                       <button
                         key={suggestion.placeId}
                         type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => void selectGoogleLocation(suggestion, "destination")}
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          void selectGoogleLocation(suggestion, "destination");
+                        }}
                         className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
                       >
                         {suggestion.description}
