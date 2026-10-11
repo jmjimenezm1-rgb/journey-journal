@@ -507,7 +507,8 @@ export function WorldScreen() {
         .from("places")
         .select("id,name,city_id,relevance,rating,visibility")
         .eq("city_id", destinationCity!.id)
-        .eq("relevance", "imprescindible");
+        .eq("relevance", "imprescindible")
+        .eq("rating", 5);
       if (userId) q = q.eq("user_id", userId);
       else q = q.eq("visibility", "public");
       return ((await q.order("rating", { ascending: false }).order("name")).data ??
