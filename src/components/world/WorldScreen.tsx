@@ -792,24 +792,26 @@ export function WorldScreen() {
               {!registeredCitiesOnly &&
                 activeLocationField === "origin" &&
                 googleSuggestions.length > 0 && (
-                  <select
-                    defaultValue=""
-                    aria-label="Selecciona una ubicación de Google Maps para el origen"
-                    onChange={(event) => {
-                      const suggestion = googleSuggestions.find(
-                        (item) => item.placeId === event.target.value,
-                      );
-                      if (suggestion) void selectGoogleLocation(suggestion, "origin");
-                    }}
-                    className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-xs text-white outline-none"
+                  <div
+                    role="listbox"
+                    aria-label="Ubicaciones de Google Maps para el origen"
+                    className="mt-1 overflow-hidden rounded-xl border border-white/15 bg-slate-950/95 shadow-xl"
                   >
-                    <option value="">Selecciona una ubicación de Google Maps</option>
                     {googleSuggestions.map((suggestion) => (
-                      <option key={suggestion.placeId} value={suggestion.placeId}>
+                      <button
+                        key={suggestion.placeId}
+                        type="button"
+                        role="option"
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          void selectGoogleLocation(suggestion, "origin");
+                        }}
+                        className="block w-full px-3 py-2 text-left text-xs text-white/90 hover:bg-white/10"
+                      >
                         {suggestion.description}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 )}
               <p className="mt-1 text-[11px] leading-snug text-white/50">
                 {locationStatus || "Puedes cambiar el punto de partida cuando quieras."}
@@ -852,24 +854,26 @@ export function WorldScreen() {
               {!registeredCitiesOnly &&
                 activeLocationField === "destination" &&
                 googleSuggestions.length > 0 && (
-                  <select
-                    defaultValue=""
-                    aria-label="Selecciona una ubicación de Google Maps para el destino"
-                    onChange={(event) => {
-                      const suggestion = googleSuggestions.find(
-                        (item) => item.placeId === event.target.value,
-                      );
-                      if (suggestion) void selectGoogleLocation(suggestion, "destination");
-                    }}
-                    className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-xs text-white outline-none"
+                  <div
+                    role="listbox"
+                    aria-label="Ubicaciones de Google Maps para el destino"
+                    className="mt-1 overflow-hidden rounded-xl border border-white/15 bg-slate-950/95 shadow-xl"
                   >
-                    <option value="">Selecciona una ubicación de Google Maps</option>
                     {googleSuggestions.map((suggestion) => (
-                      <option key={suggestion.placeId} value={suggestion.placeId}>
+                      <button
+                        key={suggestion.placeId}
+                        type="button"
+                        role="option"
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          void selectGoogleLocation(suggestion, "destination");
+                        }}
+                        className="block w-full px-3 py-2 text-left text-xs text-white/90 hover:bg-white/10"
+                      >
                         {suggestion.description}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 )}
               <datalist id="world-city-options">
                 {cities.map((city) => (
