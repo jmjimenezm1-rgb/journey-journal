@@ -6,17 +6,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { WorldCityDialog } from "@/components/world/WorldCityDialog";
 import globe1 from "@/assets/world/world-1.png";
-import globe2 from "@/assets/world/world-2.png";
-import globe3 from "@/assets/world/world-3.png";
-import globe4 from "@/assets/world/world-4.png";
-import globe5 from "@/assets/world/world-5.png";
 import globe6 from "@/assets/world/world-6.png";
 import globe7 from "@/assets/world/world-7.png";
 import globe8 from "@/assets/world/world-8.png";
 import globe9 from "@/assets/world/world-9.png";
-import globe10 from "@/assets/world/world-10.png";
 import globe11 from "@/assets/world/world-11.png";
-import globe12 from "@/assets/world/world-12.png";
+import globeIntermediate1 from "@/assets/world/world-intermediate-1.png";
+import globeIntermediate2 from "@/assets/world/world-intermediate-2.png";
+import globeIntermediate3 from "@/assets/world/world-intermediate-3.png";
+import globeIntermediate4 from "@/assets/world/world-intermediate-4.png";
+import globeIntermediate5 from "@/assets/world/world-intermediate-5.png";
+import globeIntermediate6 from "@/assets/world/world-intermediate-6.png";
 import skyDay from "@/assets/world/sky-day.png";
 import skyNight from "@/assets/world/sky-night.png";
 import skySunset from "@/assets/world/sky-sunset.png";
@@ -189,26 +189,26 @@ function distanceInKm(from: LocationPoint | null, to: LocationPoint | null) {
 }
 
 function globeFrame(centerLng: number) {
-  if (centerLng < -45) return { index: 1, centerLng: -80, centerLat: 12 };
+  if (centerLng < -45) return { index: 7, centerLng: -80, centerLat: 12 };
   if (centerLng < 45) return { index: 0, centerLng: 10, centerLat: 0 };
-  if (centerLng < 135) return { index: 2, centerLng: 105, centerLat: 15 };
-  return { index: 3, centerLng: 10, centerLat: 0 };
+  if (centerLng < 135) return { index: 4, centerLng: 105, centerLat: 15 };
+  return { index: 5, centerLng: 165, centerLat: 12 };
 }
 
 function globeFrameFromIndex(index: number) {
   const frames = [
     { index: 0, centerLng: 10, centerLat: 0 },
-    { index: 1, centerLng: 58, centerLat: 12 },
-    { index: 2, centerLng: 100, centerLat: 15 },
-    { index: 3, centerLng: 135, centerLat: 14 },
-    { index: 4, centerLng: 165, centerLat: 12 },
-    { index: 5, centerLng: -175, centerLat: 12 },
-    { index: 6, centerLng: -125, centerLat: 10 },
-    { index: 7, centerLng: -80, centerLat: 12 },
-    { index: 8, centerLng: -48, centerLat: 8 },
-    { index: 9, centerLng: 22, centerLat: 8 },
-    { index: 10, centerLng: 10, centerLat: 0 },
-    { index: 11, centerLng: 10, centerLat: 0 },
+    { index: 1, centerLng: 35, centerLat: 8 },
+    { index: 2, centerLng: 58, centerLat: 12 },
+    { index: 3, centerLng: 80, centerLat: 14 },
+    { index: 4, centerLng: 105, centerLat: 15 },
+    { index: 5, centerLng: 135, centerLat: 14 },
+    { index: 6, centerLng: 165, centerLat: 12 },
+    { index: 7, centerLng: -175, centerLat: 12 },
+    { index: 8, centerLng: -125, centerLat: 10 },
+    { index: 9, centerLng: -95, centerLat: 12 },
+    { index: 10, centerLng: -48, centerLat: 8 },
+    { index: 11, centerLng: 20, centerLat: 8 },
   ];
   return frames[((index % frames.length) + frames.length) % frames.length];
 }
@@ -228,7 +228,7 @@ function WorldGlobe({
   spotlight: LocationPoint | null;
   onOpenCity: (point: LocationPoint) => void;
 }) {
-  const globeFrames = [globe1, globe6, globe3, globe9, globe10, globe11, globe8, globe2, globe7, globe12, globe5, globe4];
+  const globeFrames = [globe1, globeIntermediate1, globe6, globeIntermediate2, globe9, globeIntermediate3, globe11, globeIntermediate4, globe8, globeIntermediate5, globe7, globeIntermediate6];
   const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
   const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
