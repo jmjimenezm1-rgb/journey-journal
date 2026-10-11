@@ -9,6 +9,14 @@ import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
 import globe3 from "@/assets/world/world-3.png";
 import globe4 from "@/assets/world/world-4.png";
+import globe5 from "@/assets/world/world-5.png";
+import globe6 from "@/assets/world/world-6.png";
+import globe7 from "@/assets/world/world-7.png";
+import globe8 from "@/assets/world/world-8.png";
+import globe9 from "@/assets/world/world-9.png";
+import globe10 from "@/assets/world/world-10.png";
+import globe11 from "@/assets/world/world-11.png";
+import globe12 from "@/assets/world/world-12.png";
 import skyDay from "@/assets/world/sky-day.png";
 import skyNight from "@/assets/world/sky-night.png";
 import skySunset from "@/assets/world/sky-sunset.png";
@@ -190,9 +198,17 @@ function globeFrame(centerLng: number) {
 function globeFrameFromIndex(index: number) {
   const frames = [
     { index: 0, centerLng: 10, centerLat: 0 },
-    { index: 1, centerLng: -80, centerLat: 12 },
-    { index: 2, centerLng: 105, centerLat: 15 },
-    { index: 3, centerLng: 10, centerLat: 0 },
+    { index: 1, centerLng: -12, centerLat: 4 },
+    { index: 2, centerLng: -42, centerLat: 8 },
+    { index: 3, centerLng: -78, centerLat: 12 },
+    { index: 4, centerLng: -125, centerLat: 10 },
+    { index: 5, centerLng: 170, centerLat: 12 },
+    { index: 6, centerLng: 132, centerLat: 15 },
+    { index: 7, centerLng: 105, centerLat: 15 },
+    { index: 8, centerLng: 72, centerLat: 14 },
+    { index: 9, centerLng: 42, centerLat: 12 },
+    { index: 10, centerLng: 20, centerLat: 8 },
+    { index: 11, centerLng: 10, centerLat: 0 },
   ];
   return frames[((index % frames.length) + frames.length) % frames.length];
 }
@@ -212,7 +228,7 @@ function WorldGlobe({
   spotlight: LocationPoint | null;
   onOpenCity: (point: LocationPoint) => void;
 }) {
-  const globeFrames = [globe1, globe2, globe3, globe4];
+  const globeFrames = [globe1, globe2, globe3, globe4, globe5, globe6, globe7, globe8, globe9, globe10, globe11, globe12];
   const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
   const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
@@ -380,7 +396,7 @@ export function WorldScreen() {
   const hasManualLocation = Boolean(origin || destination);
   useEffect(() => {
     if (hasManualLocation) return;
-    const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 4), 3200);
+    const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 12), 3200);
     return () => window.clearInterval(timer);
   }, [hasManualLocation]);
   useEffect(() => {
@@ -433,7 +449,7 @@ export function WorldScreen() {
   const autoFrameDetails = globeFrameFromIndex(autoFrame);
   const sky = hasManualLocation
     ? skyMode(destination?.lng ?? origin?.lng ?? 0)
-    : (["day", "sunset", "night", "sunrise"] as const)[autoFrame];
+    : (["day", "sunset", "night", "sunrise"] as const)[autoFrame % 4];
   const centerLng = hasManualLocation ? (destination?.lng ?? origin?.lng ?? 0) : autoFrameDetails.centerLng;
   const spotlight = sortedCities[spotlightIndex] ?? null;
   const skyImage =
