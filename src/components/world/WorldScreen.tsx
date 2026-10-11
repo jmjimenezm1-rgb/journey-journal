@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WorldCityDialog } from "@/components/world/WorldCityDialog";
 import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
 import globe3 from "@/assets/world/world-3.png";
@@ -186,21 +187,36 @@ function globeFrame(centerLng: number) {
   return { index: 3, centerLng: 10, centerLat: 0 };
 }
 
+function globeFrameFromIndex(index: number) {
+  const frames = [
+    { index: 0, centerLng: 10, centerLat: 0 },
+    { index: 1, centerLng: -80, centerLat: 12 },
+    { index: 2, centerLng: 105, centerLat: 15 },
+    { index: 3, centerLng: 10, centerLat: 0 },
+  ];
+  return frames[((index % frames.length) + frames.length) % frames.length];
+}
+
 function WorldGlobe({
   origin,
   destination,
   centerLng,
+  frameIndex,
+  spotlight,
   onOpenCity,
 }: {
   origin: LocationPoint | null;
   destination: LocationPoint | null;
   centerLng: number;
+  frameIndex?: number;
+  spotlight: LocationPoint | null;
   onOpenCity: (point: LocationPoint) => void;
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4];
-  const frame = globeFrame(centerLng);
+  const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
   const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
+  const spotlightPosition = markerPosition(spotlight, frame.centerLng, frame.centerLat);
   const distance = distanceInKm(origin, destination);
   return (
     <div className="relative mx-auto aspect-square w-[min(82vw,440px)] min-w-[260px] max-w-[440px] lg:w-[min(48vw,560px)] lg:max-w-[560px]">
@@ -266,6 +282,15 @@ function WorldGlobe({
             <Navigation className="h-4 w-4 rotate-45 text-rose-950" />
           </button>
         )}
+        {spotlightPosition && !spotlightPosition.hidden && spotlight && (
+          <button
+            type="button"
+            title={`Ciudad: ${formatLocation(spotlight)}`}
+            onClick={() => onOpenCity(spotlight)}
+            className="absolute z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_5px_rgba(253,224,71,.22),0_0_22px_8px_rgba(253,224,71,.95)] animate-pulse"
+            style={{ left: spotlightPosition.left, top: spotlightPosition.top }}
+          />
+        )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-[-1rem] text-center text-[10px] uppercase tracking-[.18em] text-white/60">
         Oeste · este · norte · sur
@@ -310,6 +335,9 @@ export function WorldScreen() {
   const [origin, setOrigin] = useState<LocationPoint | null>(null);
   const [destination, setDestination] = useState<LocationPoint | null>(null);
   const [locationStatus, setLocationStatus] = useState("");
+  const [autoFrame, setAutoFrame] = useState(0);
+  const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [cityDialogId, setCityDialogId] = useState<string | null>(null);
 
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
@@ -317,48 +345,43 @@ export function WorldScreen() {
   const { data: cities = [] } = useQuery<CityRow[]>({
     queryKey: ["world-cities", userId],
     queryFn: async () => {
-      let q = supabase
-        .from("cities")
-        .select("id,name,country,lat,lng,user_id,visibility")
-        .not("lat", "is", null)
-        .not("lng", "is", null);
-      if (userId) q = q.eq("user_id", userId);
-      else q = q.eq("visibility", "public");
-      const { data, error } = await q.order("name").limit(2000);
-      if (error) throw error;
-      return (data ?? []).map((row) =>
+      const rows: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        let q = supabase
+          .from("cities")
+          .select("id,name,country,lat,lng,user_id,visibility")
+          .not("lat", "is", null)
+          .not("lng", "is", null);
+        if (userId) q = q.eq("user_id", userId);
+        else q = q.eq("visibility", "public");
+        const { data, error } = await q.order("name").range(from, from + 999);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      return rows.map((row) =>
         correctKnownCoordinates({ ...row, city: row.name } as CityRow),
       );
     },
   });
-  const { data: profile } = useQuery({
-    queryKey: ["world-profile", userId],
-    enabled: !!userId,
-    queryFn: async () =>
-      (
-        await supabase
-          .from("profiles")
-          .select("residence_city,residence_country")
-          .eq("id", userId!)
-          .maybeSingle()
-      ).data,
-  });
+  const sortedCities = useMemo(
+    () => [...cities].sort((a, b) => normalize(a.city).localeCompare(normalize(b.city), "es")),
+    [cities],
+  );
+  const hasManualLocation = Boolean(origin || destination);
   useEffect(() => {
-    if (origin || cities.length === 0) return;
-    const fallback = profile?.residence_city
-      ? cities.find(
-          (city) =>
-            normalize(city.city) === normalize(String(profile.residence_city)) &&
-            normalize(city.country) === normalize(String(profile.residence_country ?? "")),
-        )
-      : null;
-    if (fallback) {
-      setOrigin(fallback);
-      setOriginText(formatLocation(fallback));
-      return;
-    }
-    setLocationStatus("Indica una ciudad o permite usar tu ubicación");
-  }, [cities, profile, origin]);
+    if (hasManualLocation) return;
+    const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 4), 3200);
+    return () => window.clearInterval(timer);
+  }, [hasManualLocation]);
+  useEffect(() => {
+    if (!sortedCities.length) return;
+    const timer = window.setInterval(
+      () => setSpotlightIndex((current) => (current + 1) % sortedCities.length),
+      1800,
+    );
+    return () => window.clearInterval(timer);
+  }, [sortedCities.length]);
   const destinationCity = useMemo(
     () => (destination?.id ? cities.find((city) => city.id === destination.id) : null),
     [cities, destination],
@@ -398,8 +421,12 @@ export function WorldScreen() {
         []) as PlaceRow[];
     },
   });
-  const sky = skyMode(destination?.lng ?? origin?.lng ?? 0);
-  const centerLng = destination?.lng ?? origin?.lng ?? 0;
+  const autoFrameDetails = globeFrameFromIndex(autoFrame);
+  const sky = hasManualLocation
+    ? skyMode(destination?.lng ?? origin?.lng ?? 0)
+    : (["day", "sunset", "night", "sunrise"] as const)[autoFrame];
+  const centerLng = hasManualLocation ? (destination?.lng ?? origin?.lng ?? 0) : autoFrameDetails.centerLng;
+  const spotlight = sortedCities[spotlightIndex] ?? null;
   const skyImage =
     sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
   const applyText = (
@@ -434,6 +461,9 @@ export function WorldScreen() {
     );
   };
   const openCity = (point: LocationPoint) => {
+    if (point.id) setCityDialogId(point.id);
+  };
+  const openCityPage = (point: LocationPoint) => {
     if (!point.id) return;
     void navigate({
       to: userId ? "/cities/$id" : "/explore/cities/$id",
@@ -460,7 +490,7 @@ export function WorldScreen() {
         icon={<MapPin className="h-4 w-4" />}
         label="Ciudad"
         value="Ver la ciudad"
-        onClick={() => openCity(destinationCity)}
+        onClick={() => openCityPage(destinationCity)}
       />
       {tripLinks.length > 0 &&
         tripLinks.map((trip) => (
@@ -513,6 +543,8 @@ export function WorldScreen() {
               origin={origin}
               destination={destination}
               centerLng={centerLng}
+              frameIndex={hasManualLocation ? undefined : autoFrame}
+              spotlight={spotlight}
               onOpenCity={openCity}
             />
             <div className="mt-9 text-center text-xs text-white/65">
@@ -582,6 +614,17 @@ export function WorldScreen() {
         </section>
         <div className="mt-4 lg:hidden">{destinationResults}</div>
       </div>
+      <WorldCityDialog
+        cityId={cityDialogId ?? ""}
+        publicMode={!userId}
+        open={Boolean(cityDialogId)}
+        onOpenChange={(open) => { if (!open) setCityDialogId(null); }}
+        onOpenCity={() => {
+          const point = cities.find((city) => city.id === cityDialogId);
+          if (point) openCityPage(point);
+        }}
+        onOpenTrip={openTrip}
+      />
     </main>
   );
 }
