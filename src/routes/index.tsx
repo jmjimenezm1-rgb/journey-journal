@@ -1,8 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, MapPin, Globe2, Plane, Landmark, UserRound, BookOpen, Maximize2, Minimize2, X, Satellite } from "lucide-react";
+import {
+  Camera,
+  MapPin,
+  Globe2,
+  Plane,
+  Landmark,
+  UserRound,
+  BookOpen,
+  Maximize2,
+  Minimize2,
+  X,
+  Satellite,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import heroImg from "@/assets/hero-travel.jpg"; 
+import heroImg from "@/assets/hero-travel.jpg";
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
@@ -10,7 +22,13 @@ import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
 import bgPlaces from "@/assets/lugares.jpg";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
@@ -21,9 +39,17 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Tu diario de viajes" },
-      { name: "description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
+      {
+        name: "description",
+        content:
+          "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes.",
+      },
       { property: "og:title", content: "Tu diario de viajes" },
-      { property: "og:description", content: "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes." },
+      {
+        property: "og:description",
+        content:
+          "Organiza países, ciudades, rutas y miles de fotografías en una biblioteca de tus viajes.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -59,7 +85,9 @@ function Index() {
         .limit(2);
       if (error) throw error;
       const items = data ?? [];
-      const matching = items.filter((item) => item.display_target === displayTarget || item.display_target === "both");
+      const matching = items.filter(
+        (item) => item.display_target === displayTarget || item.display_target === "both",
+      );
       return matching[0] ?? (items.length === 1 ? items[0] : null);
     },
   });
@@ -68,7 +96,9 @@ function Index() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("home_media_settings")
-        .select("button_pulse,welcome_button_label,welcome_content_type,welcome_content_id")
+        .select(
+          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id",
+        )
         .eq("id", true)
         .maybeSingle();
       if (error) throw error;
@@ -78,34 +108,106 @@ function Index() {
   const homeMediaUrl = homeMedia
     ? supabase.storage.from("home-media").getPublicUrl(homeMedia.storage_path).data.publicUrl
     : null;
-  const welcomeType = (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
+  const welcomeType =
+    (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
   const { data: selectedWelcomeItem } = useQuery<any>({
     queryKey: ["home-welcome-content", welcomeType, homeMediaSettings?.welcome_content_id],
     enabled: welcomeType !== "home_media" && Boolean(homeMediaSettings?.welcome_content_id),
     queryFn: async () => {
       const contentId = homeMediaSettings?.welcome_content_id;
       if (!contentId) return null;
-      if (welcomeType === "trip") return (await supabase.from("trips").select("id,name,description,countries").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
-      if (welcomeType === "city") return (await supabase.from("cities").select("id,name,country,description").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
-    if (welcomeType === "place") return (await supabase.from("places").select("id,name,description,city_id,google_maps_url").eq("id", contentId).eq("visibility", "public").eq("relevance", "imprescindible").eq("rating", 5).maybeSingle()).data;
-      if (welcomeType === "photo") return (await supabase.from("photos").select("id,storage_path,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
-      if (welcomeType === "instagram") return (await supabase.from("instagram_embeds").select("id,url,caption,city_name,site_name").eq("id", contentId).eq("visibility", "public").maybeSingle()).data;
+      if (welcomeType === "trip")
+        return (
+          await supabase
+            .from("trips")
+            .select("id,name,description,countries")
+            .eq("id", contentId)
+            .eq("visibility", "public")
+            .maybeSingle()
+        ).data;
+      if (welcomeType === "city")
+        return (
+          await supabase
+            .from("cities")
+            .select("id,name,country,description")
+            .eq("id", contentId)
+            .eq("visibility", "public")
+            .maybeSingle()
+        ).data;
+      if (welcomeType === "place")
+        return (
+          await supabase
+            .from("places")
+            .select("id,name,description,city_id,google_maps_url")
+            .eq("id", contentId)
+            .eq("visibility", "public")
+            .eq("relevance", "imprescindible")
+            .eq("rating", 5)
+            .maybeSingle()
+        ).data;
+      if (welcomeType === "photo")
+        return (
+          await supabase
+            .from("photos")
+            .select("id,storage_path,caption,city_name,site_name")
+            .eq("id", contentId)
+            .eq("visibility", "public")
+            .maybeSingle()
+        ).data;
+      if (welcomeType === "instagram")
+        return (
+          await supabase
+            .from("instagram_embeds")
+            .select("id,url,caption,city_name,site_name")
+            .eq("id", contentId)
+            .eq("visibility", "public")
+            .maybeSingle()
+        ).data;
       return null;
     },
   });
-  const welcomeAvailable = welcomeType === "home_media"
-    ? Boolean(homeMedia && homeMediaUrl)
-    : Boolean(selectedWelcomeItem);
+  const welcomeAvailable =
+    welcomeType === "home_media"
+      ? Boolean(homeMedia && homeMediaUrl)
+      : Boolean(selectedWelcomeItem);
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide-public", displayTarget],
     queryFn: async () => {
-      const { data, error } = await supabase.from("home_media").select("id,storage_path,media_type,display_target,created_at").eq("show_in_guide", true).order("created_at", { ascending: false }).limit(2);
+      const { data, error } = await supabase
+        .from("home_media")
+        .select("id,storage_path,media_type,display_target,created_at")
+        .eq("show_in_guide", true)
+        .order("created_at", { ascending: false })
+        .limit(2);
       if (error) throw error;
       const items = data ?? [];
-      return items.filter((item) => item.display_target === displayTarget || item.display_target === "both")[0] ?? (items.length === 1 ? items[0] : null);
+      return (
+        items.filter(
+          (item) => item.display_target === displayTarget || item.display_target === "both",
+        )[0] ?? (items.length === 1 ? items[0] : null)
+      );
     },
   });
-  const guideMediaUrl = guideMedia ? supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl : null;
+  const guideMediaUrl = guideMedia
+    ? supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl
+    : null;
+  const quickAccessItems = [
+    { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
+    { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
+    { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
+    { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
+    { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
+    { icon: UserRound, label: "Perfil público", to: "/explore/profile" as const },
+    { icon: Satellite, label: "Mi mundo", to: "/world" as const },
+  ];
+  const [activeQuickAccessIndex, setActiveQuickAccessIndex] = useState(0);
+  useEffect(() => {
+    if (!homeMediaSettings?.icon_menu_pulse) return;
+    const timer = window.setInterval(() => {
+      setActiveQuickAccessIndex((current) => (current + 1) % quickAccessItems.length);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [homeMediaSettings?.icon_menu_pulse, quickAccessItems.length]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -135,38 +237,63 @@ function Index() {
         <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
         <div className="relative z-10 container mx-auto flex h-full flex-col justify-start px-6 pb-24 pt-28 md:justify-end md:pb-32 md:pt-0">
           <div className="mb-4 flex min-w-0 max-w-full items-center gap-2 rounded-full border border-cream/30 bg-white/5 px-3 py-1 text-cream/90 backdrop-blur sm:w-fit sm:gap-3 sm:px-4">
-            <span className="min-w-0 shrink truncate text-[10px] uppercase tracking-[0.14em] sm:text-xs sm:tracking-[0.2em]">Diario de viajes<span className="hidden sm:inline"> · Edición 2026</span></span>
-            <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Accesos rápidos">
-              {[
-                { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
-                { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
-                { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
-                { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
-                { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
-                { icon: UserRound, label: "Perfil público", to: "/explore/profile" as const },
-                { icon: Satellite, label: "Mi mundo", to: "/world" as const },
-              ].map(({ icon: Icon, label, to }) => (
-                <Link key={label} to={to} aria-label={label} title={label} className="inline-flex h-7 w-7 items-center justify-center rounded-full text-cream/85 transition hover:bg-white/15 hover:text-accent sm:h-8 sm:w-8">
-                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </Link>
-              ))}
-            </nav>
+            <span className="min-w-0 shrink truncate text-[10px] uppercase tracking-[0.14em] sm:text-xs sm:tracking-[0.2em]">
+              Diario de viajes<span className="hidden sm:inline"> · Edición 2026</span>
+            </span>
+            <div className="relative">
+              {homeMediaSettings?.icon_menu_pulse && (
+                <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
+                  {quickAccessItems[activeQuickAccessIndex].label}
+                </span>
+              )}
+              <nav
+                className="flex shrink-0 items-center gap-0.5 sm:gap-1"
+                aria-label="Accesos rápidos"
+              >
+                {quickAccessItems.map(({ icon: Icon, label, to }, index) => (
+                  <Link
+                    key={label}
+                    to={to}
+                    aria-label={label}
+                    title={label}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex ? "text-red-500" : "text-cream/85 hover:bg-white/15 hover:text-accent"}`}
+                  >
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  </Link>
+                ))}
+              </nav>
+            </div>
           </div>
           <h1 className="font-display text-5xl font-bold leading-[1.05] text-cream md:text-7xl lg:text-[5.5rem] max-w-4xl">
             Cada viaje merece <span className="italic text-accent">ser contado</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/85">
-            He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está aquí,
-            porque si se sabe mirar, en todos los sitios hay cosas hermosas.
+            He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está
+            aquí, porque si se sabe mirar, en todos los sitios hay cosas hermosas.
           </p>
           <div className="mt-10 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:items-center">
             <Button asChild size="lg" className="w-full text-base shadow-warm md:w-auto">
-              <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
+              <Link to="/login" search={{ mode: "signup" }}>
+                Crear mi diario
+              </Link>
             </Button>
-            <Button type="button" variant="outline" size="lg" disabled={!guideMediaUrl} onClick={() => setGuideOpen(true)} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={!guideMediaUrl}
+              onClick={() => setGuideOpen(true)}
+              className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto"
+            >
               <BookOpen className="h-4 w-4" /> Qu&#xE9; te espera aqu&#xED;
             </Button>
-            <Button type="button" variant="outline" size="lg" onClick={scrollToMapamundi} className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={scrollToMapamundi}
+              className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto"
+            >
               <Globe2 className="h-4 w-4" /> Lo publicado por otros viajeros
             </Button>
             {welcomeAvailable && (
@@ -176,14 +303,34 @@ function Index() {
                 size="lg"
                 onClick={() => {
                   setMediaButtonRipple((current) => current + 1);
-                  if (welcomeType === "trip" && selectedWelcomeItem) return void navigate({ to: "/explore/trips/$id", params: { id: selectedWelcomeItem.id } });
-                  if (welcomeType === "city" && selectedWelcomeItem) return void navigate({ to: "/explore/cities/$id", params: { id: selectedWelcomeItem.id }, search: { placeId: undefined } });
-                  if (welcomeType === "place" && selectedWelcomeItem) return void navigate({ to: "/explore/essential-places", search: { placeId: selectedWelcomeItem.id, cityId: selectedWelcomeItem.city_id } });
+                  if (welcomeType === "trip" && selectedWelcomeItem)
+                    return void navigate({
+                      to: "/explore/trips/$id",
+                      params: { id: selectedWelcomeItem.id },
+                    });
+                  if (welcomeType === "city" && selectedWelcomeItem)
+                    return void navigate({
+                      to: "/explore/cities/$id",
+                      params: { id: selectedWelcomeItem.id },
+                      search: { placeId: undefined },
+                    });
+                  if (welcomeType === "place" && selectedWelcomeItem)
+                    return void navigate({
+                      to: "/explore/essential-places",
+                      search: {
+                        placeId: selectedWelcomeItem.id,
+                        cityId: selectedWelcomeItem.city_id,
+                      },
+                    });
                   setMediaMaximized(false);
                   setMediaOpen(true);
                 }}
                 className="relative w-full overflow-hidden border-cream/40 bg-white/5 text-cream shadow-[0_0_0_rgba(255,214,140,0)] transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-cream hover:brightness-125 active:translate-y-0 active:scale-[0.99] md:w-auto"
-                style={{ animation: homeMediaSettings?.button_pulse ? "home-button-red-pulse 2.8s ease-in-out infinite" : "home-button-glow 3s ease-in-out infinite" }}
+                style={{
+                  animation: homeMediaSettings?.button_pulse
+                    ? "home-button-red-pulse 2.8s ease-in-out infinite"
+                    : "home-button-glow 3s ease-in-out infinite",
+                }}
               >
                 {homeMediaSettings?.welcome_button_label || "Mensaje de bienvenida"}
                 {mediaButtonRipple > 0 && (
@@ -202,12 +349,30 @@ function Index() {
 
       {welcomeAvailable && (
         <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
-          <DialogContent className={mediaMaximized ? "h-screen w-screen max-w-none rounded-none p-4" : "max-w-5xl"}>
+          <DialogContent
+            className={
+              mediaMaximized ? "h-screen w-screen max-w-none rounded-none p-4" : "max-w-5xl"
+            }
+          >
             <DialogHeader className="flex-row items-center justify-between pr-8 text-left">
-              <DialogTitle>{homeMediaSettings?.welcome_button_label || "Mensaje de bienvenida"}</DialogTitle>
+              <DialogTitle>
+                {homeMediaSettings?.welcome_button_label || "Mensaje de bienvenida"}
+              </DialogTitle>
               <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="icon" onClick={() => setMediaMaximized((current) => !current)} aria-label={mediaMaximized ? "Salir de pantalla completa" : "Ver a pantalla completa"}>
-                  {mediaMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setMediaMaximized((current) => !current)}
+                  aria-label={
+                    mediaMaximized ? "Salir de pantalla completa" : "Ver a pantalla completa"
+                  }
+                >
+                  {mediaMaximized ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
                 </Button>
                 <DialogClose asChild>
                   <Button type="button" variant="outline" size="icon" aria-label="Cerrar">
@@ -216,33 +381,84 @@ function Index() {
                 </DialogClose>
               </div>
             </DialogHeader>
-            <div className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}>
-              {welcomeType === "home_media" && homeMedia && homeMediaUrl && homeMedia.media_type === "video" ? (
+            <div
+              className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}
+            >
+              {welcomeType === "home_media" &&
+              homeMedia &&
+              homeMediaUrl &&
+              homeMedia.media_type === "video" ? (
                 <video src={homeMediaUrl} controls autoPlay className="max-h-full max-w-full" />
               ) : welcomeType === "home_media" && homeMediaUrl ? (
-                <img src={homeMediaUrl} alt="Contenido destacado" className="max-h-full max-w-full object-contain" />
+                <img
+                  src={homeMediaUrl}
+                  alt="Contenido destacado"
+                  className="max-h-full max-w-full object-contain"
+                />
               ) : welcomeType === "photo" && selectedWelcomeItem?.storage_path ? (
-                <HeicImage storagePath={selectedWelcomeItem.storage_path} alt={selectedWelcomeItem.caption ?? "Fotografía pública"} className="max-h-full max-w-full object-contain" />
+                <HeicImage
+                  storagePath={selectedWelcomeItem.storage_path}
+                  alt={selectedWelcomeItem.caption ?? "Fotografía pública"}
+                  className="max-h-full max-w-full object-contain"
+                />
               ) : welcomeType === "instagram" && selectedWelcomeItem?.url ? (
-                <iframe src={`${String(selectedWelcomeItem.url).replace(/\/$/, "")}/embed`} title={selectedWelcomeItem.caption ?? "Post de Instagram"} className="h-full min-h-[560px] w-full border-0 bg-white" />
+                <iframe
+                  src={`${String(selectedWelcomeItem.url).replace(/\/$/, "")}/embed`}
+                  title={selectedWelcomeItem.caption ?? "Post de Instagram"}
+                  className="h-full min-h-[560px] w-full border-0 bg-white"
+                />
               ) : welcomeType === "trip" && selectedWelcomeItem ? (
                 <div className="max-w-xl space-y-4 p-8 text-center">
-                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
-                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
-                  <Button asChild><Link to="/explore/trips/$id" params={{ id: selectedWelcomeItem.id }}>Ver viaje</Link></Button>
+                  <h2 className="font-display text-3xl font-semibold">
+                    {selectedWelcomeItem.name}
+                  </h2>
+                  {selectedWelcomeItem.description && (
+                    <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>
+                  )}
+                  <Button asChild>
+                    <Link to="/explore/trips/$id" params={{ id: selectedWelcomeItem.id }}>
+                      Ver viaje
+                    </Link>
+                  </Button>
                 </div>
               ) : welcomeType === "city" && selectedWelcomeItem ? (
                 <div className="max-w-xl space-y-4 p-8 text-center">
-                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
+                  <h2 className="font-display text-3xl font-semibold">
+                    {selectedWelcomeItem.name}
+                  </h2>
                   <p className="text-muted-foreground">{selectedWelcomeItem.country}</p>
-                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
-                  <Button asChild><Link to="/explore/cities/$id" params={{ id: selectedWelcomeItem.id }} search={{ placeId: undefined }}>Ver ciudad</Link></Button>
+                  {selectedWelcomeItem.description && (
+                    <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>
+                  )}
+                  <Button asChild>
+                    <Link
+                      to="/explore/cities/$id"
+                      params={{ id: selectedWelcomeItem.id }}
+                      search={{ placeId: undefined }}
+                    >
+                      Ver ciudad
+                    </Link>
+                  </Button>
                 </div>
               ) : welcomeType === "place" && selectedWelcomeItem ? (
                 <div className="max-w-xl space-y-4 p-8 text-center">
-                  <h2 className="font-display text-3xl font-semibold">{selectedWelcomeItem.name}</h2>
-                  {selectedWelcomeItem.description && <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>}
-                  <Button asChild><Link to="/explore/essential-places" search={{ placeId: selectedWelcomeItem.id, cityId: selectedWelcomeItem.city_id }}>Ver lugar</Link></Button>
+                  <h2 className="font-display text-3xl font-semibold">
+                    {selectedWelcomeItem.name}
+                  </h2>
+                  {selectedWelcomeItem.description && (
+                    <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>
+                  )}
+                  <Button asChild>
+                    <Link
+                      to="/explore/essential-places"
+                      search={{
+                        placeId: selectedWelcomeItem.id,
+                        cityId: selectedWelcomeItem.city_id,
+                      }}
+                    >
+                      Ver lugar
+                    </Link>
+                  </Button>
                 </div>
               ) : (
                 <p className="p-8 text-muted-foreground">No se pudo cargar el contenido.</p>
@@ -255,31 +471,79 @@ function Index() {
       {guideMedia && guideMediaUrl && (
         <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
           <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
-            <DialogHeader><DialogTitle>Gu�a</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Gu�a</DialogTitle>
+            </DialogHeader>
             <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
-              {guideMedia.media_type === "video" ? <video src={guideMediaUrl} controls autoPlay className="max-h-[75vh] max-w-full" /> : <img src={guideMediaUrl} alt="Gu�a" className="max-h-[75vh] max-w-full object-contain" />}
+              {guideMedia.media_type === "video" ? (
+                <video src={guideMediaUrl} controls autoPlay className="max-h-[75vh] max-w-full" />
+              ) : (
+                <img
+                  src={guideMediaUrl}
+                  alt="Gu�a"
+                  className="max-h-[75vh] max-w-full object-contain"
+                />
+              )}
             </div>
           </DialogContent>
         </Dialog>
       )}
 
-      <section id="mapamundi" className="container mx-auto scroll-mt-0 px-6 pb-24 pt-8 md:pb-32 md:pt-10">
+      <section
+        id="mapamundi"
+        className="container mx-auto scroll-mt-0 px-6 pb-24 pt-8 md:pb-32 md:pt-10"
+      >
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">Cuaderno digital de nuestros viajeros</span>
-          <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">Todo lo vivido, en un solo lugar</h2>
+          <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">
+            Cuaderno digital de nuestros viajeros
+          </span>
+          <h2 className="mt-4 font-display text-4xl font-bold md:text-5xl">
+            Todo lo vivido, en un solo lugar
+          </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Olvida las notas dispersas. Todos los viajes, las ciudades y experiencias para volver a vivirlos y compartirlos cuando quieras.
+            Olvida las notas dispersas. Todos los viajes, las ciudades y experiencias para volver a
+            vivirlos y compartirlos cuando quieras.
           </p>
         </div>
         <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
           {[
-            { icon: Globe2, bg: bgMap, title: "Mapamundi", desc: "Visualiza dónde has estado y a dónde quieres ir.", to: "/explore/map" as const},
-            { icon: Plane, bg: bgTrips, title: "Los viajes", desc: "Todas tus aventuras, las que viviste y las que est\u00e1n a punto de llegar.", to: "/explore/trips" as const},
-            { icon: MapPin, bg: bgCities, title: "Las ciudades", desc: "Fichas detalladas con clima, moneda y duración recomendada.", to: "/explore/cities" as const},
-            { icon: Landmark, bg: bgPlaces, title: "Lugares imprescindibles", desc: "Descubre los lugares que no deberías perderte.", to: "/explore/essential-places" as const},
-            { icon: Camera, bg: bgGallery, title: "Las imágenes", desc: "Organiza miles de fotos por viaje, ciudad o categoría.", to: "/explore/gallery" as const},
-           // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
-           ].map((f, index) => (
+            {
+              icon: Globe2,
+              bg: bgMap,
+              title: "Mapamundi",
+              desc: "Visualiza dónde has estado y a dónde quieres ir.",
+              to: "/explore/map" as const,
+            },
+            {
+              icon: Plane,
+              bg: bgTrips,
+              title: "Los viajes",
+              desc: "Todas tus aventuras, las que viviste y las que est\u00e1n a punto de llegar.",
+              to: "/explore/trips" as const,
+            },
+            {
+              icon: MapPin,
+              bg: bgCities,
+              title: "Las ciudades",
+              desc: "Fichas detalladas con clima, moneda y duración recomendada.",
+              to: "/explore/cities" as const,
+            },
+            {
+              icon: Landmark,
+              bg: bgPlaces,
+              title: "Lugares imprescindibles",
+              desc: "Descubre los lugares que no deberías perderte.",
+              to: "/explore/essential-places" as const,
+            },
+            {
+              icon: Camera,
+              bg: bgGallery,
+              title: "Las imágenes",
+              desc: "Organiza miles de fotos por viaje, ciudad o categoría.",
+              to: "/explore/gallery" as const,
+            },
+            // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
+          ].map((f, index) => (
             <Link
               key={f.title}
               to={f.to}
@@ -302,8 +566,12 @@ function Index() {
 
               {/* contenido sobre la imagen (alineado abajo) */}
               <div className="relative z-10 flex h-full flex-col justify-end p-6 text-cream">
-                <h3 className="font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">{f.title}</h3>
-                <p className="mt-2 max-w-[95%] text-sm leading-relaxed text-cream/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">{f.desc}</p>
+                <h3 className="font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                  {f.title}
+                </h3>
+                <p className="mt-2 max-w-[95%] text-sm leading-relaxed text-cream/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                  {f.desc}
+                </p>
               </div>
             </Link>
           ))}
@@ -312,12 +580,16 @@ function Index() {
 
       <section className="border-t border-border bg-secondary/40">
         <div className="container mx-auto flex flex-col items-center gap-6 px-6 py-20 text-center">
-          <h2 className="font-display text-3xl font-bold md:text-4xl max-w-xl">Empieza tu próximo capítulo hoy</h2>
+          <h2 className="font-display text-3xl font-bold md:text-4xl max-w-xl">
+            Empieza tu próximo capítulo hoy
+          </h2>
           <p className="max-w-lg text-muted-foreground">
             Crea una cuenta gratuita y empieza a documentar tus viajes en menos de un minuto.
           </p>
           <Button asChild size="lg" className="shadow-warm">
-            <Link to="/login" search={{ mode: "signup" }}>Crear mi diario</Link>
+            <Link to="/login" search={{ mode: "signup" }}>
+              Crear mi diario
+            </Link>
           </Button>
         </div>
       </section>
