@@ -7,6 +7,7 @@ import { Plane, MapPin, Search } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
+import { norm } from "@/lib/profile-stats";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -91,23 +92,19 @@ function PublicTripsPage() {
       return Number.isNaN(time) ? 0 : time;
     };
 
-    const q = query.trim().toLowerCase();
+    const q = norm(query);
 
     if (q) {
       out = out.filter((t) => {
-        const year = t.start_date
-          ? String(new Date(t.start_date).getFullYear())
-          : "";
+        const year = t.start_date ? String(new Date(t.start_date).getFullYear()) : "";
 
-        const endYear = t.end_date
-          ? String(new Date(t.end_date).getFullYear())
-          : "";
+        const endYear = t.end_date ? String(new Date(t.end_date).getFullYear()) : "";
 
-        const countries = getCountriesText(t).toLowerCase();
-        const status = (STATUS_LABEL[t.status] ?? "").toLowerCase();
+        const countries = norm(getCountriesText(t));
+        const status = norm(STATUS_LABEL[t.status]);
 
         return (
-          (t.name ?? "").toLowerCase().includes(q) ||
+          norm(t.name).includes(q) ||
           countries.includes(q) ||
           status.includes(q) ||
           year.includes(q) ||
@@ -117,12 +114,13 @@ function PublicTripsPage() {
     }
 
     if (sortBy === "status") {
-      return out.slice().sort(
-        (a, b) =>
-          (STATUS_ORDER[a.status] ?? 9) -
-            (STATUS_ORDER[b.status] ?? 9) ||
-          dateKey(b) - dateKey(a)
-      );
+      return out
+        .slice()
+        .sort(
+          (a, b) =>
+            (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) ||
+            dateKey(b) - dateKey(a),
+        );
     }
 
     if (sortBy === "dateAsc") {
@@ -131,11 +129,9 @@ function PublicTripsPage() {
 
     if (sortBy === "countries") {
       return out.slice().sort((a, b) => {
-        const countryCompare = getPrimaryCountry(a).localeCompare(
-          getPrimaryCountry(b),
-          "es",
-          { sensitivity: "base" }
-        );
+        const countryCompare = getPrimaryCountry(a).localeCompare(getPrimaryCountry(b), "es", {
+          sensitivity: "base",
+        });
 
         if (countryCompare !== 0) return countryCompare;
 
@@ -190,9 +186,7 @@ function PublicTripsPage() {
       });
 
       return Array.from(countryMap.entries())
-        .sort(([a], [b]) =>
-          a.localeCompare(b, "es", { sensitivity: "base" })
-        )
+        .sort(([a], [b]) => a.localeCompare(b, "es", { sensitivity: "base" }))
         .map(([country, items]) => ({
           key: country,
           label: country,
@@ -209,9 +203,7 @@ function PublicTripsPage() {
         <SiteHeader />
 
         <div className="container mx-auto px-6 pb-12 pt-28">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
-            Explora
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
 
           <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
             Viajes públicos
@@ -236,10 +228,7 @@ function PublicTripsPage() {
             />
           </div>
 
-          <Select
-            value={sortBy}
-            onValueChange={(v) => setSortBy(v as SortBy)}
-          >
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
             <SelectTrigger className="sm:w-64">
               <SelectValue />
             </SelectTrigger>
@@ -318,9 +307,7 @@ function PublicTripsPage() {
                           )}
                         </div>
 
-                        <h3 className="mt-3 font-display text-xl font-semibold">
-                          {t.name}
-                        </h3>
+                        <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
 
                         {t.countries?.length > 0 && (
                           <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">

@@ -35,12 +35,9 @@ import {
 } from "@/components/ui/select";
 import { HeicImage } from "@/components/HeicImage";
 import { useCityCovers } from "@/lib/covers";
+import { norm } from "@/lib/profile-stats";
 import { toast } from "sonner";
-import {
-  RELEVANCE_VALUES,
-  RELEVANCE_LABEL_SINGULAR,
-  groupByRelevance,
-} from "@/lib/relevance";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
 import type { PlaceSuggestion } from "@/lib/places.functions";
 import { exportCitiesToExcel, importCitiesFromExcel } from "@/lib/city-excel";
@@ -130,7 +127,7 @@ function CitiesPage() {
 
     if (excelRef.current) excelRef.current.value = "";
   };
-  
+
   const { data: cities } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
@@ -147,24 +144,33 @@ function CitiesPage() {
         .eq("grantee_user_id", user.id);
       if (accessError) throw accessError;
       const sharedIds = (accessRows ?? []).map((row) => row.resource_id);
-      const visibilityFilter = [`user_id.eq.${user.id}`, ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : [])].join(",");
-      
+      const visibilityFilter = [
+        `user_id.eq.${user.id}`,
+        ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : []),
+      ].join(",");
+
       const { data, error } = await supabase
         .from("cities")
         .select("*")
         .or(visibilityFilter)
-      //si quieron mostrar las ciudades propias y las públicas incluir
-      //.or(`user_id.eq.${user.id},visibility.eq.public`)
+        //si quieron mostrar las ciudades propias y las públicas incluir
+        //.or(`user_id.eq.${user.id},visibility.eq.public`)
         .order("name");
-
 
       if (error) throw error;
 
       const rows = data ?? [];
-      const ownNames = new Set(rows.filter((row: any) => row.user_id === user.id).map((row: any) => normalizeCityName(row.name)));
+      const ownNames = new Set(
+        rows
+          .filter((row: any) => row.user_id === user.id)
+          .map((row: any) => normalizeCityName(row.name)),
+      );
       return rows
         .filter((row: any) => row.user_id === user.id || !ownNames.has(normalizeCityName(row.name)))
-        .map((row: any) => ({ ...row, __shared: row.user_id !== user.id && sharedIds.includes(row.id) }));
+        .map((row: any) => ({
+          ...row,
+          __shared: row.user_id !== user.id && sharedIds.includes(row.id),
+        }));
     },
   });
 
@@ -199,22 +205,17 @@ function CitiesPage() {
   const visible = useMemo(() => {
     let out = (cities ?? []) as any[];
 
-    const q = query.trim().toLowerCase();
+    const q = norm(query);
 
     if (q) {
       out = out.filter((c) => {
         const years = (cityYears?.[c.id] ?? []).join(" ");
 
-        return (
-          (c.name ?? "").toLowerCase().includes(q) ||
-          (c.country ?? "").toLowerCase().includes(q) ||
-          years.includes(q)
-        );
+        return norm(c.name).includes(q) || norm(c.country).includes(q) || years.includes(q);
       });
     }
 
-    const yearOf = (c: any) =>
-      Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+    const yearOf = (c: any) => Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
 
     return out.slice().sort((a, b) => {
       if (sortBy === "country") {
@@ -231,8 +232,7 @@ function CitiesPage() {
       if (sortBy === "date") {
         return (
           yearOf(b) - yearOf(a) ||
-          new Date(b.created_at ?? 0).getTime() -
-            new Date(a.created_at ?? 0).getTime() ||
+          new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime() ||
           (a.name ?? "").localeCompare(b.name ?? "", "es", {
             sensitivity: "base",
           })
@@ -246,8 +246,7 @@ function CitiesPage() {
   }, [cities, cityYears, query, sortBy]);
 
   const groups = useMemo(() => {
-    const yearOf = (c: any) =>
-      Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
+    const yearOf = (c: any) => Math.max(0, ...(cityYears?.[c.id] ?? []).map(Number), 0);
 
     if (sortBy === "date") {
       const yearMap = new Map<string, any[]>();
@@ -293,7 +292,7 @@ function CitiesPage() {
         .sort(([a], [b]) =>
           a.localeCompare(b, "es", {
             sensitivity: "base",
-          })
+          }),
         )
         .map(([country, items]) => ({
           key: country,
@@ -354,12 +353,8 @@ function CitiesPage() {
       language: String(fd.get("language") || "").slice(0, 80) || null,
       currency: String(fd.get("currency") || "").slice(0, 40) || null,
       cost_level: String(fd.get("cost_level") || "").slice(0, 40) || null,
-      recommended_days: fd.get("recommended_days")
-        ? Number(fd.get("recommended_days"))
-        : null,
-      visibility: ((fd.get("visibility") as string) || "public") as
-        | "private"
-        | "public",
+      recommended_days: fd.get("recommended_days") ? Number(fd.get("recommended_days")) : null,
+      visibility: ((fd.get("visibility") as string) || "public") as "private" | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
       ...(gPlace
         ? {
@@ -387,9 +382,11 @@ function CitiesPage() {
 
     const matches = (existingCities ?? []).filter((existing: any) => {
       const existingName = normalizeCityName(existing.name);
-      return Boolean(normalizedName && existingName && (
-        existingName.includes(normalizedName) || normalizedName.includes(existingName)
-      ));
+      return Boolean(
+        normalizedName &&
+        existingName &&
+        (existingName.includes(normalizedName) || normalizedName.includes(existingName)),
+      );
     });
 
     if (matches.length > 0) {
@@ -430,9 +427,7 @@ function CitiesPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
-            Destinos
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
           <h1 className="mt-2 font-display text-4xl font-bold">Ciudades</h1>
         </div>
 
@@ -445,11 +440,7 @@ function CitiesPage() {
             onChange={handleImport}
           />
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => excelRef.current?.click()}
-          >
+          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}>
             <FileSpreadsheet className="h-4 w-4" />
             Importar Excel
           </Button>
@@ -469,9 +460,7 @@ function CitiesPage() {
 
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="font-display text-2xl">
-                  Nueva ciudad
-                </DialogTitle>
+                <DialogTitle className="font-display text-2xl">Nueva ciudad</DialogTitle>
               </DialogHeader>
 
               <form onSubmit={handleCreate} className="space-y-4">
@@ -481,12 +470,10 @@ function CitiesPage() {
                   onSelect={(p) => {
                     setGPlace(p);
 
-                    const nameInput = document.getElementById(
-                      "name"
-                    ) as HTMLInputElement | null;
+                    const nameInput = document.getElementById("name") as HTMLInputElement | null;
 
                     const countryInput = document.getElementById(
-                      "country"
+                      "country",
                     ) as HTMLInputElement | null;
 
                     if (nameInput && !nameInput.value) {
@@ -519,7 +506,12 @@ function CitiesPage() {
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                   <div>
                     <Label htmlFor="best_season">Mejor época</Label>
-                    <Input id="best_season" name="best_season" maxLength={80} placeholder="Primavera" />
+                    <Input
+                      id="best_season"
+                      name="best_season"
+                      maxLength={80}
+                      placeholder="Primavera"
+                    />
                   </div>
 
                   <div>
@@ -544,13 +536,24 @@ function CitiesPage() {
 
                   <div>
                     <Label htmlFor="recommended_days">Días recomendados</Label>
-                    <Input id="recommended_days" name="recommended_days" type="number" min="1" max="365" />
+                    <Input
+                      id="recommended_days"
+                      name="recommended_days"
+                      type="number"
+                      min="1"
+                      max="365"
+                    />
                   </div>
                 </div>
 
                 <div>
                   <Label htmlFor="visibility">Visibilidad</Label>
-                  <select id="visibility" name="visibility" defaultValue="public" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <select
+                    id="visibility"
+                    name="visibility"
+                    defaultValue="public"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
                     <option value="private">Privada (solo tú y usuarios invitados)</option>
                     <option value="public">Pública (visible para cualquiera)</option>
                   </select>
@@ -558,14 +561,23 @@ function CitiesPage() {
 
                 <div>
                   <Label htmlFor="relevance">Categoría</Label>
-                  <select id="relevance" name="relevance" defaultValue="otros" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <select
+                    id="relevance"
+                    name="relevance"
+                    defaultValue="otros"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
                     {RELEVANCE_VALUES.map((v) => (
-                      <option key={v} value={v}>{RELEVANCE_LABEL_SINGULAR[v]}</option>
+                      <option key={v} value={v}>
+                        {RELEVANCE_LABEL_SINGULAR[v]}
+                      </option>
                     ))}
                   </select>
                 </div>
 
-                <Button type="submit" className="w-full">Añadir ciudad</Button>
+                <Button type="submit" className="w-full">
+                  Añadir ciudad
+                </Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -577,13 +589,16 @@ function CitiesPage() {
               </DialogHeader>
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Ya existen ciudades con un nombre igual o parcialmente coincidente, sin distinguir acentos:
+                  Ya existen ciudades con un nombre igual o parcialmente coincidente, sin distinguir
+                  acentos:
                 </p>
                 <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-border p-3">
                   {duplicateCities.map((city) => (
                     <div key={city.id} className="rounded-md bg-secondary/50 px-3 py-2 text-sm">
                       <span className="font-medium">{city.name}</span>
-                      {city.country && <span className="text-muted-foreground"> · {city.country}</span>}
+                      {city.country && (
+                        <span className="text-muted-foreground"> · {city.country}</span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -591,14 +606,23 @@ function CitiesPage() {
                   ¿Quieres registrar de todos modos la nueva ciudad?
                 </p>
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                  <Button type="button" variant="outline" onClick={() => {
-                    setDuplicatesOpen(false);
-                    setPendingCityPayload(null);
-                    setDuplicateCities([]);
-                  }}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setDuplicatesOpen(false);
+                      setPendingCityPayload(null);
+                      setDuplicateCities([]);
+                    }}
+                  >
                     Cancelar
                   </Button>
-                  <Button type="button" onClick={() => pendingCityPayload && void createCityAfterConfirmation(pendingCityPayload)}>
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      pendingCityPayload && void createCityAfterConfirmation(pendingCityPayload)
+                    }
+                  >
                     Registrar nueva ciudad
                   </Button>
                 </div>
@@ -612,11 +636,18 @@ function CitiesPage() {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por ciudad, país o año…" className="pl-9" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por ciudad, país o año…"
+            className="pl-9"
+          />
         </div>
 
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as "date" | "country" | "city")}>
-          <SelectTrigger className="sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
 
           <SelectContent>
             <SelectItem value="city">Ordenar por ciudad</SelectItem>
@@ -630,7 +661,9 @@ function CitiesPage() {
         <div className="space-y-10">
           {groups.map((group) => (
             <section key={group.key}>
-              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">{group.label}</h2>
+              <h2 className="mb-4 font-display text-xl font-semibold text-foreground/80">
+                {group.label}
+              </h2>
 
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((c: any) => {
@@ -646,9 +679,17 @@ function CitiesPage() {
                       className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
                       {coverPath ? (
-                        <HeicImage storagePath={coverPath} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        <HeicImage
+                          storagePath={coverPath}
+                          alt={c.name}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
+                        />
                       ) : c.cover_url ? (
-                        <img src={c.cover_url} alt={c.name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />
+                        <img
+                          src={c.cover_url}
+                          alt={c.name}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
+                        />
                       ) : null}
 
                       {hasCover && (
@@ -669,38 +710,63 @@ function CitiesPage() {
 
                       {c.__shared && (
                         <div className="absolute bottom-3 right-3 z-20">
-                          <CopySharedButton kind="city" id={c.id} onCopied={() => qc.invalidateQueries({ queryKey: ["cities"] })} />
+                          <CopySharedButton
+                            kind="city"
+                            id={c.id}
+                            onCopied={() => qc.invalidateQueries({ queryKey: ["cities"] })}
+                          />
                         </div>
                       )}
 
-                      <div className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}>
+                      <div
+                        className={`relative z-10 ${hasCover ? "text-cream drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" : ""}`}
+                      >
                         <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
 
-                        <p className={`mt-0.5 flex items-center gap-1 text-sm ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
-                          <MapPin className="h-3.5 w-3.5" />{c.country}
+                        <p
+                          className={`mt-0.5 flex items-center gap-1 text-sm ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          {c.country}
                         </p>
 
                         {c.description && (
-                          <p className={`mt-3 text-sm line-clamp-3 ${hasCover ? "text-cream/90" : "text-foreground/80"}`}>
+                          <p
+                            className={`mt-3 text-sm line-clamp-3 ${hasCover ? "text-cream/90" : "text-foreground/80"}`}
+                          >
                             {c.description}
                           </p>
                         )}
 
-                        <div className={`mt-4 grid grid-cols-2 gap-2 text-xs ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}>
+                        <div
+                          className={`mt-4 grid grid-cols-2 gap-2 text-xs ${hasCover ? "text-cream/85" : "text-muted-foreground"}`}
+                        >
                           {c.best_season && (
-                            <span className="flex items-center gap-1"><Sun className="h-3 w-3" />{c.best_season}</span>
+                            <span className="flex items-center gap-1">
+                              <Sun className="h-3 w-3" />
+                              {c.best_season}
+                            </span>
                           )}
 
                           {c.currency && (
-                            <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{c.currency}</span>
+                            <span className="flex items-center gap-1">
+                              <Coins className="h-3 w-3" />
+                              {c.currency}
+                            </span>
                           )}
 
                           {c.language && (
-                            <span className="flex items-center gap-1"><Languages className="h-3 w-3" />{c.language}</span>
+                            <span className="flex items-center gap-1">
+                              <Languages className="h-3 w-3" />
+                              {c.language}
+                            </span>
                           )}
 
                           {c.recommended_days && (
-                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{c.recommended_days} días</span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {c.recommended_days} días
+                            </span>
                           )}
                         </div>
                       </div>

@@ -20,27 +20,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Plus,
-  Plane,
-  MapPin,
-  FileSpreadsheet,
-  Download,
-  Search,
-} from "lucide-react";
+import { Plus, Plane, MapPin, FileSpreadsheet, Download, Search } from "lucide-react";
 import { toast } from "sonner";
-import {
-  RELEVANCE_VALUES,
-  RELEVANCE_LABEL_SINGULAR,
-  groupByRelevance,
-} from "@/lib/relevance";
+import { RELEVANCE_VALUES, RELEVANCE_LABEL_SINGULAR, groupByRelevance } from "@/lib/relevance";
 import { exportTripsToExcel, importTripsFromExcel } from "@/lib/trip-excel";
 import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
+import { norm } from "@/lib/profile-stats";
 import { CopySharedButton } from "@/components/CopySharedButton";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
-  validateSearch: (search: Record<string, unknown>): { new?: boolean } => ({ new: search.new === true || search.new === "true" || undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    new: search.new === true || search.new === "true",
+  }),
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
   component: TripsPage,
 });
@@ -64,7 +56,12 @@ const STATUS_ORDER: Record<string, number> = {
 };
 
 function normalizeTripName(value: unknown) {
-  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function TripsPage() {
@@ -72,9 +69,7 @@ function TripsPage() {
   const qc = useQueryClient();
 
   const [open, setOpen] = useState(openNew);
-  const [sortBy, setSortBy] = useState<
-    "date" | "dateAsc" | "status" | "countries"
-  >("date");
+  const [sortBy, setSortBy] = useState<"date" | "dateAsc" | "status" | "countries">("date");
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
 
@@ -121,7 +116,10 @@ function TripsPage() {
         .eq("grantee_user_id", user.id);
       if (accessError) throw accessError;
       const sharedIds = (accessRows ?? []).map((row) => row.resource_id);
-      const visibilityFilter = [`user_id.eq.${user.id}`, ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : [])].join(",");
+      const visibilityFilter = [
+        `user_id.eq.${user.id}`,
+        ...(sharedIds.length ? [`id.in.(${sharedIds.join(",")})`] : []),
+      ].join(",");
 
       const { data, error } = await supabase
         .from("trips")
@@ -132,10 +130,17 @@ function TripsPage() {
       if (error) throw error;
 
       const rows = data ?? [];
-      const ownNames = new Set(rows.filter((row: any) => row.user_id === user.id).map((row: any) => normalizeTripName(row.name)));
+      const ownNames = new Set(
+        rows
+          .filter((row: any) => row.user_id === user.id)
+          .map((row: any) => normalizeTripName(row.name)),
+      );
       return rows
         .filter((row: any) => row.user_id === user.id || !ownNames.has(normalizeTripName(row.name)))
-        .map((row: any) => ({ ...row, __shared: row.user_id !== user.id && sharedIds.includes(row.id) }));
+        .map((row: any) => ({
+          ...row,
+          __shared: row.user_id !== user.id && sharedIds.includes(row.id),
+        }));
     },
   });
 
@@ -168,23 +173,19 @@ function TripsPage() {
       return Number.isNaN(time) ? 0 : time;
     };
 
-    const q = query.trim().toLowerCase();
+    const q = norm(query);
 
     if (q) {
       out = out.filter((t) => {
-        const year = t.start_date
-          ? String(new Date(t.start_date).getFullYear())
-          : "";
+        const year = t.start_date ? String(new Date(t.start_date).getFullYear()) : "";
 
-        const endYear = t.end_date
-          ? String(new Date(t.end_date).getFullYear())
-          : "";
+        const endYear = t.end_date ? String(new Date(t.end_date).getFullYear()) : "";
 
-        const countries = getCountriesText(t).toLowerCase();
-        const status = (STATUS_LABEL[t.status] ?? "").toLowerCase();
+        const countries = norm(getCountriesText(t));
+        const status = norm(STATUS_LABEL[t.status]);
 
         return (
-          (t.name ?? "").toLowerCase().includes(q) ||
+          norm(t.name).includes(q) ||
           countries.includes(q) ||
           status.includes(q) ||
           year.includes(q) ||
@@ -194,12 +195,13 @@ function TripsPage() {
     }
 
     if (sortBy === "status") {
-      return out.slice().sort(
-        (a, b) =>
-          (STATUS_ORDER[a.status] ?? 9) -
-            (STATUS_ORDER[b.status] ?? 9) ||
-          dateKey(b) - dateKey(a)
-      );
+      return out
+        .slice()
+        .sort(
+          (a, b) =>
+            (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) ||
+            dateKey(b) - dateKey(a),
+        );
     }
 
     if (sortBy === "dateAsc") {
@@ -208,11 +210,9 @@ function TripsPage() {
 
     if (sortBy === "countries") {
       return out.slice().sort((a, b) => {
-        const countryCompare = getPrimaryCountry(a).localeCompare(
-          getPrimaryCountry(b),
-          "es",
-          { sensitivity: "base" }
-        );
+        const countryCompare = getPrimaryCountry(a).localeCompare(getPrimaryCountry(b), "es", {
+          sensitivity: "base",
+        });
 
         if (countryCompare !== 0) return countryCompare;
 
@@ -267,9 +267,7 @@ function TripsPage() {
       });
 
       return Array.from(countryMap.entries())
-        .sort(([a], [b]) =>
-          a.localeCompare(b, "es", { sensitivity: "base" })
-        )
+        .sort(([a], [b]) => a.localeCompare(b, "es", { sensitivity: "base" }))
         .map(([country, items]) => ({
           key: country,
           label: country,
@@ -302,27 +300,19 @@ function TripsPage() {
       end_date: (fd.get("end_date") as string) || null,
       description: String(fd.get("description") || "").slice(0, 2000),
       budget: fd.get("budget") ? Number(fd.get("budget")) : null,
-      status: ((fd.get("status") as string) || "planned") as
-        | "planned"
-        | "ongoing"
-        | "finished",
-      visibility: ((fd.get("visibility") as string) || "private") as
-        | "private"
-        | "public",
+      status: ((fd.get("status") as string) || "planned") as "planned" | "ongoing" | "finished",
+      visibility: ((fd.get("visibility") as string) || "private") as "private" | "public",
       relevance: ((fd.get("relevance") as string) || "otros") as any,
     };
 
     (payload as any).veces_visitado =
-      fd.get("veces_visitado") !== null &&
-      String(fd.get("veces_visitado")) !== ""
+      fd.get("veces_visitado") !== null && String(fd.get("veces_visitado")) !== ""
         ? Number(fd.get("veces_visitado"))
         : payload.status === "planned"
           ? 0
           : 1;
 
-    (payload as any).km_avion = fd.get("km_avion")
-      ? Number(fd.get("km_avion"))
-      : 0;
+    (payload as any).km_avion = fd.get("km_avion") ? Number(fd.get("km_avion")) : 0;
 
     const { error } = await supabase.from("trips").insert(payload);
 
@@ -340,12 +330,8 @@ function TripsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
-            Biblioteca
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-bold">
-            Tus viajes
-          </h1>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Biblioteca</p>
+          <h1 className="mt-2 font-display text-4xl font-bold">Tus viajes</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -357,11 +343,7 @@ function TripsPage() {
             onChange={handleImport}
           />
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => excelRef.current?.click()}
-          >
+          <Button size="sm" variant="outline" onClick={() => excelRef.current?.click()}>
             <FileSpreadsheet className="h-4 w-4" />
             Importar Excel
           </Button>
@@ -379,11 +361,9 @@ function TripsPage() {
               </Button>
             </DialogTrigger>
 
-              <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="font-display text-2xl">
-                  Nuevo viaje
-                </DialogTitle>
+                <DialogTitle className="font-display text-2xl">Nuevo viaje</DialogTitle>
               </DialogHeader>
 
               <form onSubmit={handleCreate} className="space-y-4">
@@ -399,9 +379,7 @@ function TripsPage() {
                 </div>
 
                 <div>
-                  <Label htmlFor="countries">
-                    Países separados por coma
-                  </Label>
+                  <Label htmlFor="countries">Países separados por coma</Label>
                   <Input
                     id="countries"
                     name="countries"
@@ -425,13 +403,7 @@ function TripsPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="budget">Presupuesto (€)</Label>
-                    <Input
-                      id="budget"
-                      name="budget"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                    />
+                    <Input id="budget" name="budget" type="number" min="0" step="0.01" />
                   </div>
 
                   <div>
@@ -451,9 +423,7 @@ function TripsPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label htmlFor="veces_visitado">
-                      Veces visitado el país
-                    </Label>
+                    <Label htmlFor="veces_visitado">Veces visitado el país</Label>
                     <Input
                       id="veces_visitado"
                       name="veces_visitado"
@@ -465,9 +435,7 @@ function TripsPage() {
                   </div>
 
                   <div>
-                    <Label htmlFor="km_avion">
-                      Km en avión en el país
-                    </Label>
+                    <Label htmlFor="km_avion">Km en avión en el país</Label>
                     <Input
                       id="km_avion"
                       name="km_avion"
@@ -486,12 +454,8 @@ function TripsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="private">
-                        Privado solo tú y usuarios invitados
-                      </SelectItem>
-                      <SelectItem value="public">
-                        Público visible para cualquiera
-                      </SelectItem>
+                      <SelectItem value="private">Privado solo tú y usuarios invitados</SelectItem>
+                      <SelectItem value="public">Público visible para cualquiera</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -514,12 +478,7 @@ function TripsPage() {
 
                 <div>
                   <Label htmlFor="description">Descripción</Label>
-                  <Textarea
-                    id="description"
-                    name="description"
-                    rows={3}
-                    maxLength={2000}
-                  />
+                  <Textarea id="description" name="description" rows={3} maxLength={2000} />
                 </div>
 
                 <Button type="submit" className="w-full">
@@ -544,30 +503,20 @@ function TripsPage() {
 
         <Select
           value={sortBy}
-          onValueChange={(v) =>
-            setSortBy(v as "date" | "dateAsc" | "status" | "countries")
-          }
+          onValueChange={(v) => setSortBy(v as "date" | "dateAsc" | "status" | "countries")}
         >
           <SelectTrigger className="sm:w-64">
             <SelectValue />
           </SelectTrigger>
 
           <SelectContent>
-            <SelectItem value="date">
-              Ordenar por fecha reciente
-            </SelectItem>
+            <SelectItem value="date">Ordenar por fecha reciente</SelectItem>
 
-            <SelectItem value="dateAsc">
-              Ordenar por fecha creciente
-            </SelectItem>
+            <SelectItem value="dateAsc">Ordenar por fecha creciente</SelectItem>
 
-            <SelectItem value="status">
-              Ordenar por estado del viaje
-            </SelectItem>
+            <SelectItem value="status">Ordenar por estado del viaje</SelectItem>
 
-            <SelectItem value="countries">
-              Ordenar por país
-            </SelectItem>
+            <SelectItem value="countries">Ordenar por país</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -627,7 +576,11 @@ function TripsPage() {
 
                       {t.__shared && (
                         <div className="absolute bottom-3 right-3 z-20">
-                          <CopySharedButton kind="trip" id={t.id} onCopied={() => qc.invalidateQueries({ queryKey: ["trips"] })} />
+                          <CopySharedButton
+                            kind="trip"
+                            id={t.id}
+                            onCopied={() => qc.invalidateQueries({ queryKey: ["trips"] })}
+                          />
                         </div>
                       )}
 
@@ -638,21 +591,20 @@ function TripsPage() {
                           >
                             {STATUS_LABEL[t.status]}
                           </span>
-
                         </div>
 
                         <div className="flex items-end justify-between gap-3">
                           <div className="min-w-0">
-                          <h3 className="font-display text-xl font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                            {t.name}
-                          </h3>
+                            <h3 className="font-display text-xl font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                              {t.name}
+                            </h3>
 
-                          {t.countries?.length > 0 && (
-                            <p className="mt-1 flex items-center gap-1 text-sm text-cream/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                              <MapPin className="h-3.5 w-3.5" />
-                              {t.countries.join(" · ")}
-                            </p>
-                          )}
+                            {t.countries?.length > 0 && (
+                              <p className="mt-1 flex items-center gap-1 text-sm text-cream/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                                <MapPin className="h-3.5 w-3.5" />
+                                {t.countries.join(" · ")}
+                              </p>
+                            )}
                           </div>
 
                           {t.start_date && (

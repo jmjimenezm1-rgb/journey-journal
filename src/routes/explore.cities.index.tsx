@@ -3,17 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
-import {
-  MapPin,
-  Sun,
-  Coins,
-  Languages,
-  Clock,
-  Search,
-} from "lucide-react";
+import { MapPin, Sun, Coins, Languages, Clock, Search } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 import { HeicImage } from "@/components/HeicImage";
 import { useCityCovers } from "@/lib/covers";
+import { norm } from "@/lib/profile-stats";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -53,14 +47,12 @@ function PublicCitiesPage() {
   const visible = useMemo(() => {
     let out = (cities ?? []) as any[];
 
-    const q = query.trim().toLowerCase();
+    const q = norm(query);
 
     if (q) {
       out = out.filter((c) => {
         return (
-          (c.name ?? "").toLowerCase().includes(q) ||
-          (c.country ?? "").toLowerCase().includes(q) ||
-          (c.description ?? "").toLowerCase().includes(q)
+          norm(c.name).includes(q) || norm(c.country).includes(q) || norm(c.description).includes(q)
         );
       });
     }
@@ -68,24 +60,12 @@ function PublicCitiesPage() {
     return out.slice().sort((a, b) => {
       if (sortBy === "country") {
         return (
-          (a.country ?? "").localeCompare(
-            b.country ?? "",
-            "es",
-            { sensitivity: "base" }
-          ) ||
-          (a.name ?? "").localeCompare(
-            b.name ?? "",
-            "es",
-            { sensitivity: "base" }
-          )
+          (a.country ?? "").localeCompare(b.country ?? "", "es", { sensitivity: "base" }) ||
+          (a.name ?? "").localeCompare(b.name ?? "", "es", { sensitivity: "base" })
         );
       }
 
-      return (a.name ?? "").localeCompare(
-        b.name ?? "",
-        "es",
-        { sensitivity: "base" }
-      );
+      return (a.name ?? "").localeCompare(b.name ?? "", "es", { sensitivity: "base" });
     });
   }, [cities, query, sortBy]);
 
@@ -94,8 +74,7 @@ function PublicCitiesPage() {
       const countryMap = new Map<string, any[]>();
 
       visible.forEach((city) => {
-        const country =
-          String(city.country || "").trim() || "Sin país";
+        const country = String(city.country || "").trim() || "Sin país";
 
         if (!countryMap.has(country)) {
           countryMap.set(country, []);
@@ -108,7 +87,7 @@ function PublicCitiesPage() {
         .sort(([a], [b]) =>
           a.localeCompare(b, "es", {
             sensitivity: "base",
-          })
+          }),
         )
         .map(([country, items]) => ({
           key: country,
@@ -126,9 +105,7 @@ function PublicCitiesPage() {
         <SiteHeader />
 
         <div className="container mx-auto px-6 pb-12 pt-28">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
-            Explora
-          </p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
 
           <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
             Ciudades públicas
@@ -153,24 +130,15 @@ function PublicCitiesPage() {
             />
           </div>
 
-          <Select
-            value={sortBy}
-            onValueChange={(v) =>
-              setSortBy(v as "city" | "country")
-            }
-          >
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as "city" | "country")}>
             <SelectTrigger className="sm:w-56">
               <SelectValue />
             </SelectTrigger>
 
             <SelectContent>
-              <SelectItem value="city">
-                Ordenar por ciudad
-              </SelectItem>
+              <SelectItem value="city">Ordenar por ciudad</SelectItem>
 
-              <SelectItem value="country">
-                Ordenar por país
-              </SelectItem>
+              <SelectItem value="country">Ordenar por país</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -227,9 +195,7 @@ function PublicCitiesPage() {
                       <div className="p-6">
                         <div className="flex items-start justify-between">
                           <div>
-                            <h3 className="font-display text-2xl font-semibold">
-                              {c.name}
-                            </h3>
+                            <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
 
                             <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
                               <MapPin className="h-3.5 w-3.5" />
