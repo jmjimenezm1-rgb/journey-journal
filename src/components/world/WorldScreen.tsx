@@ -198,16 +198,16 @@ function globeFrame(centerLng: number) {
 function globeFrameFromIndex(index: number) {
   const frames = [
     { index: 0, centerLng: 10, centerLat: 0 },
-    { index: 1, centerLng: -12, centerLat: 4 },
-    { index: 2, centerLng: -42, centerLat: 8 },
-    { index: 3, centerLng: -78, centerLat: 12 },
-    { index: 4, centerLng: -125, centerLat: 10 },
-    { index: 5, centerLng: 170, centerLat: 12 },
-    { index: 6, centerLng: 132, centerLat: 15 },
-    { index: 7, centerLng: 105, centerLat: 15 },
-    { index: 8, centerLng: 72, centerLat: 14 },
-    { index: 9, centerLng: 42, centerLat: 12 },
-    { index: 10, centerLng: 20, centerLat: 8 },
+    { index: 1, centerLng: 58, centerLat: 12 },
+    { index: 2, centerLng: 100, centerLat: 15 },
+    { index: 3, centerLng: 135, centerLat: 14 },
+    { index: 4, centerLng: 165, centerLat: 12 },
+    { index: 5, centerLng: -175, centerLat: 12 },
+    { index: 6, centerLng: -125, centerLat: 10 },
+    { index: 7, centerLng: -80, centerLat: 12 },
+    { index: 8, centerLng: -48, centerLat: 8 },
+    { index: 9, centerLng: 22, centerLat: 8 },
+    { index: 10, centerLng: 10, centerLat: 0 },
     { index: 11, centerLng: 10, centerLat: 0 },
   ];
   return frames[((index % frames.length) + frames.length) % frames.length];
@@ -228,7 +228,7 @@ function WorldGlobe({
   spotlight: LocationPoint | null;
   onOpenCity: (point: LocationPoint) => void;
 }) {
-  const globeFrames = [globe1, globe2, globe3, globe4, globe5, globe6, globe7, globe8, globe9, globe10, globe11, globe12];
+  const globeFrames = [globe1, globe6, globe3, globe9, globe10, globe11, globe8, globe2, globe7, globe12, globe5, globe4];
   const frame = frameIndex === undefined ? globeFrame(centerLng) : globeFrameFromIndex(frameIndex);
   const originPosition = markerPosition(origin, frame.centerLng, frame.centerLat);
   const destinationPosition = markerPosition(destination, frame.centerLng, frame.centerLat);
