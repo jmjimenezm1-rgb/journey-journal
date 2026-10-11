@@ -432,6 +432,7 @@ export function WorldScreen() {
   const [autoFrame, setAutoFrame] = useState(0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [cityDialogId, setCityDialogId] = useState<string | null>(null);
+  const [externalCityDialog, setExternalCityDialog] = useState<LocationPoint | null>(null);
 
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
@@ -645,11 +646,13 @@ export function WorldScreen() {
   };
   const openCity = (point: LocationPoint) => {
     if (point.id) {
+      setExternalCityDialog(null);
       setCityDialogId(point.id);
       return;
     }
     if (point.googleMapsUrl) {
-      window.open(point.googleMapsUrl, "atlas-google-location", "popup,width=1100,height=800");
+      setCityDialogId(null);
+      setExternalCityDialog(point);
     }
   };
   const openCityPage = (point: LocationPoint) => {
@@ -881,10 +884,14 @@ export function WorldScreen() {
       </div>
       <WorldCityDialog
         cityId={cityDialogId ?? ""}
+        externalCity={externalCityDialog}
         publicMode={!userId}
-        open={Boolean(cityDialogId)}
+        open={Boolean(cityDialogId || externalCityDialog)}
         onOpenChange={(open) => {
-          if (!open) setCityDialogId(null);
+          if (!open) {
+            setCityDialogId(null);
+            setExternalCityDialog(null);
+          }
         }}
         onOpenCity={() => {
           const point = cities.find((city) => city.id === cityDialogId);
