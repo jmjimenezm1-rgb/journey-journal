@@ -15,11 +15,18 @@ export const Route = createFileRoute("/explore/map")({
   component: PublicMapPage,
 });
 
-const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
-const TRACKING_ID = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
+const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as
+  | string
+  | undefined;
+const TRACKING_ID = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as
+  | string
+  | undefined;
 
 function isTouchMapDevice() {
-  return typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+  return (
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0)
+  );
 }
 
 let mapsLoader: Promise<void> | null = null;
@@ -60,7 +67,9 @@ function PublicMapPage() {
     queryKey: ["public-trip-city-ids", tripFilter],
     enabled: !!tripFilter,
     queryFn: async () =>
-      (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map((r: any) => r.city_id) ?? [],
+      (await supabase.from("trip_cities").select("city_id").eq("trip_id", tripFilter!)).data?.map(
+        (r: any) => r.city_id,
+      ) ?? [],
   });
 
   const { data: cities } = useQuery({
@@ -113,11 +122,19 @@ function PublicMapPage() {
         }
         cityPoints.forEach((c: any) => {
           const m = new g.maps.Marker({
-              position: { lat: Number(c.lat), lng: Number(c.lng) },
-              map: mapRef.current,
-              title: `${c.name} · ${c.country}`,
+            position: { lat: Number(c.lat), lng: Number(c.lng) },
+            map: mapRef.current,
+            title: `${c.name} · ${c.country}`,
           });
-          m.addListener("click", () => showMobilePopup(m, `${c.name} · ${c.country}`, () => navigate({ to: "/explore/cities/$id", params: { id: c.id }, search: { placeId: undefined } })));
+          m.addListener("click", () =>
+            showMobilePopup(m, `${c.name} · ${c.country}`, () =>
+              navigate({
+                to: "/explore/cities/$id",
+                params: { id: c.id },
+                search: { placeId: undefined },
+              }),
+            ),
+          );
           markers.push(m);
         });
       })
@@ -132,7 +149,7 @@ function PublicMapPage() {
     <div className="min-h-screen bg-background">
       <div className="bg-ink">
         <SiteHeader />
-        <div className="container mx-auto px-6 pb-12 pt-28">
+        <div className="container mx-auto px-6 pb-8 pt-16">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
           <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
             Mapamundi{tripFilter ? " · viaje" : cityFilter ? " · ciudad" : " público"}
@@ -140,25 +157,52 @@ function PublicMapPage() {
           <p className="mt-3 max-w-2xl text-cream/75">
             <Globe className="inline h-4 w-4" /> {cityPoints.length} ciudades compartidas
             {(tripFilter || cityFilter) && (
-              <> · <a href="/explore/map" className="underline">Ver todo</a></>
+              <>
+                {" "}
+                ·{" "}
+                <a href="/explore/map" className="underline">
+                  Ver todo
+                </a>
+              </>
             )}
           </p>
         </div>
       </div>
-      <main className="container mx-auto px-6 py-12">
-        <div className={isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+      <main className="container mx-auto px-6 py-6">
+        <div
+          className={
+            isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"
+          }
+        >
           <button
             type="button"
             onClick={() => setIsMapFullscreen((value) => !value)}
-            aria-label={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+            aria-label={
+              isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"
+            }
             title={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
             className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring sm:right-6 sm:top-6"
           >
-            {isMapFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+            {isMapFullscreen ? (
+              <Minimize2 className="h-5 w-5" />
+            ) : (
+              <Maximize2 className="h-5 w-5" />
+            )}
           </button>
-          <div ref={containerRef} className={isMapFullscreen ? "h-[calc(100dvh-1rem)] min-h-0 w-full overflow-hidden rounded-xl border border-border bg-secondary shadow-soft sm:h-[calc(100dvh-2rem)]" : "h-[calc(100vh-320px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"} />
+          <div
+            ref={containerRef}
+            className={
+              isMapFullscreen
+                ? "h-[calc(100dvh-1rem)] min-h-0 w-full overflow-hidden rounded-xl border border-border bg-secondary shadow-soft sm:h-[calc(100dvh-2rem)]"
+                : "h-[calc(100vh-320px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"
+            }
+          />
         </div>
-        {!BROWSER_KEY && <p className="mt-4 text-sm text-destructive">Falta la clave del navegador de Google Maps.</p>}
+        {!BROWSER_KEY && (
+          <p className="mt-4 text-sm text-destructive">
+            Falta la clave del navegador de Google Maps.
+          </p>
+        )}
       </main>
     </div>
   );
