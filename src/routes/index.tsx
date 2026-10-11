@@ -35,6 +35,17 @@ import { HeicImage } from "@/components/HeicImage";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
 
+type WelcomeItem = {
+  id: string;
+  name?: string | null;
+  description?: string | null;
+  country?: string | null;
+  city_id?: string | null;
+  storage_path?: string | null;
+  caption?: string | null;
+  url?: string | null;
+};
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -110,7 +121,7 @@ function Index() {
     : null;
   const welcomeType =
     (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ?? "home_media";
-  const { data: selectedWelcomeItem } = useQuery<any>({
+  const { data: selectedWelcomeItem } = useQuery<WelcomeItem | null>({
     queryKey: ["home-welcome-content", welcomeType, homeMediaSettings?.welcome_content_id],
     enabled: welcomeType !== "home_media" && Boolean(homeMediaSettings?.welcome_content_id),
     queryFn: async () => {
@@ -241,11 +252,6 @@ function Index() {
               Diario de viajes<span className="hidden sm:inline"> · Edición 2026</span>
             </span>
             <div className="relative">
-              {homeMediaSettings?.icon_menu_pulse && (
-                <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
-                  {quickAccessItems[activeQuickAccessIndex].label}
-                </span>
-              )}
               <nav
                 className="flex shrink-0 items-center gap-0.5 sm:gap-1"
                 aria-label="Accesos rápidos"
@@ -256,8 +262,13 @@ function Index() {
                     to={to}
                     aria-label={label}
                     title={label}
-                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex ? "text-red-500" : "text-cream/85 hover:bg-white/15 hover:text-accent"}`}
+                    className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex ? "text-red-500" : "text-cream/85 hover:bg-white/15 hover:text-accent"}`}
                   >
+                    {homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex && (
+                      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
+                        {label}
+                      </span>
+                    )}
                     <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </Link>
                 ))}
