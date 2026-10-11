@@ -25,6 +25,7 @@ type LocationPoint = {
   country: string;
   lat: number;
   lng: number;
+  googleMapsUrl?: string;
 };
 
 type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string };
@@ -589,6 +590,9 @@ export function WorldScreen() {
             country: component("country"),
             lat: result.geometry.location.lat(),
             lng: result.geometry.location.lng(),
+            googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              `${result.geometry.location.lat()},${result.geometry.location.lng()}`,
+            )}&query_place_id=${encodeURIComponent(suggestion.placeId)}`,
           };
           const label = formatLocation(point);
           if (field === "origin") {
@@ -629,7 +633,13 @@ export function WorldScreen() {
     );
   };
   const openCity = (point: LocationPoint) => {
-    if (point.id) setCityDialogId(point.id);
+    if (point.id) {
+      setCityDialogId(point.id);
+      return;
+    }
+    if (point.googleMapsUrl) {
+      window.open(point.googleMapsUrl, "atlas-google-location", "popup,width=1100,height=800");
+    }
   };
   const openCityPage = (point: LocationPoint) => {
     if (!point.id) return;
@@ -742,6 +752,7 @@ export function WorldScreen() {
                 <MapPin className="h-4 w-4 text-emerald-300" />
                 <input
                   value={originText}
+                  onFocus={() => setActiveLocationField("origin")}
                   onChange={(e) => {
                     const value = e.target.value;
                     if (registeredCitiesOnly) applyText(value, setOriginText, setOrigin);
@@ -772,6 +783,7 @@ export function WorldScreen() {
                       <button
                         key={suggestion.placeId}
                         type="button"
+                        onMouseDown={(event) => event.preventDefault()}
                         onClick={() => void selectGoogleLocation(suggestion, "origin")}
                         className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
                       >
@@ -792,6 +804,7 @@ export function WorldScreen() {
                 <Search className="h-4 w-4 text-rose-300" />
                 <input
                   value={destinationText}
+                  onFocus={() => setActiveLocationField("destination")}
                   onChange={(e) => {
                     const value = e.target.value;
                     if (registeredCitiesOnly) applyText(value, setDestinationText, setDestination);
@@ -825,6 +838,7 @@ export function WorldScreen() {
                       <button
                         key={suggestion.placeId}
                         type="button"
+                        onMouseDown={(event) => event.preventDefault()}
                         onClick={() => void selectGoogleLocation(suggestion, "destination")}
                         className="block w-full px-3 py-2 text-left text-xs text-white/85 hover:bg-white/10"
                       >
