@@ -182,7 +182,7 @@ function longitudeDistance(a: number, b: number) {
 
 function isFarEnoughFromSelected(point: LocationPoint, selected: LocationPoint | null) {
   if (!selected) return true;
-  return Math.abs(point.lat - selected.lat) >= 5 || longitudeDistance(point.lng, selected.lng) >= 5;
+  return Math.abs(point.lat - selected.lat) >= 5 && longitudeDistance(point.lng, selected.lng) >= 5;
 }
 
 const globeFrameCalibrations: GlobeFrameCalibration[] = [
@@ -484,7 +484,7 @@ export function WorldScreen() {
   const hasManualLocation = Boolean(origin || destination);
   useEffect(() => {
     if (hasManualLocation) return;
-    const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 8), 3200);
+    const timer = window.setInterval(() => setAutoFrame((current) => (current + 1) % 8), 6400);
     return () => window.clearInterval(timer);
   }, [hasManualLocation]);
   const destinationCity = useMemo(
@@ -556,17 +556,22 @@ export function WorldScreen() {
     setSpotlightIndex((current) => current % eligibleSpotlightCities.length);
     const timer = window.setInterval(
       () => setSpotlightIndex((current) => (current + 1) % eligibleSpotlightCities.length),
-      1800,
+      3600,
     );
     return () => window.clearInterval(timer);
   }, [eligibleSpotlightCities.length]);
   const spotlights = useMemo(() => {
     if (!eligibleSpotlightCities.length) return [];
-    return Array.from(
-      { length: Math.min(3, eligibleSpotlightCities.length) },
-      (_, offset) =>
-        eligibleSpotlightCities[(spotlightIndex + offset) % eligibleSpotlightCities.length],
-    );
+    const selected: CityRow[] = [];
+    for (let offset = 0; offset < eligibleSpotlightCities.length; offset += 1) {
+      const candidate =
+        eligibleSpotlightCities[(spotlightIndex + offset) % eligibleSpotlightCities.length];
+      if (selected.every((active) => isFarEnoughFromSelected(candidate, active))) {
+        selected.push(candidate);
+        if (selected.length === 3) break;
+      }
+    }
+    return selected;
   }, [eligibleSpotlightCities, spotlightIndex]);
   const skyImage =
     sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
