@@ -1,19 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CountriesPage } from "@/routes/_authenticated/countries.index";
 
 export const Route = createFileRoute("/explore/countries")({
   head: () => ({ meta: [{ title: "Países públicos · Travesías" }] }),
   ssr: false,
-  component: PublicCountriesPage,
+  component: PublicCountriesLayout,
 });
 
-function PublicCountriesPage() {
+function PublicCountriesLayout() {
   return (
     <div className="min-h-screen bg-background" data-public-countries="true">
       <SiteHeader brand="Travesías" showComments />
       <main className="min-h-screen pt-20" aria-label="Países públicos">
-        <CountriesPage publicMode />
+        <Outlet />
       </main>
     </div>
   );
