@@ -137,12 +137,8 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     queryKey: ["countries-public-trip-cities", publicTripIds],
     enabled: publicMode && publicTripIds.length > 0,
     queryFn: async () =>
-      (
-        await supabase
-          .from("trip_cities")
-          .select("trip_id,city_id")
-          .in("trip_id", publicTripIds)
-      ).data ?? [],
+      (await supabase.from("trip_cities").select("trip_id,city_id").in("trip_id", publicTripIds))
+        .data ?? [],
   });
   const { data: profile } = useQuery({
     queryKey: ["profile-basics", publicMode],
@@ -229,7 +225,12 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     }
     for (const c of (cities ?? []) as any[]) {
       if (!c.country) continue;
-      if (publicMode && (publicTripIds.length === 0 || !(publicTripCities ?? []).some((link: any) => link.city_id === c.id))) continue;
+      if (
+        publicMode &&
+        (publicTripIds.length === 0 ||
+          !(publicTripCities ?? []).some((link: any) => link.city_id === c.id))
+      )
+        continue;
       const e = get(c.country);
       e.cities += 1;
       e.days += Math.max(0, Number(c.dias ?? 0) || 0);
@@ -357,6 +358,14 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       to={countryRoute as any}
                       params={{ country: r.country } as any}
                       search={{ countryTab: "trips" } as any}
+                      onClick={(event) => {
+                        if (publicMode) {
+                          event.preventDefault();
+                          window.location.assign(
+                            `/explore/countries/${encodeURIComponent(r.country)}?countryTab=trips`,
+                          );
+                        }
+                      }}
                       className="inline-flex items-center gap-2 hover:text-primary"
                     >
                       {flagUrl(r.country) ? (
@@ -377,6 +386,14 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
                         search={{ countryTab: "trips" } as any}
+                        onClick={(event) => {
+                          if (publicMode) {
+                            event.preventDefault();
+                            window.location.assign(
+                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=trips`,
+                            );
+                          }
+                        }}
                         title="Viajes"
                         aria-label="Viajes"
                         className="rounded-md p-1.5 text-primary hover:bg-secondary"
@@ -387,6 +404,14 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
                         search={{ countryTab: "cities" } as any}
+                        onClick={(event) => {
+                          if (publicMode) {
+                            event.preventDefault();
+                            window.location.assign(
+                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=cities`,
+                            );
+                          }
+                        }}
                         title="Ciudades"
                         aria-label="Ciudades"
                         className="rounded-md p-1.5 text-primary hover:bg-secondary"
@@ -397,6 +422,14 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
                         search={{ countryTab: "places" } as any}
+                        onClick={(event) => {
+                          if (publicMode) {
+                            event.preventDefault();
+                            window.location.assign(
+                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=places`,
+                            );
+                          }
+                        }}
                         title="Lugares"
                         aria-label="Lugares"
                         className="rounded-md p-1.5 text-primary hover:bg-secondary"
@@ -1049,7 +1082,11 @@ function CountriesMap({
               event.feature.getProperty("name"),
           );
           const row = byCountry.get(key);
-          if (row)
+          if (row && publicMode) {
+            window.location.assign(
+              `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+            );
+          } else if (row)
             navigate({
               to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
               params: { country: row.country } as any,
@@ -1064,11 +1101,15 @@ function CountriesMap({
               (row.status === "visited" || row.status === "ongoing"),
           );
           flagsOverlay = createCountryFlagOverlays(g, map, flagRows, metrics, (row) =>
-            navigate({
-              to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
-              params: { country: row.country } as any,
-              search: { countryTab: "trips" } as any,
-            }),
+            publicMode
+              ? window.location.assign(
+                  `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+                )
+              : navigate({
+                  to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
+                  params: { country: row.country } as any,
+                  search: { countryTab: "trips" } as any,
+                }),
           );
         }
       })
