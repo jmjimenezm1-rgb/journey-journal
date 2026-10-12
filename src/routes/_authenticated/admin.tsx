@@ -198,7 +198,8 @@ function AdminPage() {
   const commentIdsForAction = useMemo(() => {
     if (!selectedCommentIds.size) return [];
     const parentById = new Map(comments.map((comment) => [comment.id, comment.parent_id]));
-    const roots = new Set<string>();
+    const selectedRoots = new Set<string>();
+    const selectedReplies = new Set<string>();
     const findRoot = (id: string) => {
       let current = id;
       const visited = new Set<string>();
@@ -208,33 +209,10 @@ function AdminPage() {
       }
       return current;
     };
-    selectedCommentIds.forEach((id) => roots.add(findRoot(id)));
-    return comments
-      .filter((comment) => roots.has(findRoot(comment.id)))
-      .map((comment) => comment.id);
-  }, [comments, selectedCommentIds]);
-
-  const commentIdsForDeletion = useMemo(() => {
-    if (!selectedCommentIds.size) return [];
-    const parentById = new Map(comments.map((comment) => [comment.id, comment.parent_id]));
-    const selectedRoots = new Set<string>();
-    const selectedReplies = new Set<string>();
-
     selectedCommentIds.forEach((id) => {
       if (parentById.get(id)) selectedReplies.add(id);
       else selectedRoots.add(id);
     });
-
-    const findRoot = (id: string) => {
-      let current = id;
-      const visited = new Set<string>();
-      while (parentById.get(current) && !visited.has(current)) {
-        visited.add(current);
-        current = parentById.get(current)!;
-      }
-      return current;
-    };
-
     return comments
       .filter(
         (comment) => selectedReplies.has(comment.id) || selectedRoots.has(findRoot(comment.id)),
@@ -666,14 +644,14 @@ function AdminPage() {
 
   const deleteSelectedComments = async () => {
     if (
-      !commentIdsForDeletion.length ||
+      !commentIdsForAction.length ||
       !window.confirm(
         "¿Borrar los comentarios seleccionados? Las cabeceras borran su hilo completo.",
       )
     )
       return;
     setCommentsBusy(true);
-    const { error } = await supabase.from("comments").delete().in("id", commentIdsForDeletion);
+    const { error } = await supabase.from("comments").delete().in("id", commentIdsForAction);
     setCommentsBusy(false);
     if (error) toast.error(error.message);
     else {
@@ -848,7 +826,7 @@ function AdminPage() {
               Seleccionar todos ({comments.length})
               {selectedCommentIds.size > 0 && (
                 <span className="text-muted-foreground">
-                  · Afecta a {commentIdsForAction.length} comentarios del hilo
+                  · Afecta a {commentIdsForAction.length} comentarios
                 </span>
               )}
             </div>
