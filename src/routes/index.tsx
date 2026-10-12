@@ -236,7 +236,7 @@ function Index() {
           45%, 55% { background-color: var(--primary); color: var(--primary-foreground); }
         }
       `}</style>
-      <SiteHeader />
+      <SiteHeader brand="MiTravesía" showComments />
       <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
         <img
           src={heroImg}
@@ -330,7 +330,7 @@ function Index() {
                       to: "/explore/essential-places",
                       search: {
                         placeId: selectedWelcomeItem.id,
-                        cityId: selectedWelcomeItem.city_id,
+                        cityId: selectedWelcomeItem.city_id ?? undefined,
                       },
                     });
                   setMediaMaximized(false);
@@ -464,7 +464,7 @@ function Index() {
                       to="/explore/essential-places"
                       search={{
                         placeId: selectedWelcomeItem.id,
-                        cityId: selectedWelcomeItem.city_id,
+                        cityId: selectedWelcomeItem.city_id ?? undefined,
                       }}
                     >
                       Ver lugar
