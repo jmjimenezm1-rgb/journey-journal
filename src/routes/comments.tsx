@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Reply, Send, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -30,6 +30,15 @@ function CommentsPage() {
   );
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const authorNameInputRef = useRef<HTMLInputElement>(null);
+
+  const startReply = (commentId: string) => {
+    setReplyTo(commentId);
+    requestAnimationFrame(() => {
+      authorNameInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      authorNameInputRef.current?.focus();
+    });
+  };
 
   const { data: comments = [], isLoading: commentsLoading } = useQuery<CommentRow[]>({
     queryKey: ["public-comments"],
@@ -135,7 +144,7 @@ function CommentsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader showBack />
+      <SiteHeader showBack backClassName="border-primary/40 text-primary hover:bg-primary/10" />
       <main className="container mx-auto max-w-5xl px-6 pb-12 pt-28">
         <header className="mb-8 text-center">
           <MessageCircle className="mx-auto h-10 w-10 text-primary" />
@@ -170,6 +179,7 @@ function CommentsPage() {
             <label className="text-sm font-medium">
               Tu nombre
               <input
+                ref={authorNameInputRef}
                 value={authorName}
                 onChange={(event) => setAuthorName(event.target.value)}
                 maxLength={120}
@@ -259,7 +269,7 @@ function CommentsPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setReplyTo(comment.id)}
+                    onClick={() => startReply(comment.id)}
                   >
                     <Reply className="h-4 w-4" /> Responder
                   </Button>
