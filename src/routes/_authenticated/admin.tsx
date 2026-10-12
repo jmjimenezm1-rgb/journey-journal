@@ -55,7 +55,14 @@ function AdminPage() {
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
   const [commentsBusy, setCommentsBusy] = useState(false);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
+    "recent-trips": true,
+    "all-users": true,
+    comments: true,
+    "home-content": true,
+    "country-data": true,
+    "place-media": true,
+  });
 
   const toggleSection = (section: string) =>
     setCollapsedSections((current) => ({ ...current, [section]: !current[section] }));
@@ -204,6 +211,34 @@ function AdminPage() {
     selectedCommentIds.forEach((id) => roots.add(findRoot(id)));
     return comments
       .filter((comment) => roots.has(findRoot(comment.id)))
+      .map((comment) => comment.id);
+  }, [comments, selectedCommentIds]);
+
+  const commentIdsForDeletion = useMemo(() => {
+    if (!selectedCommentIds.size) return [];
+    const parentById = new Map(comments.map((comment) => [comment.id, comment.parent_id]));
+    const selectedRoots = new Set<string>();
+    const selectedReplies = new Set<string>();
+
+    selectedCommentIds.forEach((id) => {
+      if (parentById.get(id)) selectedReplies.add(id);
+      else selectedRoots.add(id);
+    });
+
+    const findRoot = (id: string) => {
+      let current = id;
+      const visited = new Set<string>();
+      while (parentById.get(current) && !visited.has(current)) {
+        visited.add(current);
+        current = parentById.get(current)!;
+      }
+      return current;
+    };
+
+    return comments
+      .filter(
+        (comment) => selectedReplies.has(comment.id) || selectedRoots.has(findRoot(comment.id)),
+      )
       .map((comment) => comment.id);
   }, [comments, selectedCommentIds]);
 
@@ -631,12 +666,14 @@ function AdminPage() {
 
   const deleteSelectedComments = async () => {
     if (
-      !commentIdsForAction.length ||
-      !window.confirm("¿Borrar los comentarios seleccionados y sus hilos?")
+      !commentIdsForDeletion.length ||
+      !window.confirm(
+        "¿Borrar los comentarios seleccionados? Las cabeceras borran su hilo completo.",
+      )
     )
       return;
     setCommentsBusy(true);
-    const { error } = await supabase.from("comments").delete().in("id", commentIdsForAction);
+    const { error } = await supabase.from("comments").delete().in("id", commentIdsForDeletion);
     setCommentsBusy(false);
     if (error) toast.error(error.message);
     else {
