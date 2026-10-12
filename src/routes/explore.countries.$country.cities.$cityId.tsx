@@ -9,5 +9,11 @@ export const Route = createFileRoute("/explore/countries/$country/cities/$cityId
     meta: [{ title: `${params.cityId} · ${params.country} · Países públicos · Travesías` }],
   }),
   ssr: false,
-  component: () => <CountryCityDetail publicMode />,
+  component: () => {
+    const params = Route.useParams();
+    const search = Route.useSearch();
+    return (
+      <CountryCityDetail {...params} tab={search.tab as "sites" | "media" | "routes"} publicMode />
+    );
+  },
 });
