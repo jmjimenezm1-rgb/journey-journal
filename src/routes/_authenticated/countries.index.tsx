@@ -63,6 +63,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
   const [view, setView] = useState<"table" | "map" | "data">("map");
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
+  const navigate = useNavigate();
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
@@ -272,6 +273,13 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
   }, [trips, cities, profile, essentialPlaces, publicMode, publicTripIds, publicTripCities]);
 
   const countryRoute = publicMode ? "/explore/countries/$country" : "/countries/$country";
+  const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {
+    navigate({
+      to: countryRoute as any,
+      params: { country } as any,
+      search: { countryTab } as any,
+    });
+  };
 
   return (
     <div className="container mx-auto space-y-6 px-6 pb-4 pt-0">
@@ -361,9 +369,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       onClick={(event) => {
                         if (publicMode) {
                           event.preventDefault();
-                          window.location.assign(
-                            `/explore/countries/${encodeURIComponent(r.country)}?countryTab=trips`,
-                          );
+                          openCountry(r.country, "trips");
                         }
                       }}
                       className="inline-flex items-center gap-2 hover:text-primary"
@@ -389,9 +395,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
-                            window.location.assign(
-                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=trips`,
-                            );
+                            openCountry(r.country, "trips");
                           }
                         }}
                         title="Viajes"
@@ -407,9 +411,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
-                            window.location.assign(
-                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=cities`,
-                            );
+                            openCountry(r.country, "cities");
                           }
                         }}
                         title="Ciudades"
@@ -425,9 +427,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
-                            window.location.assign(
-                              `/explore/countries/${encodeURIComponent(r.country)}?countryTab=places`,
-                            );
+                            openCountry(r.country, "places");
                           }
                         }}
                         title="Lugares"
