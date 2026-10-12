@@ -253,7 +253,7 @@ function CountriesPage() {
   }, [trips, cities, profile, essentialPlaces]);
 
   return (
-    <div className="container mx-auto space-y-6 px-6 py-4">
+    <div className="container mx-auto space-y-6 px-6 pb-4 pt-2">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Atlas</p>
@@ -299,6 +299,7 @@ function CountriesPage() {
         <MetricToggle
           metrics={metrics}
           showFlags={showFlags}
+          showLegend={view === "map"}
           onToggleMetric={toggleMetric}
           onToggleFlags={() => setShowFlags((current) => !current)}
         />
@@ -493,11 +494,13 @@ type DisplayMetric = "visits" | "lived";
 function MetricToggle({
   metrics,
   showFlags,
+  showLegend,
   onToggleMetric,
   onToggleFlags,
 }: {
   metrics: Set<DisplayMetric>;
   showFlags: boolean;
+  showLegend: boolean;
   onToggleMetric: (value: DisplayMetric) => void;
   onToggleFlags: () => void;
 }) {
@@ -524,6 +527,22 @@ function MetricToggle({
         <input type="checkbox" checked={showFlags} onChange={onToggleFlags} />
         Mostrar banderas
       </label>
+      {showLegend && (
+        <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+          <span>
+            <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-red-600" />
+            Visitados
+          </span>
+          <span>
+            <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-blue-600" />
+            Planificados
+          </span>
+          <span>
+            <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-green-600" />
+            En curso
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -1056,20 +1075,6 @@ function CountriesMap({
     );
   return (
     <div>
-      <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-        <span>
-          <i className="mr-1 inline-block h-3 w-3 rounded-full bg-red-600" />
-          Visitados
-        </span>
-        <span>
-          <i className="mr-1 inline-block h-3 w-3 rounded-full bg-blue-600" />
-          Planificados
-        </span>
-        <span>
-          <i className="mr-1 inline-block h-3 w-3 rounded-full bg-green-600" />
-          En curso
-        </span>
-      </div>
       <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
         <button
           type="button"
