@@ -203,7 +203,7 @@ function Index() {
     ? supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl
     : null;
   const quickAccessItems = [
-    { icon: Globe2, label: "Países y mapa", to: "/explore/map" as const },
+    { icon: Globe2, label: "Países y mapa", to: "/explore/countries" as const },
     { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
     { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
     { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
@@ -523,7 +523,7 @@ function Index() {
               bg: bgMap,
               title: "Mapamundi",
               desc: "Visualiza dónde has estado y a dónde quieres ir.",
-              to: "/explore/map" as const,
+              to: "/explore/countries" as const,
             },
             {
               icon: Plane,
