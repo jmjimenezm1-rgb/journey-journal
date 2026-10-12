@@ -30,6 +30,7 @@ import { Route as AuthenticatedAuthorizationRouteImport } from './routes/_authen
 import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
+import { Route as ExploreCountriesIndexRouteImport } from './routes/explore.countries.index'
 import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
 import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
 import { Route as AuthenticatedCountriesIndexRouteImport } from './routes/_authenticated/countries.index'
@@ -155,6 +156,11 @@ const ExploreTripsIndexRoute = ExploreTripsIndexRouteImport.update({
   id: '/explore/trips/',
   path: '/explore/trips/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCountriesIndexRoute = ExploreCountriesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ExploreCountriesRoute,
 } as any)
 const ExploreCitiesIndexRoute = ExploreCitiesIndexRouteImport.update({
   id: '/explore/cities/',
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/countries/': typeof AuthenticatedCountriesIndexRoute
   '/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
+  '/explore/countries/': typeof ExploreCountriesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
   '/countries/$country/': typeof AuthenticatedCountriesCountryIndexRoute
   '/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
@@ -310,7 +317,6 @@ export interface FileRoutesByTo {
   '/map': typeof AuthenticatedMapRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/trip-generator': typeof AuthenticatedTripGeneratorRoute
-  '/explore/countries': typeof ExploreCountriesRouteWithChildren
   '/explore/essential-places': typeof ExploreEssentialPlacesRoute
   '/explore/gallery': typeof ExploreGalleryRoute
   '/explore/map': typeof ExploreMapRoute
@@ -330,6 +336,7 @@ export interface FileRoutesByTo {
   '/countries': typeof AuthenticatedCountriesIndexRoute
   '/trips': typeof AuthenticatedTripsIndexRoute
   '/explore/cities': typeof ExploreCitiesIndexRoute
+  '/explore/countries': typeof ExploreCountriesIndexRoute
   '/explore/trips': typeof ExploreTripsIndexRoute
   '/countries/$country': typeof AuthenticatedCountriesCountryIndexRoute
   '/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
@@ -372,6 +379,7 @@ export interface FileRoutesById {
   '/_authenticated/countries/': typeof AuthenticatedCountriesIndexRoute
   '/_authenticated/trips/': typeof AuthenticatedTripsIndexRoute
   '/explore/cities/': typeof ExploreCitiesIndexRoute
+  '/explore/countries/': typeof ExploreCountriesIndexRoute
   '/explore/trips/': typeof ExploreTripsIndexRoute
   '/_authenticated/countries/$country/': typeof AuthenticatedCountriesCountryIndexRoute
   '/_authenticated/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
@@ -414,6 +422,7 @@ export interface FileRouteTypes {
     | '/countries/'
     | '/trips/'
     | '/explore/cities/'
+    | '/explore/countries/'
     | '/explore/trips/'
     | '/countries/$country/'
     | '/countries/$country/cities/$cityId'
@@ -433,7 +442,6 @@ export interface FileRouteTypes {
     | '/map'
     | '/profile'
     | '/trip-generator'
-    | '/explore/countries'
     | '/explore/essential-places'
     | '/explore/gallery'
     | '/explore/map'
@@ -453,6 +461,7 @@ export interface FileRouteTypes {
     | '/countries'
     | '/trips'
     | '/explore/cities'
+    | '/explore/countries'
     | '/explore/trips'
     | '/countries/$country'
     | '/countries/$country/cities/$cityId'
@@ -494,6 +503,7 @@ export interface FileRouteTypes {
     | '/_authenticated/countries/'
     | '/_authenticated/trips/'
     | '/explore/cities/'
+    | '/explore/countries/'
     | '/explore/trips/'
     | '/_authenticated/countries/$country/'
     | '/_authenticated/countries/$country/cities/$cityId'
@@ -668,6 +678,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/explore/trips/'
       preLoaderRoute: typeof ExploreTripsIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/explore/countries/': {
+      id: '/explore/countries/'
+      path: '/'
+      fullPath: '/explore/countries/'
+      preLoaderRoute: typeof ExploreCountriesIndexRouteImport
+      parentRoute: typeof ExploreCountriesRoute
     }
     '/explore/cities/': {
       id: '/explore/cities/'
@@ -864,10 +881,12 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface ExploreCountriesRouteChildren {
   ExploreCountriesCountryRoute: typeof ExploreCountriesCountryRoute
+  ExploreCountriesIndexRoute: typeof ExploreCountriesIndexRoute
 }
 
 const ExploreCountriesRouteChildren: ExploreCountriesRouteChildren = {
   ExploreCountriesCountryRoute: ExploreCountriesCountryRoute,
+  ExploreCountriesIndexRoute: ExploreCountriesIndexRoute,
 }
 
 const ExploreCountriesRouteWithChildren =
