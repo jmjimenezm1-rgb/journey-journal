@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,46 +66,51 @@ type CountryPlace = {
   city_id: string;
 };
 
-function CountryDetail() {
-  const { country } = Route.useParams();
-  const { countryTab } = Route.useSearch() as { countryTab?: "trips" | "cities" | "places" };
+export function CountryDetail({ publicMode = false }: { publicMode?: boolean } = {}) {
+  const { country = "" } = useParams({ strict: false }) as { country?: string };
+  const { countryTab = "trips" } = useSearch({ strict: false }) as {
+    countryTab?: "trips" | "cities" | "places";
+  };
   const navigate = useNavigate();
   const [view, setView] = useState<"table" | "map">("table");
 
   const { data: cities } = useQuery({
-    queryKey: ["country-cities", country],
+    queryKey: ["country-cities", country, publicMode],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return [];
-      return ((
-        await supabase
-          .from("cities")
-          .select("id,name,country,lat,lng,dias")
-          .eq("country", country)
-          .eq("user_id", user.id)
-      ).data ?? []) as City[];
+      let query = supabase
+        .from("cities")
+        .select("id,name,country,lat,lng,dias")
+        .eq("country", country);
+      if (publicMode) query = query.eq("visibility", "public");
+      else {
+        if (!user) return [];
+        query = query.eq("user_id", user.id);
+      }
+      return (await query).data ?? ([] as City[]);
     },
   });
 
   const cityIds = useMemo(() => (cities ?? []).map((city) => city.id), [cities]);
   const { data: countryPlaces } = useQuery({
-    queryKey: ["country-places", country, cityIds],
+    queryKey: ["country-places", country, cityIds, publicMode],
     enabled: cityIds.length > 0,
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user || !cityIds.length) return [];
-      const { data, error } = await supabase
+      if ((!publicMode && !user) || !cityIds.length) return [];
+      let query = supabase
         .from("places")
         .select("id,name,description,relevance,rating,visited,lat,lng,city_id")
-        .eq("user_id", user.id)
         .in("city_id", cityIds)
         .in("relevance", ["imprescindible", "muy_interesante", "interesante"])
         .order("rating", { ascending: false, nullsFirst: false })
         .order("name");
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      const { data, error } = await query;
       if (error) throw error;
       return (data ?? []) as CountryPlace[];
     },
@@ -116,18 +121,28 @@ function CountryDetail() {
     [countryPlaces],
   );
   const { data: countryPlaceMedia } = useQuery({
-    queryKey: ["country-place-media", country, countryPlaceIds],
+    queryKey: ["country-place-media", country, countryPlaceIds, publicMode],
     enabled: countryPlaceIds.length > 0,
     queryFn: async () => {
       const [photos, embeds] = await Promise.all([
-        supabase
-          .from("photos")
-          .select("id,storage_path,caption,is_favorite,created_at,site_id")
+        (publicMode
+          ? supabase
+              .from("photos")
+              .select("id,storage_path,caption,is_favorite,created_at,site_id")
+              .eq("visibility", "public")
+          : supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,site_id")
+        )
           .eq("site_type", "place")
           .in("site_id", countryPlaceIds),
-        supabase
-          .from("instagram_embeds")
-          .select("id,url,caption,is_favorite,created_at,site_id")
+        (publicMode
+          ? supabase
+              .from("instagram_embeds")
+              .select("id,url,caption,is_favorite,created_at,site_id")
+              .eq("visibility", "public")
+          : supabase
+              .from("instagram_embeds")
+              .select("id,url,caption,is_favorite,created_at,site_id")
+        )
           .eq("site_type", "place")
           .in("site_id", countryPlaceIds),
       ]);
@@ -154,24 +169,25 @@ function CountryDetail() {
   });
 
   const { data: allCities } = useQuery({
-    queryKey: ["all-cities-days"],
+    queryKey: ["all-cities-days", publicMode],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return [];
-      return ((await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id))
-        .data ?? []) as any[];
+      if (!publicMode && !user) return [];
+      let query = supabase.from("cities").select("id,name,country,dias");
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      return ((await query).data ?? []) as any[];
     },
   });
 
   const { data: profile } = useQuery({
-    queryKey: ["profile-basics"],
+    queryKey: ["profile-basics", publicMode],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return null;
+      if (publicMode || !user) return null;
       return (
         await supabase
           .from("profiles")
@@ -183,21 +199,22 @@ function CountryDetail() {
   });
 
   const { data: trips } = useQuery({
-    queryKey: ["country-trips", country],
+    queryKey: ["country-trips", country, publicMode],
     enabled: !!country,
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user) return [];
+      if (!publicMode && !user) return [];
 
-      const { data } = await supabase
+      let query = supabase
         .from("trips")
         .select("id,name,status,start_date,end_date,countries,medio_transporte_principal")
         .contains("countries", [country])
-        .eq("user_id", user.id)
         .order("start_date", { ascending: true });
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      const { data } = await query;
 
       return (data ?? []) as any[];
     },
@@ -224,16 +241,20 @@ function CountryDetail() {
 
   const setCountryTab = (next: "trips" | "cities" | "places") => {
     if (next === "places") setView("table");
-    navigate({ to: "/countries/$country", params: { country }, search: { countryTab: next } });
+    navigate({
+      to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
+      params: { country } as any,
+      search: { countryTab: next } as any,
+    });
   };
 
   return (
     <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
       <Link
-        to="/countries"
+        to={(publicMode ? "/explore/countries" : "/countries") as any}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Países visitados
+        <ArrowLeft className="h-4 w-4" /> {publicMode ? "Países públicos" : "Países visitados"}
       </Link>
 
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
@@ -302,6 +323,7 @@ function CountryDetail() {
           places={countryPlaces ?? []}
           mediaByPlace={countryPlaceMedia ?? new Map()}
           view={view}
+          publicMode={publicMode}
         />
       ) : countryTab === "cities" ? (
         view === "table" ? (
@@ -310,12 +332,13 @@ function CountryDetail() {
             cities={cities ?? []}
             allCities={allCities ?? []}
             profile={profile ?? undefined}
+            publicMode={publicMode}
           />
         ) : (
           <CitiesMap country={country} cities={cities ?? []} />
         )
       ) : view === "table" ? (
-        <TripsTable country={country} trips={trips ?? []} />
+        <TripsTable country={country} trips={trips ?? []} publicMode={publicMode} />
       ) : (
         <TripsMap trips={trips ?? []} legs={legs} />
       )}
@@ -396,7 +419,15 @@ function countryFlagUrl(country?: string | null) {
   return code ? `https://flagcdn.com/w80/${code}.png` : null;
 }
 
-function TripsTable({ country, trips }: { country: string; trips: any[] }) {
+function TripsTable({
+  country,
+  trips,
+  publicMode = false,
+}: {
+  country: string;
+  trips: any[];
+  publicMode?: boolean;
+}) {
   if (!trips.length) return <Empty text="No hay viajes en este país." />;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -413,7 +444,7 @@ function TripsTable({ country, trips }: { country: string; trips: any[] }) {
             <tr key={t.id} className="border-t border-border/60 hover:bg-secondary/40">
               <td className="p-3 font-medium">
                 <Link
-                  to="/trips/$id"
+                  to={(publicMode ? "/explore/trips/$id" : "/trips/$id") as any}
                   params={{ id: t.id }}
                   className="inline-flex items-center gap-2 hover:text-primary"
                 >
@@ -445,11 +476,13 @@ function CitiesTable({
   cities,
   allCities,
   profile,
+  publicMode = false,
 }: {
   country: string;
   cities: City[];
   allCities: any[];
   profile?: ProfileLite;
+  publicMode?: boolean;
 }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
@@ -487,6 +520,7 @@ function CitiesTable({
               stop={stop}
               days={dayMap.get(c.id) ?? 0}
               lived={lived}
+              publicMode={publicMode}
             />
           ))}
         </tbody>
@@ -501,12 +535,14 @@ function CityRow({
   stop,
   days,
   lived,
+  publicMode = false,
 }: {
   country: string;
   city: City;
   stop: (e: React.MouseEvent) => void;
   days: number;
   lived: number | null;
+  publicMode?: boolean;
 }) {
   const navigate = useNavigate();
 
@@ -534,7 +570,7 @@ function CityRow({
         });
 
         navigate({
-          to: "/cities/$id",
+          to: (publicMode ? "/explore/cities/$id" : "/cities/$id") as any,
           params: {
             id: cityId,
           },
@@ -569,7 +605,11 @@ function CityRow({
 
           <Link
             onClick={stop}
-            to="/countries/$country/cities/$cityId"
+            to={
+              (publicMode
+                ? "/explore/countries/$country/cities/$cityId"
+                : "/countries/$country/cities/$cityId") as any
+            }
             params={{
               country,
               cityId,
@@ -646,12 +686,14 @@ function CountryPlaces({
   places,
   mediaByPlace,
   view,
+  publicMode = false,
 }: {
   country: string;
   cities: City[];
   places: CountryPlace[];
   mediaByPlace: Map<string, any>;
   view: "table" | "map";
+  publicMode?: boolean;
 }) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [categories, setCategories] = useState<Set<string>>(() => new Set(["imprescindible"]));
@@ -793,10 +835,10 @@ function CountryPlaces({
         {selected ? (
           <PlaceDetail
             card={selected}
-            publicMode={false}
-            cityPath="/cities/$id"
-            tripPath={(id) => `/trips/${id}`}
-            galleryPath="/gallery"
+            publicMode={publicMode}
+            cityPath={publicMode ? "/explore/cities/$id" : "/cities/$id"}
+            tripPath={(id) => (publicMode ? `/explore/trips/${id}` : `/trips/${id}`)}
+            galleryPath={publicMode ? "/explore/gallery" : "/gallery"}
           />
         ) : null}
       </Dialog>

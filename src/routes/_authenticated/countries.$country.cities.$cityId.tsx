@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,9 +46,14 @@ export const Route = createFileRoute("/_authenticated/countries/$country/cities/
   component: CountryCityDetail,
 });
 
-function CountryCityDetail() {
-  const { country, cityId } = Route.useParams();
-  const { tab } = Route.useSearch();
+export function CountryCityDetail({ publicMode = false }: { publicMode?: boolean } = {}) {
+  const { country = "", cityId = "" } = useParams({ strict: false }) as {
+    country?: string;
+    cityId?: string;
+  };
+  const { tab = "sites" } = useSearch({ strict: false }) as {
+    tab?: "sites" | "media" | "routes";
+  };
 
   console.log("CITY DETAIL", {
     country,
@@ -63,37 +68,37 @@ function CountryCityDetail() {
   const [selectedSite, setSelectedSite] = useState<Site | null>(null);
 
   const { data: city } = useQuery({
-    queryKey: ["cc-city", cityId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("cities")
-          .select("id,name,country,lat,lng")
-          .eq("id", cityId)
-          .maybeSingle()
-      ).data,
+    queryKey: ["cc-city", cityId, publicMode],
+    queryFn: async () => {
+      let query = supabase.from("cities").select("id,name,country,lat,lng").eq("id", cityId);
+      if (publicMode) query = query.eq("visibility", "public");
+      return (await query.maybeSingle()).data;
+    },
   });
 
   console.log("CITY ID =", cityId);
 
   const { data: sites } = useQuery({
-    queryKey: ["cc-sites", cityId],
-    queryFn: () => fetchSites([cityId]),
+    queryKey: ["cc-sites", cityId, publicMode],
+    queryFn: () => fetchSites([cityId], undefined, publicMode),
   });
 
   const { data: media } = useQuery({
-    queryKey: ["cc-media", cityId],
+    queryKey: ["cc-media", cityId, publicMode],
     queryFn: async () => {
-      const [photos, embeds] = await Promise.all([
-        supabase
-          .from("photos")
-          .select("id,caption,storage_path,lat,lng,site_id,site_type,site_name,city_name,taken_at")
-          .eq("city_id", cityId),
-        supabase
-          .from("instagram_embeds")
-          .select("id,caption,url,site_id,site_type,site_name,city_name,taken_at")
-          .eq("city_id", cityId),
-      ]);
+      let photosQuery = supabase
+        .from("photos")
+        .select("id,caption,storage_path,lat,lng,site_id,site_type,site_name,city_name,taken_at")
+        .eq("city_id", cityId);
+      let embedsQuery = supabase
+        .from("instagram_embeds")
+        .select("id,caption,url,site_id,site_type,site_name,city_name,taken_at")
+        .eq("city_id", cityId);
+      if (publicMode) {
+        photosQuery = photosQuery.eq("visibility", "public");
+        embedsQuery = embedsQuery.eq("visibility", "public");
+      }
+      const [photos, embeds] = await Promise.all([photosQuery, embedsQuery]);
       return [
         ...((photos.data ?? []) as any[]).map((p) => ({ ...p, kind: "photo" as const })),
         ...((embeds.data ?? []) as any[]).map((e) => ({
@@ -108,12 +113,14 @@ function CountryCityDetail() {
 
   const { data: routes } = useQuery({
     queryKey: ["cc-routes", cityId],
-    queryFn: () => fetchCityRoutes(cityId),
+    queryFn: () => fetchCityRoutes(cityId, publicMode),
   });
 
   const setTab = (next: "sites" | "media" | "routes") =>
     navigate({
-      to: "/countries/$country/cities/$cityId",
+      to: (publicMode
+        ? "/explore/countries/$country/cities/$cityId"
+        : "/countries/$country/cities/$cityId") as any,
       params: { country, cityId },
       search: { tab: next },
     });
@@ -242,10 +249,15 @@ function CountryCityDetail() {
       </div>
 
       {tab === "routes" ? (
-        <RoutesList routes={routes ?? []} city={city} />
+        <RoutesList routes={routes ?? []} city={city} publicMode={publicMode} />
       ) : tab === "sites" ? (
         view === "table" ? (
-          <SitesTable sites={sites ?? []} cityId={cityId} onOpenSite={setSelectedSite} />
+          <SitesTable
+            sites={sites ?? []}
+            cityId={cityId}
+            onOpenSite={setSelectedSite}
+            publicMode={publicMode}
+          />
         ) : (
           <PointsMap
             points={(sites ?? []).map((s) => ({
@@ -276,7 +288,7 @@ function CountryCityDetail() {
       <MediaViewer media={selectedMedia} onClose={() => setSelectedMedia(null)} />
       {selectedSite && selectedSite.kind !== "place" && (
         <EssentialPlacesPage
-          publicMode={false}
+          publicMode={publicMode}
           initialPlaceId={selectedSite.id}
           initialCityId={cityId}
           initialSiteType={selectedSite.kind}
@@ -293,10 +305,12 @@ function SitesTable({
   sites,
   cityId,
   onOpenSite,
+  publicMode = false,
 }: {
   sites: Site[];
   cityId: string;
   onOpenSite: (site: Site) => void;
+  publicMode?: boolean;
 }) {
   const navigate = useNavigate();
   if (!sites.length) return <Empty text="No hay sitios registrados en esta ciudad." />;
@@ -346,7 +360,9 @@ function SitesTable({
                   onClick={() =>
                     s.kind === "place"
                       ? void navigate({
-                          to: "/essential-places",
+                          to: (publicMode
+                            ? "/explore/essential-places"
+                            : "/essential-places") as any,
                           search: { placeId: s.id, cityId },
                         })
                       : onOpenSite(s)
@@ -451,7 +467,15 @@ function MediaViewer({ media, onClose }: { media: any | null; onClose: () => voi
   );
 }
 
-function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
+function RoutesList({
+  routes,
+  city,
+  publicMode = false,
+}: {
+  routes: CityRoute[];
+  city: any;
+  publicMode?: boolean;
+}) {
   if (!routes.length) return <Empty text="No hay rutas registradas en esta ciudad." />;
   return (
     <div className="space-y-6">
@@ -469,7 +493,7 @@ function RoutesList({ routes, city }: { routes: CityRoute[]; city: any }) {
         return (
           <section key={route.id} id={`route-${route.id}`} className="space-y-3">
             <a
-              href={`/cities/${city?.id ?? ""}?tab=routes#route-${route.id}`}
+              href={`${publicMode ? "/explore/cities" : "/cities"}/${city?.id ?? ""}?tab=routes#route-${route.id}`}
               className="inline-flex items-center gap-2 font-display text-xl font-semibold text-primary hover:underline"
             >
               <RouteIcon className="h-5 w-5" /> {route.title}
