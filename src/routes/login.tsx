@@ -66,7 +66,7 @@ function LoginPage() {
       }
       const pending = takePendingPublicCopy();
       if (!pending) {
-        await navigate({ to: "/dashboard", replace: true });
+        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
         return;
       }
       try {
@@ -88,7 +88,7 @@ function LoginPage() {
         });
       } catch (error: any) {
         toast.error(error?.message ?? "No se pudo copiar el contenido");
-        await navigate({ to: "/dashboard", replace: true });
+        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
       }
     };
 
@@ -144,7 +144,7 @@ function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Bienvenido de vuelta");
-        await navigate({ to: "/dashboard", replace: true });
+        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
       }
     } catch (err: any) {
       toast.error(err.message || "Algo ha ido mal");
