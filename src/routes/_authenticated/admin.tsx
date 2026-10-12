@@ -14,6 +14,8 @@ import {
   MessageCircle,
   Eye,
   EyeOff,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,26 @@ function AdminPage() {
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
   const [commentsBusy, setCommentsBusy] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const toggleSection = (section: string) =>
+    setCollapsedSections((current) => ({ ...current, [section]: !current[section] }));
+
+  const SectionToggle = ({ section }: { section: string }) => {
+    const collapsed = Boolean(collapsedSections[section]);
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => toggleSection(section)}
+        aria-label={collapsed ? "Desplegar apartado" : "Plegar apartado"}
+        title={collapsed ? "Desplegar apartado" : "Plegar apartado"}
+      >
+        {collapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+      </Button>
+    );
+  };
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -664,61 +686,71 @@ function AdminPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-          <h2 className="mb-4 font-display text-xl font-semibold">Últimos viajes</h2>
-          <ul className="divide-y divide-border text-sm">
-            {recent?.trips.map((t: any) => (
-              <li key={t.id} className="flex justify-between py-2.5">
-                <span className="font-medium">{t.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t.status} · {new Date(t.created_at).toLocaleDateString()}
-                </span>
-              </li>
-            )) ?? <li className="py-2 text-muted-foreground">—</li>}
-          </ul>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-semibold">Últimos viajes</h2>
+            <SectionToggle section="recent-trips" />
+          </div>
+          {!collapsedSections["recent-trips"] && (
+            <ul className="mt-4 divide-y divide-border text-sm">
+              {recent?.trips.map((t: any) => (
+                <li key={t.id} className="flex justify-between py-2.5">
+                  <span className="font-medium">{t.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t.status} · {new Date(t.created_at).toLocaleDateString()}
+                  </span>
+                </li>
+              )) ?? <li className="py-2 text-muted-foreground">—</li>}
+            </ul>
+          )}
         </section>
         <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-          <h2 className="mb-4 font-display text-xl font-semibold">Todos los usuarios</h2>
-          <ul className="divide-y divide-border text-sm">
-            {(allUsers ?? []).map((user) => (
-              <li key={user.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0 truncate font-medium">
-                  {user.display_name ?? user.email ?? "-"}
-                </span>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  {new Date(user.created_at).toLocaleDateString()}
-                  <button
-                    type="button"
-                    disabled={!user.requestId}
-                    onClick={() =>
-                      toggleUserAuthorization({ id: user.requestId ?? "", status: user.status })
-                    }
-                    className={
-                      user.status === "approved"
-                        ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700 disabled:opacity-50"
-                        : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700 disabled:opacity-50"
-                    }
-                  >
-                    {user.status === "approved" ? "Autorizado" : "No autorizado"}
-                  </button>
-                  <label
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                    title="Permitir uso de IA"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={user.can_use_ai}
-                      disabled={user.status !== "approved"}
-                      onChange={(event) => void toggleAiPermission(user.id, event.target.checked)}
-                    />
-                    IA
-                  </label>
-                </span>
-              </li>
-            ))}
-            {(!allUsers || allUsers.length === 0) && (
-              <li className="py-2 text-muted-foreground">-</li>
-            )}
-          </ul>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-semibold">Todos los usuarios</h2>
+            <SectionToggle section="all-users" />
+          </div>
+          {!collapsedSections["all-users"] && (
+            <ul className="mt-4 divide-y divide-border text-sm">
+              {(allUsers ?? []).map((user) => (
+                <li key={user.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 truncate font-medium">
+                    {user.display_name ?? user.email ?? "-"}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    {new Date(user.created_at).toLocaleDateString()}
+                    <button
+                      type="button"
+                      disabled={!user.requestId}
+                      onClick={() =>
+                        toggleUserAuthorization({ id: user.requestId ?? "", status: user.status })
+                      }
+                      className={
+                        user.status === "approved"
+                          ? "rounded-full bg-green-100 px-2 py-1 font-medium text-green-700 disabled:opacity-50"
+                          : "rounded-full bg-red-100 px-2 py-1 font-medium text-red-700 disabled:opacity-50"
+                      }
+                    >
+                      {user.status === "approved" ? "Autorizado" : "No autorizado"}
+                    </button>
+                    <label
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                      title="Permitir uso de IA"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={user.can_use_ai}
+                        disabled={user.status !== "approved"}
+                        onChange={(event) => void toggleAiPermission(user.id, event.target.checked)}
+                      />
+                      IA
+                    </label>
+                  </span>
+                </li>
+              ))}
+              {(!allUsers || allUsers.length === 0) && (
+                <li className="py-2 text-muted-foreground">-</li>
+              )}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -726,453 +758,491 @@ function AdminPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <MessageCircle className="h-5 w-5 text-primary" />
-            <div>
-              <h2 className="font-display text-xl font-semibold">Comentarios públicos</h2>
+            <h2 className="font-display text-xl font-semibold">Comentarios públicos</h2>
+          </div>
+          <SectionToggle section="comments" />
+        </div>
+        {!collapsedSections.comments && (
+          <>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">Gestiona comentarios y sus hilos.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={commentsBusy || !commentIdsForAction.length}
+                  onClick={() => void updateSelectedComments(false)}
+                >
+                  <EyeOff className="h-4 w-4" /> Ocultar
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={commentsBusy || !commentIdsForAction.length}
+                  onClick={() => void updateSelectedComments(true)}
+                >
+                  <Eye className="h-4 w-4" /> Mostrar
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={commentsBusy || !commentIdsForAction.length}
+                  onClick={() => void deleteSelectedComments()}
+                >
+                  <Trash2 className="h-4 w-4" /> Borrar
+                </Button>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={commentsBusy || !commentIdsForAction.length}
-              onClick={() => void updateSelectedComments(false)}
-            >
-              <EyeOff className="h-4 w-4" /> Ocultar
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={commentsBusy || !commentIdsForAction.length}
-              onClick={() => void updateSelectedComments(true)}
-            >
-              <Eye className="h-4 w-4" /> Mostrar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={commentsBusy || !commentIdsForAction.length}
-              onClick={() => void deleteSelectedComments()}
-            >
-              <Trash2 className="h-4 w-4" /> Borrar
-            </Button>
-          </div>
-        </div>
-        <div className="mt-4 flex items-center gap-2 border-b border-border pb-3 text-sm">
-          <input
-            type="checkbox"
-            checked={comments.length > 0 && selectedCommentIds.size === comments.length}
-            onChange={(event) =>
-              setSelectedCommentIds(
-                event.target.checked ? new Set(comments.map((comment) => comment.id)) : new Set(),
-              )
-            }
-          />
-          Seleccionar todos ({comments.length})
-          {selectedCommentIds.size > 0 && (
-            <span className="text-muted-foreground">
-              · Afecta a {commentIdsForAction.length} comentarios del hilo
-            </span>
-          )}
-        </div>
-        <div className="mt-3 divide-y divide-border rounded-xl border border-border">
-          {comments.map((comment) => (
-            <label
-              key={comment.id}
-              className="flex cursor-pointer items-start gap-3 p-3 text-sm hover:bg-secondary/30"
-            >
+            <div className="mt-4 flex items-center gap-2 border-b border-border pb-3 text-sm">
               <input
                 type="checkbox"
-                className="mt-1"
-                checked={selectedCommentIds.has(comment.id)}
-                onChange={(event) => toggleCommentSelection(comment.id, event.target.checked)}
+                checked={comments.length > 0 && selectedCommentIds.size === comments.length}
+                onChange={(event) =>
+                  setSelectedCommentIds(
+                    event.target.checked
+                      ? new Set(comments.map((comment) => comment.id))
+                      : new Set(),
+                  )
+                }
               />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <strong>{comment.author_name}</strong>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(comment.created_at).toLocaleString("es-ES")}
-                  </span>
-                  {comment.parent_id && (
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Respuesta</span>
-                  )}
-                  <span
-                    className={
-                      comment.is_public
-                        ? "rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700"
-                        : "rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700"
-                    }
-                  >
-                    {comment.is_public ? "Visible" : "Oculto"}
-                  </span>
+              Seleccionar todos ({comments.length})
+              {selectedCommentIds.size > 0 && (
+                <span className="text-muted-foreground">
+                  · Afecta a {commentIdsForAction.length} comentarios del hilo
                 </span>
-                <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">
-                  {comment.body}
-                </span>
-                {(comment.city_id || comment.trip_id || comment.place_id) && (
-                  <span className="mt-1 block text-xs text-primary">
-                    Asociado a{" "}
-                    {comment.city_id
-                      ? "una ciudad"
-                      : comment.trip_id
-                        ? "un viaje"
-                        : "un lugar imprescindible"}
+              )}
+            </div>
+            <div className="mt-3 divide-y divide-border rounded-xl border border-border">
+              {comments.map((comment) => (
+                <label
+                  key={comment.id}
+                  className="flex cursor-pointer items-start gap-3 p-3 text-sm hover:bg-secondary/30"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={selectedCommentIds.has(comment.id)}
+                    onChange={(event) => toggleCommentSelection(comment.id, event.target.checked)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <strong>{comment.author_name}</strong>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(comment.created_at).toLocaleString("es-ES")}
+                      </span>
+                      {comment.parent_id && (
+                        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">
+                          Respuesta
+                        </span>
+                      )}
+                      <span
+                        className={
+                          comment.is_public
+                            ? "rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700"
+                            : "rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700"
+                        }
+                      >
+                        {comment.is_public ? "Visible" : "Oculto"}
+                      </span>
+                    </span>
+                    <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">
+                      {comment.body}
+                    </span>
+                    {(comment.city_id || comment.trip_id || comment.place_id) && (
+                      <span className="mt-1 block text-xs text-primary">
+                        Asociado a{" "}
+                        {comment.city_id
+                          ? "una ciudad"
+                          : comment.trip_id
+                            ? "un viaje"
+                            : "un lugar imprescindible"}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </label>
-          ))}
-          {comments.length === 0 && (
-            <p className="p-5 text-sm text-muted-foreground">Todavía no hay comentarios.</p>
-          )}
-        </div>
+                </label>
+              ))}
+              {comments.length === 0 && (
+                <p className="p-5 text-sm text-muted-foreground">Todavía no hay comentarios.</p>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ImageIcon className="h-5 w-5 text-primary" />
-          <div className="mr-auto">
-            <h2 className="font-display text-xl font-semibold">
-              Contenido de la pantalla de inicio y guía
-            </h2>
-            <p className="text-sm text-muted-foreground">
+          <h2 className="mr-auto font-display text-xl font-semibold">
+            Contenido de la pantalla de inicio y guía
+          </h2>
+          <SectionToggle section="home-content" />
+        </div>
+        {!collapsedSections["home-content"] && (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
               Carga una imagen o un vídeo y decide si se muestra al entrar en la aplicación.
             </p>
-          </div>
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={Boolean(homeMediaSettings?.button_pulse)}
-              onChange={(event) => setGlobalButtonPulse(event.target.checked)}
-            />
-            Efecto rojo parpadeante
-          </label>
-        </div>
-
-        <div className="mt-5 grid gap-4 rounded-xl border border-border bg-background/50 p-4 md:grid-cols-3">
-          <label className="text-sm font-medium">
-            Literal del botón
-            <input
-              value={homeMediaSettings?.welcome_button_label ?? "Mensaje de bienvenida"}
-              onChange={(event) =>
-                queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
-                  current ? { ...current, welcome_button_label: event.target.value } : current,
-                )
-              }
-              onBlur={(event) =>
-                void setWelcomeContent({
-                  welcome_button_label: event.target.value.trim() || "Mensaje de bienvenida",
-                })
-              }
-              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              maxLength={80}
-            />
-          </label>
-          <label className="text-sm font-medium">
-            Tipo de contenido
-            <select
-              value={
-                (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ??
-                "home_media"
-              }
-              onChange={(event) =>
-                void setWelcomeContent({
-                  welcome_content_type: event.target.value as WelcomeContentType,
-                  welcome_content_id: null,
-                })
-              }
-              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="home_media">Contenido almacenado</option>
-              <option value="trip">Viaje público</option>
-              <option value="city">Ciudad pública</option>
-              <option value="place">Lugar imprescindible</option>
-              <option value="photo">Fotografía pública</option>
-              <option value="instagram">Post de Instagram público</option>
-            </select>
-          </label>
-          {welcomeType !== "home_media" && (
-            <label className="text-sm font-medium">
-              Elemento
-              <select
-                value={homeMediaSettings.welcome_content_id ?? ""}
-                onChange={(event) =>
-                  void setWelcomeContent({ welcome_content_id: event.target.value || null })
-                }
-                className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">
-                  {welcomeTargetsLoading ? "Cargando elementos..." : "Selecciona un elemento"}
-                </option>
-                {(welcomeTargets as any[]).map((item: any) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}
-                    {item.country
-                      ? ` · ${item.country}`
-                      : item.city_name
-                        ? ` · ${item.city_name}`
-                        : ""}
-                  </option>
-                ))}
-              </select>
-              {welcomeTargetsError && (
-                <span className="mt-1 block text-xs text-destructive">
-                  No se pudieron cargar los elementos públicos.
-                </span>
-              )}
-              {!welcomeTargetsLoading && !welcomeTargetsError && welcomeTargets.length === 0 && (
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  No hay elementos públicos disponibles.
-                </span>
-              )}
+            <label className="mt-4 flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={Boolean(homeMediaSettings?.button_pulse)}
+                onChange={(event) => setGlobalButtonPulse(event.target.checked)}
+              />
+              Efecto rojo parpadeante
             </label>
-          )}
-          {welcomeType === "home_media" && (
-            <p className="self-end text-xs text-muted-foreground">
-              Usa las casillas "Inicio" de los contenidos almacenados para elegir el contenido
-              actual.
-            </p>
-          )}
-        </div>
 
-        <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
-          <label className="flex-1 text-sm font-medium">
-            Archivo
-            <input
-              type="file"
-              accept="image/*,video/*"
-              onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
-              className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-            <span className="mt-1 block text-xs font-normal text-muted-foreground">
-              Imagen o vídeo de hasta 50 MB.
-            </span>
-          </label>
-          <Button type="button" onClick={uploadHomeMedia} disabled={uploadingMedia || !mediaFile}>
-            <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
-          </Button>
-        </div>
-
-        {homeMedia && homeMedia.length > 0 && (
-          <div className="mt-6 divide-y divide-border rounded-xl border border-border">
-            {homeMedia.slice(0, 10).map((media) => (
-              <div
-                key={media.id}
-                className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {media.media_type === "video" ? (
-                    <Video className="h-4 w-4 shrink-0 text-primary" />
-                  ) : (
-                    <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
-                  )}
-                  <span className="truncate">{new Date(media.created_at).toLocaleString()}</span>
-                </span>
-                <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <span className="flex items-center gap-2">
-                    Canales
-                    <label className="flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={media.display_target === "web" || media.display_target === "both"}
-                        onChange={(event) =>
-                          setHomeMediaTarget(
-                            media.id,
-                            event.target.checked
-                              ? media.display_target === "mobile"
-                                ? "both"
-                                : "web"
-                              : media.display_target === "both"
-                                ? "mobile"
-                                : "mobile",
-                          )
-                        }
-                      />{" "}
-                      Web
-                    </label>
-                    <label className="flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={
-                          media.display_target === "mobile" || media.display_target === "both"
-                        }
-                        onChange={(event) =>
-                          setHomeMediaTarget(
-                            media.id,
-                            event.target.checked
-                              ? media.display_target === "web"
-                                ? "both"
-                                : "mobile"
-                              : media.display_target === "both"
-                                ? "web"
-                                : "web",
-                          )
-                        }
-                      />{" "}
-                      Móvil
-                    </label>
-                  </span>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={media.show_on_home}
-                      onChange={(event) =>
-                        setHomeMediaDestination(media.id, "show_on_home", event.target.checked)
-                      }
-                    />{" "}
-                    Inicio
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={media.show_in_guide}
-                      onChange={(event) =>
-                        setHomeMediaDestination(media.id, "show_in_guide", event.target.checked)
-                      }
-                    />{" "}
-                    Guía
-                  </label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => deleteHomeMedia(media)}
-                    aria-label="Borrar contenido"
-                    title="Borrar contenido"
+            <div className="mt-5 grid gap-4 rounded-xl border border-border bg-background/50 p-4 md:grid-cols-3">
+              <label className="text-sm font-medium">
+                Literal del botón
+                <input
+                  value={homeMediaSettings?.welcome_button_label ?? "Mensaje de bienvenida"}
+                  onChange={(event) =>
+                    queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+                      current ? { ...current, welcome_button_label: event.target.value } : current,
+                    )
+                  }
+                  onBlur={(event) =>
+                    void setWelcomeContent({
+                      welcome_button_label: event.target.value.trim() || "Mensaje de bienvenida",
+                    })
+                  }
+                  className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  maxLength={80}
+                />
+              </label>
+              <label className="text-sm font-medium">
+                Tipo de contenido
+                <select
+                  value={
+                    (homeMediaSettings?.welcome_content_type as WelcomeContentType | undefined) ??
+                    "home_media"
+                  }
+                  onChange={(event) =>
+                    void setWelcomeContent({
+                      welcome_content_type: event.target.value as WelcomeContentType,
+                      welcome_content_id: null,
+                    })
+                  }
+                  className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="home_media">Contenido almacenado</option>
+                  <option value="trip">Viaje público</option>
+                  <option value="city">Ciudad pública</option>
+                  <option value="place">Lugar imprescindible</option>
+                  <option value="photo">Fotografía pública</option>
+                  <option value="instagram">Post de Instagram público</option>
+                </select>
+              </label>
+              {welcomeType !== "home_media" && (
+                <label className="text-sm font-medium">
+                  Elemento
+                  <select
+                    value={homeMediaSettings.welcome_content_id ?? ""}
+                    onChange={(event) =>
+                      void setWelcomeContent({ welcome_content_id: event.target.value || null })
+                    }
+                    className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                    <option value="">
+                      {welcomeTargetsLoading ? "Cargando elementos..." : "Selecciona un elemento"}
+                    </option>
+                    {(welcomeTargets as any[]).map((item: any) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name ?? item.caption ?? item.site_name ?? "Sin nombre"}
+                        {item.country
+                          ? ` · ${item.country}`
+                          : item.city_name
+                            ? ` · ${item.city_name}`
+                            : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {welcomeTargetsError && (
+                    <span className="mt-1 block text-xs text-destructive">
+                      No se pudieron cargar los elementos públicos.
+                    </span>
+                  )}
+                  {!welcomeTargetsLoading &&
+                    !welcomeTargetsError &&
+                    welcomeTargets.length === 0 && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        No hay elementos públicos disponibles.
+                      </span>
+                    )}
+                </label>
+              )}
+              {welcomeType === "home_media" && (
+                <p className="self-end text-xs text-muted-foreground">
+                  Usa las casillas "Inicio" de los contenidos almacenados para elegir el contenido
+                  actual.
+                </p>
+              )}
+            </div>
 
-        <label className="mt-5 flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={Boolean((homeMediaSettings as any)?.icon_menu_pulse)}
-            onChange={(event) => void setIconMenuPulse(event.target.checked)}
-          />
-          Activar efecto cambio de color rotativo en el menú de iconos de la página de inicio
-        </label>
+            <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
+              <label className="flex-1 text-sm font-medium">
+                Archivo
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
+                  className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  Imagen o vídeo de hasta 50 MB.
+                </span>
+              </label>
+              <Button
+                type="button"
+                onClick={uploadHomeMedia}
+                disabled={uploadingMedia || !mediaFile}
+              >
+                <Upload className="h-4 w-4" /> {uploadingMedia ? "Guardando…" : "Guardar contenido"}
+              </Button>
+            </div>
+
+            {homeMedia && homeMedia.length > 0 && (
+              <div className="mt-6 divide-y divide-border rounded-xl border border-border">
+                {homeMedia.slice(0, 10).map((media) => (
+                  <div
+                    key={media.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {media.media_type === "video" ? (
+                        <Video className="h-4 w-4 shrink-0 text-primary" />
+                      ) : (
+                        <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
+                      )}
+                      <span className="truncate">
+                        {new Date(media.created_at).toLocaleString()}
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <span className="flex items-center gap-2">
+                        Canales
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={
+                              media.display_target === "web" || media.display_target === "both"
+                            }
+                            onChange={(event) =>
+                              setHomeMediaTarget(
+                                media.id,
+                                event.target.checked
+                                  ? media.display_target === "mobile"
+                                    ? "both"
+                                    : "web"
+                                  : media.display_target === "both"
+                                    ? "mobile"
+                                    : "mobile",
+                              )
+                            }
+                          />{" "}
+                          Web
+                        </label>
+                        <label className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={
+                              media.display_target === "mobile" || media.display_target === "both"
+                            }
+                            onChange={(event) =>
+                              setHomeMediaTarget(
+                                media.id,
+                                event.target.checked
+                                  ? media.display_target === "web"
+                                    ? "both"
+                                    : "mobile"
+                                  : media.display_target === "both"
+                                    ? "web"
+                                    : "web",
+                              )
+                            }
+                          />{" "}
+                          Móvil
+                        </label>
+                      </span>
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          checked={media.show_on_home}
+                          onChange={(event) =>
+                            setHomeMediaDestination(media.id, "show_on_home", event.target.checked)
+                          }
+                        />{" "}
+                        Inicio
+                      </label>
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          checked={media.show_in_guide}
+                          onChange={(event) =>
+                            setHomeMediaDestination(media.id, "show_in_guide", event.target.checked)
+                          }
+                        />{" "}
+                        Guía
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteHomeMedia(media)}
+                        aria-label="Borrar contenido"
+                        title="Borrar contenido"
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <label className="mt-5 flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={Boolean((homeMediaSettings as any)?.icon_menu_pulse)}
+                onChange={(event) => void setIconMenuPulse(event.target.checked)}
+              />
+              Activar efecto cambio de color rotativo en el menú de iconos de la página de inicio
+            </label>
+          </>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-        <div className="flex items-start gap-3">
-          <Globe2 className="h-5 w-5 text-primary" />
-          <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Globe2 className="h-5 w-5 text-primary" />
             <h2 className="font-display text-xl font-semibold">Parámetros Datos País</h2>
-            <p className="text-sm text-muted-foreground">
+          </div>
+          <SectionToggle section="country-data" />
+        </div>
+        {!collapsedSections["country-data"] && (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
               Configura las figuras que aparecen en la vista Datos, separando web y móvil.
             </p>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-6 text-sm">
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={homeMediaSettings?.show_country_figures_web !== false}
-              onChange={(event) => void setCountryFigureVisibility("web", event.target.checked)}
-            />
-            Mostrar figuras en datos · Web
-          </label>
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={homeMediaSettings?.show_country_figures_mobile !== false}
-              onChange={(event) => void setCountryFigureVisibility("mobile", event.target.checked)}
-            />
-            Mostrar figuras en datos · Móvil
-          </label>
-        </div>
-        <div className="mt-5 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[620px] text-sm">
-            <thead className="bg-secondary/40 text-left">
-              <tr>
-                <th className="p-3 font-medium">País</th>
-                <th className="p-3 font-medium">Icono 1</th>
-                <th className="p-3 font-medium">Icono 2</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {(countrySources ?? []).map(({ key, country }) => {
-                const settings = ((homeMediaSettings as any)?.country_figure_icons ??
-                  {}) as CountryFigureSettings;
-                const values = Object.prototype.hasOwnProperty.call(settings, key)
-                  ? (settings[key] ?? [])
-                  : countryFigureValues(country);
-                return (
-                  <tr key={key}>
-                    <td className="p-3 font-medium">{country}</td>
-                    {[0, 1].map((slot) => (
-                      <td className="p-3" key={slot}>
-                        <select
-                          value={values[slot] ?? ""}
-                          onChange={(event) =>
-                            void setCountryFigureIcon(country, slot as 0 | 1, event.target.value)
-                          }
-                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-2xl"
-                          aria-label={`${country}: icono ${slot + 1}`}
-                        >
-                          <option value="">Ninguno</option>
-                          {COUNTRY_FIGURE_OPTIONS.map((icon) => (
-                            <option key={icon} value={icon}>
-                              {icon}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    ))}
+            <div className="mt-4 flex flex-wrap gap-6 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={homeMediaSettings?.show_country_figures_web !== false}
+                  onChange={(event) => void setCountryFigureVisibility("web", event.target.checked)}
+                />
+                Mostrar figuras en datos · Web
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={homeMediaSettings?.show_country_figures_mobile !== false}
+                  onChange={(event) =>
+                    void setCountryFigureVisibility("mobile", event.target.checked)
+                  }
+                />
+                Mostrar figuras en datos · Móvil
+              </label>
+            </div>
+            <div className="mt-5 overflow-x-auto rounded-xl border border-border">
+              <table className="w-full min-w-[620px] text-sm">
+                <thead className="bg-secondary/40 text-left">
+                  <tr>
+                    <th className="p-3 font-medium">País</th>
+                    <th className="p-3 font-medium">Icono 1</th>
+                    <th className="p-3 font-medium">Icono 2</th>
                   </tr>
-                );
-              })}
-              {(!countrySources || countrySources.length === 0) && (
-                <tr>
-                  <td colSpan={3} className="p-4 text-center text-muted-foreground">
-                    No hay países registrados en viajes o ciudades.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {(countrySources ?? []).map(({ key, country }) => {
+                    const settings = ((homeMediaSettings as any)?.country_figure_icons ??
+                      {}) as CountryFigureSettings;
+                    const values = Object.prototype.hasOwnProperty.call(settings, key)
+                      ? (settings[key] ?? [])
+                      : countryFigureValues(country);
+                    return (
+                      <tr key={key}>
+                        <td className="p-3 font-medium">{country}</td>
+                        {[0, 1].map((slot) => (
+                          <td className="p-3" key={slot}>
+                            <select
+                              value={values[slot] ?? ""}
+                              onChange={(event) =>
+                                void setCountryFigureIcon(
+                                  country,
+                                  slot as 0 | 1,
+                                  event.target.value,
+                                )
+                              }
+                              className="w-full rounded-md border border-input bg-background px-3 py-2 text-2xl"
+                              aria-label={`${country}: icono ${slot + 1}`}
+                            >
+                              <option value="">Ninguno</option>
+                              {COUNTRY_FIGURE_OPTIONS.map((icon) => (
+                                <option key={icon} value={icon}>
+                                  {icon}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                  {(!countrySources || countrySources.length === 0) && (
+                    <tr>
+                      <td colSpan={3} className="p-4 text-center text-muted-foreground">
+                        No hay países registrados en viajes o ciudades.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-        <div>
+        <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">
             Contenido multimedia de los lugares
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Controla qué contenido asociado a cada lugar aparece en sus cuadros.
-          </p>
+          <SectionToggle section="place-media" />
         </div>
-        <div className="mt-4 flex flex-wrap gap-6 text-sm">
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={(homeMediaSettings as any)?.show_place_photos !== false}
-              onChange={(event) =>
-                void setPlaceMediaVisibility("show_place_photos", event.target.checked)
-              }
-            />
-            Mostrar fotografías de lugar
-          </label>
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={(homeMediaSettings as any)?.show_place_posts !== false}
-              onChange={(event) =>
-                void setPlaceMediaVisibility("show_place_posts", event.target.checked)
-              }
-            />
-            Mostrar post de lugar
-          </label>
-        </div>
+        {!collapsedSections["place-media"] && (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Controla qué contenido asociado a cada lugar aparece en sus cuadros.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-6 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={(homeMediaSettings as any)?.show_place_photos !== false}
+                  onChange={(event) =>
+                    void setPlaceMediaVisibility("show_place_photos", event.target.checked)
+                  }
+                />
+                Mostrar fotografías de lugar
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={(homeMediaSettings as any)?.show_place_posts !== false}
+                  onChange={(event) =>
+                    void setPlaceMediaVisibility("show_place_posts", event.target.checked)
+                  }
+                />
+                Mostrar post de lugar
+              </label>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
