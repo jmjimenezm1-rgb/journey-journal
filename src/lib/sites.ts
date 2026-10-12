@@ -28,12 +28,16 @@ const TABLES: Record<SiteKind, string> = {
 
 const SITES_PAGE_SIZE = 1000;
 
-export async function fetchSites(cityIds?: string[], userId?: string): Promise<Site[]> {
+export async function fetchSites(
+  cityIds?: string[],
+  userId?: string,
+  publicOnly = false,
+): Promise<Site[]> {
   const out: Site[] = [];
 
-console.log("fetchSites");
-console.log("cityIds =", cityIds);
-  
+  console.log("fetchSites");
+  console.log("cityIds =", cityIds);
+
   for (const kind of Object.keys(TABLES) as SiteKind[]) {
     let from = 0;
     while (true) {
@@ -43,6 +47,7 @@ console.log("cityIds =", cityIds);
         .order("name");
       if (cityIds && cityIds.length) q = q.in("city_id", cityIds);
       if (userId) q = q.eq("user_id", userId);
+      if (publicOnly) q = q.eq("visibility", "public");
       const { data, error } = await q.range(from, from + SITES_PAGE_SIZE - 1);
 
       if (error) {
@@ -53,7 +58,11 @@ console.log("cityIds =", cityIds);
       const rows = (data ?? []) as any[];
       for (const r of rows) {
         out.push({
-          id: r.id, kind, name: r.name, city_id: r.city_id ?? null, trip_id: r.trip_id ?? null,
+          id: r.id,
+          kind,
+          name: r.name,
+          city_id: r.city_id ?? null,
+          trip_id: r.trip_id ?? null,
           address: r.address ?? null,
           lat: r.lat != null ? Number(r.lat) : null,
           lng: r.lng != null ? Number(r.lng) : null,
@@ -70,7 +79,9 @@ console.log("cityIds =", cityIds);
 
 export const siteKey = (kind: SiteKind, id: string) => `${kind}:${id}`;
 
-export function parseSiteKey(value: string | undefined | null): { kind: SiteKind; id: string } | null {
+export function parseSiteKey(
+  value: string | undefined | null,
+): { kind: SiteKind; id: string } | null {
   if (!value || !value.includes(":")) return null;
   const [kind, id] = value.split(":");
   if (kind !== "place" && kind !== "restaurant" && kind !== "hotel") return null;

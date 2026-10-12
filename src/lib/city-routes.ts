@@ -74,18 +74,25 @@ function toTarget(row: any): RouteTarget | null {
   }
   if (row.hotels) {
     const h = row.hotels;
-    return { ...h, kind: "hotel", category: h.zona_recomendada ?? null, description: h.notes ?? null };
+    return {
+      ...h,
+      kind: "hotel",
+      category: h.zona_recomendada ?? null,
+      description: h.notes ?? null,
+    };
   }
   return null;
 }
 
-export async function fetchCityRoutes(cityId: string): Promise<CityRoute[]> {
-  const { data: routes, error } = await supabase
+export async function fetchCityRoutes(cityId: string, publicOnly = false): Promise<CityRoute[]> {
+  let routeQuery = supabase
     .from("city_routes")
     .select("*")
     .eq("city_id", cityId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
+  if (publicOnly) routeQuery = routeQuery.eq("visibility", "public");
+  const { data: routes, error } = await routeQuery;
   if (error) throw error;
   const list = (routes ?? []) as any[];
   if (!list.length) return [];
@@ -93,7 +100,10 @@ export async function fetchCityRoutes(cityId: string): Promise<CityRoute[]> {
   const { data: days } = await supabase
     .from("city_route_days")
     .select("*")
-    .in("route_id", list.map((r) => r.id))
+    .in(
+      "route_id",
+      list.map((r) => r.id),
+    )
     .order("day_number", { ascending: true });
   const dayList = (days ?? []) as any[];
 
@@ -101,10 +111,11 @@ export async function fetchCityRoutes(cityId: string): Promise<CityRoute[]> {
   if (dayList.length) {
     const { data: stops } = await supabase
       .from("city_route_stops")
-      .select(
-        "*, places(*), restaurants(*), hotels(*)",
+      .select("*, places(*), restaurants(*), hotels(*)")
+      .in(
+        "day_id",
+        dayList.map((d) => d.id),
       )
-      .in("day_id", dayList.map((d) => d.id))
       .order("position", { ascending: true });
     stopList = (stops ?? []) as any[];
   }
@@ -170,7 +181,10 @@ export function formatMinutes(min: number) {
 }
 
 function slug(s: string) {
-  return (s || "ruta").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  return (s || "ruta")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 }
 
 export function exportRoutePDF(route: CityRoute, cityName: string) {
@@ -180,12 +194,20 @@ export function exportRoutePDF(route: CityRoute, cityName: string) {
   const bottom = doc.internal.pageSize.getHeight() - margin;
   let y = margin;
 
-  const write = (text: string, size = 10, bold = false, color: [number, number, number] = [20, 20, 20]) => {
+  const write = (
+    text: string,
+    size = 10,
+    bold = false,
+    color: [number, number, number] = [20, 20, 20],
+  ) => {
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size);
     doc.setTextColor(...color);
     for (const line of doc.splitTextToSize(text, width)) {
-      if (y > bottom) { doc.addPage(); y = margin; }
+      if (y > bottom) {
+        doc.addPage();
+        y = margin;
+      }
       doc.text(line, margin, y);
       y += size + 4;
     }
@@ -200,14 +222,21 @@ export function exportRoutePDF(route: CityRoute, cityName: string) {
     const t = dayTotals(day);
     y += 6;
     write(`Día ${day.day_number}${day.title ? ` · ${day.title}` : ""}`, 14, true);
-    write(`Tiempo total: ${formatMinutes(t.min)} · Coste estimado: ${t.cost ? t.cost.toFixed(2) : "0"}`, 9);
+    write(
+      `Tiempo total: ${formatMinutes(t.min)} · Coste estimado: ${t.cost ? t.cost.toFixed(2) : "0"}`,
+      9,
+    );
     if (day.notes) write(day.notes, 9);
     const url = buildDirectionsUrl(day.stops);
     if (url) write(`Ruta en Google Maps: ${url}`, 8, false, [40, 80, 160]);
     y += 4;
     day.stops.forEach((s, i) => {
       const t2 = s.target;
-      write(`${i + 1}. ${t2?.name ?? "(elemento eliminado)"}${t2 ? ` — ${kindLabel(t2.kind)}` : ""}`, 11, true);
+      write(
+        `${i + 1}. ${t2?.name ?? "(elemento eliminado)"}${t2 ? ` — ${kindLabel(t2.kind)}` : ""}`,
+        11,
+        true,
+      );
       const meta: string[] = [];
       if (s.hora_prevista) meta.push(`Hora: ${s.hora_prevista}`);
       if (s.duracion_min) meta.push(`Duración: ${formatMinutes(s.duracion_min)}`);
