@@ -335,7 +335,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
             publicMode={publicMode}
           />
         ) : (
-          <CitiesMap country={country} cities={cities ?? []} />
+          <CitiesMap country={country} cities={cities ?? []} publicMode={publicMode} />
         )
       ) : view === "table" ? (
         <TripsTable country={country} trips={trips ?? []} publicMode={publicMode} />
@@ -485,7 +485,6 @@ function CitiesTable({
   publicMode?: boolean;
 }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
   const lived = daysLived(profile);
   const dayMap = cityDaysMap(
     allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
@@ -517,7 +516,6 @@ function CitiesTable({
               key={c.id}
               country={country}
               city={c}
-              stop={stop}
               days={dayMap.get(c.id) ?? 0}
               lived={lived}
               publicMode={publicMode}
@@ -532,14 +530,12 @@ function CitiesTable({
 function CityRow({
   country,
   city: c,
-  stop,
   days,
   lived,
   publicMode = false,
 }: {
   country: string;
   city: City;
-  stop: (e: React.MouseEvent) => void;
   days: number;
   lived: number | null;
   publicMode?: boolean;
@@ -604,7 +600,17 @@ function CityRow({
           {/* SITES */}
 
           <Link
-            onClick={stop}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              navigate({
+                to: (publicMode
+                  ? "/explore/countries/$country/cities/$cityId"
+                  : "/countries/$country/cities/$cityId") as any,
+                params: { country, cityId },
+                search: { tab: "sites" } as any,
+              });
+            }}
             to={
               (publicMode
                 ? "/explore/countries/$country/cities/$cityId"
@@ -632,8 +638,15 @@ function CityRow({
           {/* GALLERY */}
 
           <Link
-            onClick={stop}
-            to="/gallery"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              navigate({
+                to: (publicMode ? "/explore/gallery" : "/gallery") as any,
+                search: { city: cityId, cityName, ts: Date.now() } as any,
+              });
+            }}
+            to={(publicMode ? "/explore/gallery" : "/gallery") as any}
             search={
               {
                 city: cityId,
@@ -651,8 +664,15 @@ function CityRow({
           {/* MAP */}
 
           <Link
-            onClick={stop}
-            to="/map"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              navigate({
+                to: (publicMode ? "/explore/map" : "/map") as any,
+                search: { city: cityId, cityName, ts: Date.now() } as any,
+              });
+            }}
+            to={(publicMode ? "/explore/map" : "/map") as any}
             search={
               {
                 city: cityId,
@@ -960,7 +980,15 @@ function FullscreenMapButton({
   );
 }
 
-function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
+function CitiesMap({
+  country,
+  cities,
+  publicMode = false,
+}: {
+  country: string;
+  cities: City[];
+  publicMode?: boolean;
+}) {
   const navigate = useNavigate();
   const { data: visited } = useVisitedCities();
   const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap(
@@ -978,7 +1006,9 @@ function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
           });
           m.addListener("click", () =>
             navigate({
-              to: "/countries/$country/cities/$cityId",
+              to: (publicMode
+                ? "/explore/countries/$country/cities/$cityId"
+                : "/countries/$country/cities/$cityId") as any,
               params: { country, cityId: c.id },
               search: { tab: "sites" } as any,
             }),
