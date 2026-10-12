@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ArrowLeft, Camera, Landmark, MapPin, Plane } from "lucide-react";
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/explore/countries/$country")({
 function PublicCountryDetail() {
   const { country } = Route.useParams();
   const { countryTab } = Route.useSearch();
+  const navigate = useNavigate();
   const { data: trips = [] } = useQuery({
     queryKey: ["public-country-trips", country],
     queryFn: async () =>
@@ -103,10 +104,20 @@ function PublicCountryDetail() {
               variant={countryTab === value ? "default" : "outline"}
               size="sm"
             >
-              <a href={`/explore/countries/${encodeURIComponent(country)}?countryTab=${value}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    to: "/explore/countries/$country",
+                    params: { country },
+                    search: { countryTab: value } as any,
+                  })
+                }
+                className="inline-flex items-center"
+              >
                 <Icon className="mr-2 h-4 w-4" />
                 {label}
-              </a>
+              </button>
             </Button>
           ))}
         </nav>
