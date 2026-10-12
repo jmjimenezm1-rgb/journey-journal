@@ -86,9 +86,9 @@ function PublicCountryDetail() {
       <main className="container mx-auto space-y-6 px-4 pb-12 pt-24 sm:px-6">
         <div className="flex items-center gap-3">
           <Button asChild variant="ghost" size="icon" aria-label="Volver">
-            <Link to="/explore/countries">
+            <a href="/explore/countries">
               <ArrowLeft className="h-5 w-5" />
-            </Link>
+            </a>
           </Button>
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-primary">País público</p>
@@ -103,14 +103,10 @@ function PublicCountryDetail() {
               variant={countryTab === value ? "default" : "outline"}
               size="sm"
             >
-              <Link
-                to="/explore/countries/$country"
-                params={{ country }}
-                search={{ countryTab: value } as any}
-              >
+              <a href={`/explore/countries/${encodeURIComponent(country)}?countryTab=${value}`}>
                 <Icon className="mr-2 h-4 w-4" />
                 {label}
-              </Link>
+              </a>
             </Button>
           ))}
         </nav>
