@@ -30,7 +30,7 @@ import { norm } from "@/lib/profile-stats";
 import { CopySharedButton } from "@/components/CopySharedButton";
 
 export const Route = createFileRoute("/_authenticated/trips/")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { new?: boolean } => ({
     new: search.new === true || search.new === "true",
   }),
   head: () => ({ meta: [{ title: "Viajes · Atlas" }] }),
