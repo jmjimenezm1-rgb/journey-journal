@@ -1,9 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { Compass } from "lucide-react";
+import { Compass, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/BackButton";
 
-export function SiteHeader({ showBack = true }: { showBack?: boolean }) {
+export function SiteHeader({
+  showBack = true,
+  brand = "Atlas",
+  showComments = false,
+}: {
+  showBack?: boolean;
+  brand?: string;
+  showComments?: boolean;
+}) {
   return (
     <header className="absolute top-0 left-0 right-0 z-20">
       <div className="container mx-auto flex items-center justify-between px-6 py-5">
@@ -11,12 +19,30 @@ export function SiteHeader({ showBack = true }: { showBack?: boolean }) {
           {showBack && <BackButton className="border-cream/40 text-cream hover:bg-white/10" />}
           <Link to="/" className="flex items-center gap-2 text-cream">
             <Compass className="h-6 w-6" />
-            <span className="font-display text-xl font-semibold tracking-tight">Atlas</span>
+            <span className="font-display text-xl font-semibold tracking-tight">{brand}</span>
           </Link>
         </div>
         <nav className="flex items-center gap-2">
+          {showComments && (
+            <Button
+              asChild
+              variant="ghost"
+              className="text-cream hover:bg-white/10 hover:text-cream"
+            >
+              <Link
+                to="/comments"
+                search={{ cityId: undefined, tripId: undefined }}
+                aria-label="Deja tus comentarios"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span className="hidden sm:inline">Deja tus comentarios</span>
+              </Link>
+            </Button>
+          )}
           <Button asChild>
-            <Link to="/login" search={{ mode: "signup" }}>Empezar</Link>
+            <Link to="/login" search={{ mode: "signup" }}>
+              Empezar
+            </Link>
           </Button>
         </nav>
       </div>
