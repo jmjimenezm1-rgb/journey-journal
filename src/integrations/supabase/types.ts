@@ -8,6 +8,74 @@ export type Database = {
   };
   public: {
     Tables: {
+      comments: {
+        Row: {
+          author_name: string;
+          body: string;
+          city_id: string | null;
+          created_at: string;
+          id: string;
+          is_public: boolean;
+          parent_id: string | null;
+          place_id: string | null;
+          trip_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          author_name: string;
+          body: string;
+          city_id?: string | null;
+          created_at?: string;
+          id?: string;
+          is_public?: boolean;
+          parent_id?: string | null;
+          place_id?: string | null;
+          trip_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          author_name?: string;
+          body?: string;
+          city_id?: string | null;
+          created_at?: string;
+          id?: string;
+          is_public?: boolean;
+          parent_id?: string | null;
+          place_id?: string | null;
+          trip_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "comments_city_id_fkey";
+            columns: ["city_id"];
+            isOneToOne: false;
+            referencedRelation: "cities";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "comments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_place_id_fkey";
+            columns: ["place_id"];
+            isOneToOne: false;
+            referencedRelation: "places";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_trip_id_fkey";
+            columns: ["trip_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       access_requests: {
         Row: {
           can_use_ai: boolean;
