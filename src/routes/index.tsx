@@ -536,7 +536,7 @@ function Index() {
               icon: MapPin,
               bg: bgCities,
               title: "Las ciudades",
-              desc: "Fichas detalladas con clima, moneda y duración recomendada.",
+              desc: "Fichas detalladas con los lugares y rutas a visitar.",
               to: "/explore/cities" as const,
             },
             {
@@ -606,7 +606,7 @@ function Index() {
       </section>
 
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
-        Atlas · Diario de viajes para exploradores modernos
+        Travesías · Diario de viajes y experiencias
       </footer>
     </div>
   );

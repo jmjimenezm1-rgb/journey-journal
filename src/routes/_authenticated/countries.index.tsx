@@ -17,16 +17,17 @@ import {
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
+import visitedStamp from "@/assets/visitado.jpg";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
     meta: [
-      { title: "Países visitados · Atlas" },
+      { title: "Países visitados · Travesías" },
       {
         name: "description",
         content: "Explora los países que has visitado en vista de tabla o en un mapa interactivo.",
       },
-      { property: "og:title", content: "Países visitados · Atlas" },
+      { property: "og:title", content: "Países visitados · Travesías" },
       { property: "og:description", content: "Tabla y mapa de los países de tus viajes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -256,7 +257,7 @@ function CountriesPage() {
     <div className="container mx-auto space-y-6 px-6 pb-4 pt-0">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Atlas</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Travesías</p>
           <h1 className="truncate font-display text-3xl font-bold">Países visitados</h1>
           <p className="text-sm text-muted-foreground">
             {rows.length} países · {rows.reduce((s, r) => s + r.cities, 0)} ciudades ·{" "}
@@ -1150,16 +1151,20 @@ function CountriesData({
                   />
                 ) : null}
                 <span className="absolute inset-0 bg-white/45" />
-                <span
-                  className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white"
-                  style={{ backgroundColor: statusColor(row.status) }}
-                >
-                  {row.status === "ongoing"
-                    ? "En curso"
-                    : row.status === "planned"
-                      ? "Planificado"
-                      : "Visitado"}
-                </span>
+                {row.status === "visited" ? (
+                  <img
+                    src={visitedStamp}
+                    alt="Visitado"
+                    className="absolute right-2 top-2 z-20 w-28 rotate-[-8deg] object-contain mix-blend-multiply opacity-90"
+                  />
+                ) : (
+                  <span
+                    className="relative z-10 self-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white"
+                    style={{ backgroundColor: statusColor(row.status) }}
+                  >
+                    {row.status === "ongoing" ? "En curso" : "Planificado"}
+                  </span>
+                )}
                 <span className="relative z-10 text-[11px] text-ink/65">
                   {row.essentialPlaces} imprescindibles
                 </span>

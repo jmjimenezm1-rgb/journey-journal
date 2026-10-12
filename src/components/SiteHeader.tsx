@@ -5,7 +5,7 @@ import { BackButton } from "@/components/BackButton";
 
 export function SiteHeader({
   showBack = true,
-  brand = "Atlas",
+  brand = "Travesías",
   showComments = false,
   backClassName,
 }: {

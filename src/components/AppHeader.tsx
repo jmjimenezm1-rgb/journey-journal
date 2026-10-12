@@ -35,9 +35,16 @@ export function AppHeader() {
   const { data: isAdmin } = useQuery({
     queryKey: ["is-admin"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return false;
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
       return !!data;
     },
   });
@@ -56,7 +63,9 @@ export function AppHeader() {
         .limit(2);
       if (error) throw error;
       const items = data ?? [];
-      const matching = items.filter((item) => item.display_target === displayTarget || item.display_target === "both");
+      const matching = items.filter(
+        (item) => item.display_target === displayTarget || item.display_target === "both",
+      );
       return matching[0] ?? (items.length === 1 ? items[0] : null);
     },
   });
@@ -73,16 +82,22 @@ export function AppHeader() {
           <BackButton />
           <Link to="/dashboard" className="flex items-center gap-2">
             <Compass className="h-5 w-5 text-primary" />
-            <span className="font-display text-lg font-semibold">Atlas</span>
+            <span className="font-display text-lg font-semibold">Travesías</span>
           </Link>
         </div>
         <nav className="hidden md:flex items-center gap-1">
-          {NAV.filter((n) => (n.to !== "/ai-hub" || isAdmin === true) && (n.to !== "/trip-generator" || canUseAi)).map((n) => (
+          {NAV.filter(
+            (n) =>
+              (n.to !== "/ai-hub" || isAdmin === true) && (n.to !== "/trip-generator" || canUseAi),
+          ).map((n) => (
             <Link
               key={n.to}
               to={n.to}
               className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              activeProps={{ className: "rounded-md px-3 py-1.5 text-sm font-medium bg-secondary text-foreground" }}
+              activeProps={{
+                className:
+                  "rounded-md px-3 py-1.5 text-sm font-medium bg-secondary text-foreground",
+              }}
             >
               {n.label}
             </Link>
@@ -132,9 +147,23 @@ export function AppHeader() {
             </DialogHeader>
             <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
               {guideMedia.media_type === "video" ? (
-                <video src={supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl} controls className="max-h-[75vh] max-w-full" />
+                <video
+                  src={
+                    supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data
+                      .publicUrl
+                  }
+                  controls
+                  className="max-h-[75vh] max-w-full"
+                />
               ) : (
-                <img src={supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl} alt="Guía" className="max-h-[75vh] max-w-full object-contain" />
+                <img
+                  src={
+                    supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data
+                      .publicUrl
+                  }
+                  alt="Guía"
+                  className="max-h-[75vh] max-w-full object-contain"
+                />
               )}
             </div>
           </DialogContent>
