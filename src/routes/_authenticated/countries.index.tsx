@@ -59,7 +59,7 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-function CountriesPage() {
+export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) {
   const [view, setView] = useState<"table" | "map" | "data">("map");
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
@@ -96,48 +96,61 @@ function CountriesPage() {
   };
 
   const { data: trips } = useQuery({
-    queryKey: ["countries-trips"],
+    queryKey: ["countries-trips", publicMode],
     //queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return [];
-      return (
-        (
-          await supabase
-            .from("trips")
-            .select("id,name,countries,start_date,veces_visitado,km_avion,status")
-            .eq("user_id", user.id)
-        ).data ?? []
-      );
+      let query = supabase
+        .from("trips")
+        .select("id,name,countries,start_date,veces_visitado,km_avion,status");
+      if (publicMode) query = query.eq("visibility", "public");
+      if (!publicMode) {
+        if (!user) return [];
+        query = query.eq("user_id", user.id);
+      }
+      return (await query).data ?? [];
     },
   });
   const { data: cities } = useQuery({
-    queryKey: ["countries-cities"],
+    queryKey: ["countries-cities", publicMode],
     //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return [];
-      return (
-        (
-          await supabase
-            .from("cities")
-            .select("id,name,country,lat,lng,dias")
-            .eq("user_id", user.id)
-        ).data ?? []
-      );
+      let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
+      if (publicMode) query = query.eq("visibility", "public");
+      if (!publicMode) {
+        if (!user) return [];
+        query = query.eq("user_id", user.id);
+      }
+      return (await query).data ?? [];
     },
   });
+  const publicTripIds = useMemo(
+    () => (publicMode ? ((trips ?? []) as any[]).map((trip) => trip.id) : []),
+    [publicMode, trips],
+  );
+  const { data: publicTripCities } = useQuery({
+    queryKey: ["countries-public-trip-cities", publicTripIds],
+    enabled: publicMode && publicTripIds.length > 0,
+    queryFn: async () =>
+      (
+        await supabase
+          .from("trip_cities")
+          .select("trip_id,city_id")
+          .in("trip_id", publicTripIds)
+      ).data ?? [],
+  });
   const { data: profile } = useQuery({
-    queryKey: ["profile-basics"],
+    queryKey: ["profile-basics", publicMode],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return null;
+      if (publicMode || !user) return null;
       return (
         await supabase
           .from("profiles")
@@ -148,21 +161,21 @@ function CountriesPage() {
     },
   });
   const { data: essentialPlaces } = useQuery({
-    queryKey: ["countries-essential-places"],
+    queryKey: ["countries-essential-places", publicMode],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return [];
-      return (
-        (
-          await supabase
-            .from("places")
-            .select("city_id,relevance")
-            .eq("user_id", user.id)
-            .eq("relevance", "imprescindible")
-        ).data ?? []
-      );
+      let query = supabase
+        .from("places")
+        .select("city_id,relevance")
+        .eq("relevance", "imprescindible");
+      if (publicMode) query = query.eq("visibility", "public");
+      if (!publicMode) {
+        if (!user) return [];
+        query = query.eq("user_id", user.id);
+      }
+      return (await query).data ?? [];
     },
   });
   const lived = daysLived(profile ?? undefined);
@@ -180,6 +193,7 @@ function CountriesPage() {
         visited: boolean;
         planned: boolean;
         ongoing: boolean;
+        days: number;
       }
     >();
     const get = (c: string) => {
@@ -195,6 +209,7 @@ function CountriesPage() {
           visited: false,
           planned: false,
           ongoing: false,
+          days: 0,
         });
       return map.get(key)!;
     };
@@ -214,8 +229,10 @@ function CountriesPage() {
     }
     for (const c of (cities ?? []) as any[]) {
       if (!c.country) continue;
+      if (publicMode && (publicTripIds.length === 0 || !(publicTripCities ?? []).some((link: any) => link.city_id === c.id))) continue;
       const e = get(c.country);
       e.cities += 1;
+      e.days += Math.max(0, Number(c.dias ?? 0) || 0);
       if (c.lat != null && c.lng != null) e.pts.push({ lat: Number(c.lat), lng: Number(c.lng) });
     }
     const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
@@ -237,9 +254,9 @@ function CountriesPage() {
           cities: e.cities,
           essentialPlaces: essentialByCountry.get(country) ?? 0,
           years: yearsRange(e.years),
-          livedYears: (dayMap.get(country) ?? 0) / 365.25,
+          livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
-          days: dayMap.get(country) ?? 0,
+          days: publicMode ? e.days : (dayMap.get(country) ?? 0),
           lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
           lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
           status: (e.ongoing
@@ -251,7 +268,9 @@ function CountriesPage() {
         //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips)
     );
-  }, [trips, cities, profile, essentialPlaces]);
+  }, [trips, cities, profile, essentialPlaces, publicMode, publicTripIds, publicTripCities]);
+
+  const countryRoute = publicMode ? "/explore/countries/$country" : "/countries/$country";
 
   return (
     <div className="container mx-auto space-y-6 px-6 pb-4 pt-0">
@@ -335,8 +354,8 @@ function CountriesPage() {
                 <tr key={r.country} className="border-t border-border/60 hover:bg-secondary/40">
                   <td className="p-3 font-medium">
                     <Link
-                      to="/countries/$country"
-                      params={{ country: r.country }}
+                      to={countryRoute as any}
+                      params={{ country: r.country } as any}
                       search={{ countryTab: "trips" } as any}
                       className="inline-flex items-center gap-2 hover:text-primary"
                     >
@@ -355,8 +374,8 @@ function CountriesPage() {
                   <td className="p-3">
                     <div className="inline-flex gap-2">
                       <Link
-                        to="/countries/$country"
-                        params={{ country: r.country }}
+                        to={countryRoute as any}
+                        params={{ country: r.country } as any}
                         search={{ countryTab: "trips" } as any}
                         title="Viajes"
                         aria-label="Viajes"
@@ -365,8 +384,8 @@ function CountriesPage() {
                         <Plane className="h-4 w-4" />
                       </Link>
                       <Link
-                        to="/countries/$country"
-                        params={{ country: r.country }}
+                        to={countryRoute as any}
+                        params={{ country: r.country } as any}
                         search={{ countryTab: "cities" } as any}
                         title="Ciudades"
                         aria-label="Ciudades"
@@ -375,8 +394,8 @@ function CountriesPage() {
                         <MapPin className="h-4 w-4" />
                       </Link>
                       <Link
-                        to="/countries/$country"
-                        params={{ country: r.country }}
+                        to={countryRoute as any}
+                        params={{ country: r.country } as any}
                         search={{ countryTab: "places" } as any}
                         title="Lugares"
                         aria-label="Lugares"
@@ -404,13 +423,14 @@ function CountriesPage() {
           </table>
         </div>
       ) : view === "map" ? (
-        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} />
+        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} publicMode={publicMode} />
       ) : (
         <CountriesData
           rows={rows}
           metrics={metrics}
           showFlags={showFlags}
           showFigures={showCountryFigures}
+          publicMode={publicMode}
           figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
         />
       )}
@@ -968,10 +988,12 @@ function CountriesMap({
   rows,
   metrics,
   showFlags,
+  publicMode,
 }: {
   rows: CountryRow[];
   metrics: Set<DisplayMetric>;
   showFlags: boolean;
+  publicMode: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -1029,8 +1051,8 @@ function CountriesMap({
           const row = byCountry.get(key);
           if (row)
             navigate({
-              to: "/countries/$country",
-              params: { country: row.country },
+              to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
+              params: { country: row.country } as any,
               search: { countryTab: "trips" } as any,
             });
         });
@@ -1043,8 +1065,8 @@ function CountriesMap({
           );
           flagsOverlay = createCountryFlagOverlays(g, map, flagRows, metrics, (row) =>
             navigate({
-              to: "/countries/$country",
-              params: { country: row.country },
+              to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
+              params: { country: row.country } as any,
               search: { countryTab: "trips" } as any,
             }),
           );
@@ -1057,7 +1079,7 @@ function CountriesMap({
       cancelled = true;
       flagsOverlay?.setMap(null);
     };
-  }, [rows, navigate, metrics, showFlags]);
+  }, [rows, navigate, metrics, showFlags, publicMode]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1105,12 +1127,14 @@ function CountriesData({
   showFlags,
   showFigures,
   figureSettings,
+  publicMode,
 }: {
   rows: CountryRow[];
   metrics: Set<DisplayMetric>;
   showFlags: boolean;
   showFigures: boolean;
   figureSettings: CountryFigureSettings | null;
+  publicMode: boolean;
 }) {
   const max = Math.max(...rows.map((row) => metricSize(row, metrics)), 1);
   return (
@@ -1137,8 +1161,8 @@ function CountriesData({
                 </span>
               ) : null}
               <Link
-                to="/countries/$country"
-                params={{ country: row.country }}
+                to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
+                params={{ country: row.country } as any}
                 search={{ countryTab: "trips" } as any}
                 className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl"
                 style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}
