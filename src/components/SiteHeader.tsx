@@ -22,7 +22,7 @@ export function SiteHeader({
             <span className="font-display text-xl font-semibold tracking-tight">{brand}</span>
           </Link>
         </div>
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-0.5 sm:gap-2">
           {showComments && (
             <Button
               asChild
