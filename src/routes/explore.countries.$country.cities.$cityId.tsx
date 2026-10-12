@@ -1,0 +1,13 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { CountryCityDetail } from "@/routes/_authenticated/countries.$country.cities.$cityId";
+
+export const Route = createFileRoute("/explore/countries/$country/cities/$cityId")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: search.tab === "media" || search.tab === "routes" ? search.tab : "sites",
+  }),
+  head: ({ params }) => ({
+    meta: [{ title: `${params.cityId} · ${params.country} · Países públicos · Travesías` }],
+  }),
+  ssr: false,
+  component: () => <CountryCityDetail publicMode />,
+});
