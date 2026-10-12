@@ -253,7 +253,7 @@ function CountriesPage() {
   }, [trips, cities, profile, essentialPlaces]);
 
   return (
-    <div className="container mx-auto space-y-6 px-6 pb-4 pt-2">
+    <div className="container mx-auto space-y-6 px-6 pb-4 pt-0">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Atlas</p>
