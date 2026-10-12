@@ -9,64 +9,51 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as CommentsRouteImport } from './routes/comments'
-import { Route as CurrentTripRouteImport } from './routes/current-trip'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as WorldRouteImport } from './routes/world'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
-import { Route as AuthenticatedAuthorizationRouteImport } from './routes/_authenticated/authorization'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedEssentialPlacesRouteImport } from './routes/_authenticated/essential-places'
-import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
-import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
-import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
-import { Route as AuthenticatedTripGeneratorRouteImport } from './routes/_authenticated/trip-generator'
-import { Route as ExploreCountriesRouteImport } from './routes/explore.countries'
-import { Route as ExploreEssentialPlacesRouteImport } from './routes/explore.essential-places'
-import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
-import { Route as ExploreMapRouteImport } from './routes/explore.map'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as CurrentTripRouteImport } from './routes/current-trip'
+import { Route as CommentsRouteImport } from './routes/comments'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExploreProfileRouteImport } from './routes/explore.profile'
-import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
-import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
-import { Route as AuthenticatedCityOverviewIdRouteImport } from './routes/_authenticated/city-overview.$id'
-import { Route as AuthenticatedConsultaCiudadRouteImport } from './routes/_authenticated/consulta.$ciudad'
-import { Route as AuthenticatedCountriesIndexRouteImport } from './routes/_authenticated/countries.index'
-import { Route as AuthenticatedCountriesCountryRouteImport } from './routes/_authenticated/countries.$country'
-import { Route as AuthenticatedTripOverviewIdRouteImport } from './routes/_authenticated/trip-overview.$id'
-import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
-import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
-import { Route as ApiAiGenerateRouteImport } from './routes/api/ai.generate'
-import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
-import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
-import { Route as ExploreCityOverviewIdRouteImport } from './routes/explore.city-overview.$id'
-import { Route as ExploreCountriesIndexRouteImport } from './routes/explore.countries.index'
-import { Route as ExploreCountriesCountryRouteImport } from './routes/explore.countries.$country'
-import { Route as ExploreTripOverviewIdRouteImport } from './routes/explore.trip-overview.$id'
+import { Route as ExploreMapRouteImport } from './routes/explore.map'
+import { Route as ExploreGalleryRouteImport } from './routes/explore.gallery'
+import { Route as ExploreEssentialPlacesRouteImport } from './routes/explore.essential-places'
+import { Route as ExploreCountriesRouteImport } from './routes/explore.countries'
+import { Route as AuthenticatedTripGeneratorRouteImport } from './routes/_authenticated/trip-generator'
+import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/map'
+import { Route as AuthenticatedGalleryRouteImport } from './routes/_authenticated/gallery'
+import { Route as AuthenticatedEssentialPlacesRouteImport } from './routes/_authenticated/essential-places'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedAuthorizationRouteImport } from './routes/_authenticated/authorization'
+import { Route as AuthenticatedAiHubRouteImport } from './routes/_authenticated/ai-hub'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ExploreTripsIndexRouteImport } from './routes/explore.trips.index'
+import { Route as ExploreCountriesIndexRouteImport } from './routes/explore.countries.index'
+import { Route as ExploreCitiesIndexRouteImport } from './routes/explore.cities.index'
+import { Route as AuthenticatedTripsIndexRouteImport } from './routes/_authenticated/trips.index'
+import { Route as AuthenticatedCountriesIndexRouteImport } from './routes/_authenticated/countries.index'
+import { Route as AuthenticatedCitiesIndexRouteImport } from './routes/_authenticated/cities.index'
 import { Route as ExploreTripsIdRouteImport } from './routes/explore.trips.$id'
+import { Route as ExploreTripOverviewIdRouteImport } from './routes/explore.trip-overview.$id'
+import { Route as ExploreCountriesCountryRouteImport } from './routes/explore.countries.$country'
+import { Route as ExploreCityOverviewIdRouteImport } from './routes/explore.city-overview.$id'
+import { Route as ExploreCitiesIdRouteImport } from './routes/explore.cities.$id'
+import { Route as ApiAiGenerateRouteImport } from './routes/api/ai.generate'
+import { Route as AuthenticatedTripsIdRouteImport } from './routes/_authenticated/trips.$id'
+import { Route as AuthenticatedTripOverviewIdRouteImport } from './routes/_authenticated/trip-overview.$id'
+import { Route as AuthenticatedCountriesCountryRouteImport } from './routes/_authenticated/countries.$country'
+import { Route as AuthenticatedConsultaCiudadRouteImport } from './routes/_authenticated/consulta.$ciudad'
+import { Route as AuthenticatedCityOverviewIdRouteImport } from './routes/_authenticated/city-overview.$id'
+import { Route as AuthenticatedCitiesIdRouteImport } from './routes/_authenticated/cities.$id'
 import { Route as AuthenticatedCountriesCountryIndexRouteImport } from './routes/_authenticated/countries.$country.index'
+import { Route as ExploreCountriesCountryCitiesCityIdRouteImport } from './routes/explore.countries.$country.cities.$cityId'
 import { Route as AuthenticatedCountriesCountryCitiesCityIdRouteImport } from './routes/_authenticated/countries.$country.cities.$cityId'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CommentsRoute = CommentsRouteImport.update({
-  id: '/comments',
-  path: '/comments',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CurrentTripRoute = CurrentTripRouteImport.update({
-  id: '/current-trip',
-  path: '/current-trip',
+const WorldRoute = WorldRouteImport.update({
+  id: '/world',
+  path: '/world',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -74,30 +61,69 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorldRoute = WorldRouteImport.update({
-  id: '/world',
-  path: '/world',
+const CurrentTripRoute = CurrentTripRouteImport.update({
+  id: '/current-trip',
+  path: '/current-trip',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRouteRoute,
+const CommentsRoute = CommentsRouteImport.update({
+  id: '/comments',
+  path: '/comments',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAiHubRoute = AuthenticatedAiHubRouteImport.update({
-  id: '/ai-hub',
-  path: '/ai-hub',
-  getParentRoute: () => AuthenticatedRouteRoute,
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAuthorizationRoute =
-  AuthenticatedAuthorizationRouteImport.update({
-    id: '/authorization',
-    path: '/authorization',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreProfileRoute = ExploreProfileRouteImport.update({
+  id: '/explore/profile',
+  path: '/explore/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreMapRoute = ExploreMapRouteImport.update({
+  id: '/explore/map',
+  path: '/explore/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
+  id: '/explore/gallery',
+  path: '/explore/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreEssentialPlacesRoute = ExploreEssentialPlacesRouteImport.update({
+  id: '/explore/essential-places',
+  path: '/explore/essential-places',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCountriesRoute = ExploreCountriesRouteImport.update({
+  id: '/explore/countries',
+  path: '/explore/countries',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedTripGeneratorRoute =
+  AuthenticatedTripGeneratorRouteImport.update({
+    id: '/trip-generator',
+    path: '/trip-generator',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMapRoute = AuthenticatedMapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGalleryRoute = AuthenticatedGalleryRouteImport.update({
+  id: '/gallery',
+  path: '/gallery',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedEssentialPlacesRoute =
@@ -106,79 +132,98 @@ const AuthenticatedEssentialPlacesRoute =
     path: '/essential-places',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedGalleryRoute = AuthenticatedGalleryRouteImport.update({
-  id: '/gallery',
-  path: '/gallery',
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedMapRoute = AuthenticatedMapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedTripGeneratorRoute =
-  AuthenticatedTripGeneratorRouteImport.update({
-    id: '/trip-generator',
-    path: '/trip-generator',
+const AuthenticatedAuthorizationRoute =
+  AuthenticatedAuthorizationRouteImport.update({
+    id: '/authorization',
+    path: '/authorization',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ExploreCountriesRoute = ExploreCountriesRouteImport.update({
-  id: '/explore/countries',
-  path: '/explore/countries',
+const AuthenticatedAiHubRoute = AuthenticatedAiHubRouteImport.update({
+  id: '/ai-hub',
+  path: '/ai-hub',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ExploreTripsIndexRoute = ExploreTripsIndexRouteImport.update({
+  id: '/explore/trips/',
+  path: '/explore/trips/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ExploreEssentialPlacesRoute = ExploreEssentialPlacesRouteImport.update({
-  id: '/explore/essential-places',
-  path: '/explore/essential-places',
+const ExploreCountriesIndexRoute = ExploreCountriesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ExploreCountriesRoute,
+} as any)
+const ExploreCitiesIndexRoute = ExploreCitiesIndexRouteImport.update({
+  id: '/explore/cities/',
+  path: '/explore/cities/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ExploreGalleryRoute = ExploreGalleryRouteImport.update({
-  id: '/explore/gallery',
-  path: '/explore/gallery',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedTripsIndexRoute = AuthenticatedTripsIndexRouteImport.update({
+  id: '/trips/',
+  path: '/trips/',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ExploreMapRoute = ExploreMapRouteImport.update({
-  id: '/explore/map',
-  path: '/explore/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreProfileRoute = ExploreProfileRouteImport.update({
-  id: '/explore/profile',
-  path: '/explore/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const AuthenticatedCountriesIndexRoute =
+  AuthenticatedCountriesIndexRouteImport.update({
+    id: '/countries/',
+    path: '/countries/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCitiesIndexRoute =
   AuthenticatedCitiesIndexRouteImport.update({
     id: '/cities/',
     path: '/cities/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedCitiesIdRoute = AuthenticatedCitiesIdRouteImport.update({
-  id: '/cities/$id',
-  path: '/cities/$id',
+const ExploreTripsIdRoute = ExploreTripsIdRouteImport.update({
+  id: '/explore/trips/$id',
+  path: '/explore/trips/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreTripOverviewIdRoute = ExploreTripOverviewIdRouteImport.update({
+  id: '/explore/trip-overview/$id',
+  path: '/explore/trip-overview/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCountriesCountryRoute = ExploreCountriesCountryRouteImport.update({
+  id: '/$country',
+  path: '/$country',
+  getParentRoute: () => ExploreCountriesRoute,
+} as any)
+const ExploreCityOverviewIdRoute = ExploreCityOverviewIdRouteImport.update({
+  id: '/explore/city-overview/$id',
+  path: '/explore/city-overview/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
+  id: '/explore/cities/$id',
+  path: '/explore/cities/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiGenerateRoute = ApiAiGenerateRouteImport.update({
+  id: '/api/ai/generate',
+  path: '/api/ai/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
+  id: '/trips/$id',
+  path: '/trips/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedCityOverviewIdRoute =
-  AuthenticatedCityOverviewIdRouteImport.update({
-    id: '/city-overview/$id',
-    path: '/city-overview/$id',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedConsultaCiudadRoute =
-  AuthenticatedConsultaCiudadRouteImport.update({
-    id: '/consulta/$ciudad',
-    path: '/consulta/$ciudad',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCountriesIndexRoute =
-  AuthenticatedCountriesIndexRouteImport.update({
-    id: '/countries/',
-    path: '/countries/',
+const AuthenticatedTripOverviewIdRoute =
+  AuthenticatedTripOverviewIdRouteImport.update({
+    id: '/trip-overview/$id',
+    path: '/trip-overview/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCountriesCountryRoute =
@@ -187,72 +232,34 @@ const AuthenticatedCountriesCountryRoute =
     path: '/countries/$country',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedTripOverviewIdRoute =
-  AuthenticatedTripOverviewIdRouteImport.update({
-    id: '/trip-overview/$id',
-    path: '/trip-overview/$id',
+const AuthenticatedConsultaCiudadRoute =
+  AuthenticatedConsultaCiudadRouteImport.update({
+    id: '/consulta/$ciudad',
+    path: '/consulta/$ciudad',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedTripsIndexRoute = AuthenticatedTripsIndexRouteImport.update({
-  id: '/trips/',
-  path: '/trips/',
+const AuthenticatedCityOverviewIdRoute =
+  AuthenticatedCityOverviewIdRouteImport.update({
+    id: '/city-overview/$id',
+    path: '/city-overview/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCitiesIdRoute = AuthenticatedCitiesIdRouteImport.update({
+  id: '/cities/$id',
+  path: '/cities/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedTripsIdRoute = AuthenticatedTripsIdRouteImport.update({
-  id: '/trips/$id',
-  path: '/trips/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const ApiAiGenerateRoute = ApiAiGenerateRouteImport.update({
-  id: '/api/ai/generate',
-  path: '/api/ai/generate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreCitiesIndexRoute = ExploreCitiesIndexRouteImport.update({
-  id: '/explore/cities/',
-  path: '/explore/cities/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreCitiesIdRoute = ExploreCitiesIdRouteImport.update({
-  id: '/explore/cities/$id',
-  path: '/explore/cities/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreCityOverviewIdRoute = ExploreCityOverviewIdRouteImport.update({
-  id: '/explore/city-overview/$id',
-  path: '/explore/city-overview/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreCountriesIndexRoute = ExploreCountriesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ExploreCountriesRoute,
-} as any)
-const ExploreCountriesCountryRoute = ExploreCountriesCountryRouteImport.update({
-  id: '/$country',
-  path: '/$country',
-  getParentRoute: () => ExploreCountriesRoute,
-} as any)
-const ExploreTripOverviewIdRoute = ExploreTripOverviewIdRouteImport.update({
-  id: '/explore/trip-overview/$id',
-  path: '/explore/trip-overview/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreTripsIndexRoute = ExploreTripsIndexRouteImport.update({
-  id: '/explore/trips/',
-  path: '/explore/trips/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExploreTripsIdRoute = ExploreTripsIdRouteImport.update({
-  id: '/explore/trips/$id',
-  path: '/explore/trips/$id',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedCountriesCountryIndexRoute =
   AuthenticatedCountriesCountryIndexRouteImport.update({
     id: '/',
     path: '/',
     getParentRoute: () => AuthenticatedCountriesCountryRoute,
+  } as any)
+const ExploreCountriesCountryCitiesCityIdRoute =
+  ExploreCountriesCountryCitiesCityIdRouteImport.update({
+    id: '/cities/$cityId',
+    path: '/cities/$cityId',
+    getParentRoute: () => ExploreCountriesCountryRoute,
   } as any)
 const AuthenticatedCountriesCountryCitiesCityIdRoute =
   AuthenticatedCountriesCountryCitiesCityIdRouteImport.update({
@@ -290,7 +297,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
-  '/explore/countries/$country': typeof ExploreCountriesCountryRoute
+  '/explore/countries/$country': typeof ExploreCountriesCountryRouteWithChildren
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/explore/trips/': typeof ExploreTripsIndexRoute
   '/countries/$country/': typeof AuthenticatedCountriesCountryIndexRoute
   '/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
+  '/explore/countries/$country/cities/$cityId': typeof ExploreCountriesCountryCitiesCityIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -329,7 +337,7 @@ export interface FileRoutesByTo {
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
-  '/explore/countries/$country': typeof ExploreCountriesCountryRoute
+  '/explore/countries/$country': typeof ExploreCountriesCountryRouteWithChildren
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/cities': typeof AuthenticatedCitiesIndexRoute
@@ -340,6 +348,7 @@ export interface FileRoutesByTo {
   '/explore/trips': typeof ExploreTripsIndexRoute
   '/countries/$country': typeof AuthenticatedCountriesCountryIndexRoute
   '/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
+  '/explore/countries/$country/cities/$cityId': typeof ExploreCountriesCountryCitiesCityIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -372,7 +381,7 @@ export interface FileRoutesById {
   '/api/ai/generate': typeof ApiAiGenerateRoute
   '/explore/cities/$id': typeof ExploreCitiesIdRoute
   '/explore/city-overview/$id': typeof ExploreCityOverviewIdRoute
-  '/explore/countries/$country': typeof ExploreCountriesCountryRoute
+  '/explore/countries/$country': typeof ExploreCountriesCountryRouteWithChildren
   '/explore/trip-overview/$id': typeof ExploreTripOverviewIdRoute
   '/explore/trips/$id': typeof ExploreTripsIdRoute
   '/_authenticated/cities/': typeof AuthenticatedCitiesIndexRoute
@@ -383,6 +392,7 @@ export interface FileRoutesById {
   '/explore/trips/': typeof ExploreTripsIndexRoute
   '/_authenticated/countries/$country/': typeof AuthenticatedCountriesCountryIndexRoute
   '/_authenticated/countries/$country/cities/$cityId': typeof AuthenticatedCountriesCountryCitiesCityIdRoute
+  '/explore/countries/$country/cities/$cityId': typeof ExploreCountriesCountryCitiesCityIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
     | '/explore/trips/'
     | '/countries/$country/'
     | '/countries/$country/cities/$cityId'
+    | '/explore/countries/$country/cities/$cityId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/explore/trips'
     | '/countries/$country'
     | '/countries/$country/cities/$cityId'
+    | '/explore/countries/$country/cities/$cityId'
   id:
     | '__root__'
     | '/'
@@ -507,6 +519,7 @@ export interface FileRouteTypes {
     | '/explore/trips/'
     | '/_authenticated/countries/$country/'
     | '/_authenticated/countries/$country/cities/$cityId'
+    | '/explore/countries/$country/cities/$cityId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -532,32 +545,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/comments': {
-      id: '/comments'
-      path: '/comments'
-      fullPath: '/comments'
-      preLoaderRoute: typeof CommentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/current-trip': {
-      id: '/current-trip'
-      path: '/current-trip'
-      fullPath: '/current-trip'
-      preLoaderRoute: typeof CurrentTripRouteImport
+    '/world': {
+      id: '/world'
+      path: '/world'
+      fullPath: '/world'
+      preLoaderRoute: typeof WorldRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -567,102 +559,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/world': {
-      id: '/world'
-      path: '/world'
-      fullPath: '/world'
-      preLoaderRoute: typeof WorldRouteImport
+    '/current-trip': {
+      id: '/current-trip'
+      path: '/current-trip'
+      fullPath: '/current-trip'
+      preLoaderRoute: typeof CurrentTripRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/ai-hub': {
-      id: '/_authenticated/ai-hub'
-      path: '/ai-hub'
-      fullPath: '/ai-hub'
-      preLoaderRoute: typeof AuthenticatedAiHubRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/authorization': {
-      id: '/_authenticated/authorization'
-      path: '/authorization'
-      fullPath: '/authorization'
-      preLoaderRoute: typeof AuthenticatedAuthorizationRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/essential-places': {
-      id: '/_authenticated/essential-places'
-      path: '/essential-places'
-      fullPath: '/essential-places'
-      preLoaderRoute: typeof AuthenticatedEssentialPlacesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/gallery': {
-      id: '/_authenticated/gallery'
-      path: '/gallery'
-      fullPath: '/gallery'
-      preLoaderRoute: typeof AuthenticatedGalleryRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/map': {
-      id: '/_authenticated/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof AuthenticatedMapRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/profile': {
-      id: '/_authenticated/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof AuthenticatedProfileRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/trip-generator': {
-      id: '/_authenticated/trip-generator'
-      path: '/trip-generator'
-      fullPath: '/trip-generator'
-      preLoaderRoute: typeof AuthenticatedTripGeneratorRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/explore/countries': {
-      id: '/explore/countries'
-      path: '/explore/countries'
-      fullPath: '/explore/countries'
-      preLoaderRoute: typeof ExploreCountriesRouteImport
+    '/comments': {
+      id: '/comments'
+      path: '/comments'
+      fullPath: '/comments'
+      preLoaderRoute: typeof CommentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/essential-places': {
-      id: '/explore/essential-places'
-      path: '/explore/essential-places'
-      fullPath: '/explore/essential-places'
-      preLoaderRoute: typeof ExploreEssentialPlacesRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/gallery': {
-      id: '/explore/gallery'
-      path: '/explore/gallery'
-      fullPath: '/explore/gallery'
-      preLoaderRoute: typeof ExploreGalleryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/explore/map': {
-      id: '/explore/map'
-      path: '/explore/map'
-      fullPath: '/explore/map'
-      preLoaderRoute: typeof ExploreMapRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore/profile': {
@@ -672,95 +594,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/cities/': {
-      id: '/_authenticated/cities/'
-      path: '/cities'
-      fullPath: '/cities/'
-      preLoaderRoute: typeof AuthenticatedCitiesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/cities/$id': {
-      id: '/_authenticated/cities/$id'
-      path: '/cities/$id'
-      fullPath: '/cities/$id'
-      preLoaderRoute: typeof AuthenticatedCitiesIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/city-overview/$id': {
-      id: '/_authenticated/city-overview/$id'
-      path: '/city-overview/$id'
-      fullPath: '/city-overview/$id'
-      preLoaderRoute: typeof AuthenticatedCityOverviewIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consulta/$ciudad': {
-      id: '/_authenticated/consulta/$ciudad'
-      path: '/consulta/$ciudad'
-      fullPath: '/consulta/$ciudad'
-      preLoaderRoute: typeof AuthenticatedConsultaCiudadRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/countries/': {
-      id: '/_authenticated/countries/'
-      path: '/countries'
-      fullPath: '/countries/'
-      preLoaderRoute: typeof AuthenticatedCountriesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/countries/$country': {
-      id: '/_authenticated/countries/$country'
-      path: '/countries/$country'
-      fullPath: '/countries/$country'
-      preLoaderRoute: typeof AuthenticatedCountriesCountryRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/trip-overview/$id': {
-      id: '/_authenticated/trip-overview/$id'
-      path: '/trip-overview/$id'
-      fullPath: '/trip-overview/$id'
-      preLoaderRoute: typeof AuthenticatedTripOverviewIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/trips/': {
-      id: '/_authenticated/trips/'
-      path: '/trips'
-      fullPath: '/trips/'
-      preLoaderRoute: typeof AuthenticatedTripsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/trips/$id': {
-      id: '/_authenticated/trips/$id'
-      path: '/trips/$id'
-      fullPath: '/trips/$id'
-      preLoaderRoute: typeof AuthenticatedTripsIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/api/ai/generate': {
-      id: '/api/ai/generate'
-      path: '/api/ai/generate'
-      fullPath: '/api/ai/generate'
-      preLoaderRoute: typeof ApiAiGenerateRouteImport
+    '/explore/map': {
+      id: '/explore/map'
+      path: '/explore/map'
+      fullPath: '/explore/map'
+      preLoaderRoute: typeof ExploreMapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/cities/': {
-      id: '/explore/cities/'
-      path: '/explore/cities'
-      fullPath: '/explore/cities/'
-      preLoaderRoute: typeof ExploreCitiesIndexRouteImport
+    '/explore/gallery': {
+      id: '/explore/gallery'
+      path: '/explore/gallery'
+      fullPath: '/explore/gallery'
+      preLoaderRoute: typeof ExploreGalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/cities/$id': {
-      id: '/explore/cities/$id'
-      path: '/explore/cities/$id'
-      fullPath: '/explore/cities/$id'
-      preLoaderRoute: typeof ExploreCitiesIdRouteImport
+    '/explore/essential-places': {
+      id: '/explore/essential-places'
+      path: '/explore/essential-places'
+      fullPath: '/explore/essential-places'
+      preLoaderRoute: typeof ExploreEssentialPlacesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/city-overview/$id': {
-      id: '/explore/city-overview/$id'
-      path: '/explore/city-overview/$id'
-      fullPath: '/explore/city-overview/$id'
-      preLoaderRoute: typeof ExploreCityOverviewIdRouteImport
+    '/explore/countries': {
+      id: '/explore/countries'
+      path: '/explore/countries'
+      fullPath: '/explore/countries'
+      preLoaderRoute: typeof ExploreCountriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/trip-generator': {
+      id: '/_authenticated/trip-generator'
+      path: '/trip-generator'
+      fullPath: '/trip-generator'
+      preLoaderRoute: typeof AuthenticatedTripGeneratorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/profile': {
+      id: '/_authenticated/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/map': {
+      id: '/_authenticated/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AuthenticatedMapRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/gallery': {
+      id: '/_authenticated/gallery'
+      path: '/gallery'
+      fullPath: '/gallery'
+      preLoaderRoute: typeof AuthenticatedGalleryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/essential-places': {
+      id: '/_authenticated/essential-places'
+      path: '/essential-places'
+      fullPath: '/essential-places'
+      preLoaderRoute: typeof AuthenticatedEssentialPlacesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/authorization': {
+      id: '/_authenticated/authorization'
+      path: '/authorization'
+      fullPath: '/authorization'
+      preLoaderRoute: typeof AuthenticatedAuthorizationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ai-hub': {
+      id: '/_authenticated/ai-hub'
+      path: '/ai-hub'
+      fullPath: '/ai-hub'
+      preLoaderRoute: typeof AuthenticatedAiHubRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/explore/trips/': {
+      id: '/explore/trips/'
+      path: '/explore/trips'
+      fullPath: '/explore/trips/'
+      preLoaderRoute: typeof ExploreTripsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explore/countries/': {
@@ -770,26 +699,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreCountriesIndexRouteImport
       parentRoute: typeof ExploreCountriesRoute
     }
-    '/explore/countries/$country': {
-      id: '/explore/countries/$country'
-      path: '/$country'
-      fullPath: '/explore/countries/$country'
-      preLoaderRoute: typeof ExploreCountriesCountryRouteImport
-      parentRoute: typeof ExploreCountriesRoute
-    }
-    '/explore/trip-overview/$id': {
-      id: '/explore/trip-overview/$id'
-      path: '/explore/trip-overview/$id'
-      fullPath: '/explore/trip-overview/$id'
-      preLoaderRoute: typeof ExploreTripOverviewIdRouteImport
+    '/explore/cities/': {
+      id: '/explore/cities/'
+      path: '/explore/cities'
+      fullPath: '/explore/cities/'
+      preLoaderRoute: typeof ExploreCitiesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/explore/trips/': {
-      id: '/explore/trips/'
-      path: '/explore/trips'
-      fullPath: '/explore/trips/'
-      preLoaderRoute: typeof ExploreTripsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/trips/': {
+      id: '/_authenticated/trips/'
+      path: '/trips'
+      fullPath: '/trips/'
+      preLoaderRoute: typeof AuthenticatedTripsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/countries/': {
+      id: '/_authenticated/countries/'
+      path: '/countries'
+      fullPath: '/countries/'
+      preLoaderRoute: typeof AuthenticatedCountriesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cities/': {
+      id: '/_authenticated/cities/'
+      path: '/cities'
+      fullPath: '/cities/'
+      preLoaderRoute: typeof AuthenticatedCitiesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/explore/trips/$id': {
       id: '/explore/trips/$id'
@@ -798,12 +734,96 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExploreTripsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/explore/trip-overview/$id': {
+      id: '/explore/trip-overview/$id'
+      path: '/explore/trip-overview/$id'
+      fullPath: '/explore/trip-overview/$id'
+      preLoaderRoute: typeof ExploreTripOverviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/countries/$country': {
+      id: '/explore/countries/$country'
+      path: '/$country'
+      fullPath: '/explore/countries/$country'
+      preLoaderRoute: typeof ExploreCountriesCountryRouteImport
+      parentRoute: typeof ExploreCountriesRoute
+    }
+    '/explore/city-overview/$id': {
+      id: '/explore/city-overview/$id'
+      path: '/explore/city-overview/$id'
+      fullPath: '/explore/city-overview/$id'
+      preLoaderRoute: typeof ExploreCityOverviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore/cities/$id': {
+      id: '/explore/cities/$id'
+      path: '/explore/cities/$id'
+      fullPath: '/explore/cities/$id'
+      preLoaderRoute: typeof ExploreCitiesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/generate': {
+      id: '/api/ai/generate'
+      path: '/api/ai/generate'
+      fullPath: '/api/ai/generate'
+      preLoaderRoute: typeof ApiAiGenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/trips/$id': {
+      id: '/_authenticated/trips/$id'
+      path: '/trips/$id'
+      fullPath: '/trips/$id'
+      preLoaderRoute: typeof AuthenticatedTripsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/trip-overview/$id': {
+      id: '/_authenticated/trip-overview/$id'
+      path: '/trip-overview/$id'
+      fullPath: '/trip-overview/$id'
+      preLoaderRoute: typeof AuthenticatedTripOverviewIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/countries/$country': {
+      id: '/_authenticated/countries/$country'
+      path: '/countries/$country'
+      fullPath: '/countries/$country'
+      preLoaderRoute: typeof AuthenticatedCountriesCountryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consulta/$ciudad': {
+      id: '/_authenticated/consulta/$ciudad'
+      path: '/consulta/$ciudad'
+      fullPath: '/consulta/$ciudad'
+      preLoaderRoute: typeof AuthenticatedConsultaCiudadRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/city-overview/$id': {
+      id: '/_authenticated/city-overview/$id'
+      path: '/city-overview/$id'
+      fullPath: '/city-overview/$id'
+      preLoaderRoute: typeof AuthenticatedCityOverviewIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cities/$id': {
+      id: '/_authenticated/cities/$id'
+      path: '/cities/$id'
+      fullPath: '/cities/$id'
+      preLoaderRoute: typeof AuthenticatedCitiesIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/countries/$country/': {
       id: '/_authenticated/countries/$country/'
       path: '/'
       fullPath: '/countries/$country/'
       preLoaderRoute: typeof AuthenticatedCountriesCountryIndexRouteImport
       parentRoute: typeof AuthenticatedCountriesCountryRoute
+    }
+    '/explore/countries/$country/cities/$cityId': {
+      id: '/explore/countries/$country/cities/$cityId'
+      path: '/cities/$cityId'
+      fullPath: '/explore/countries/$country/cities/$cityId'
+      preLoaderRoute: typeof ExploreCountriesCountryCitiesCityIdRouteImport
+      parentRoute: typeof ExploreCountriesCountryRoute
     }
     '/_authenticated/countries/$country/cities/$cityId': {
       id: '/_authenticated/countries/$country/cities/$cityId'
@@ -879,13 +899,28 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ExploreCountriesCountryRouteChildren {
+  ExploreCountriesCountryCitiesCityIdRoute: typeof ExploreCountriesCountryCitiesCityIdRoute
+}
+
+const ExploreCountriesCountryRouteChildren: ExploreCountriesCountryRouteChildren =
+  {
+    ExploreCountriesCountryCitiesCityIdRoute:
+      ExploreCountriesCountryCitiesCityIdRoute,
+  }
+
+const ExploreCountriesCountryRouteWithChildren =
+  ExploreCountriesCountryRoute._addFileChildren(
+    ExploreCountriesCountryRouteChildren,
+  )
+
 interface ExploreCountriesRouteChildren {
-  ExploreCountriesCountryRoute: typeof ExploreCountriesCountryRoute
+  ExploreCountriesCountryRoute: typeof ExploreCountriesCountryRouteWithChildren
   ExploreCountriesIndexRoute: typeof ExploreCountriesIndexRoute
 }
 
 const ExploreCountriesRouteChildren: ExploreCountriesRouteChildren = {
-  ExploreCountriesCountryRoute: ExploreCountriesCountryRoute,
+  ExploreCountriesCountryRoute: ExploreCountriesCountryRouteWithChildren,
   ExploreCountriesIndexRoute: ExploreCountriesIndexRoute,
 }
 
