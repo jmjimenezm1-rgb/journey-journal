@@ -12,7 +12,7 @@ export const Route = createFileRoute("/comments")({
     cityId: typeof search.cityId === "string" ? search.cityId : undefined,
     tripId: typeof search.tripId === "string" ? search.tripId : undefined,
   }),
-  head: () => ({ meta: [{ title: "Comentarios · MiTravesía" }] }),
+  head: () => ({ meta: [{ title: "Comentarios · Travesías" }] }),
   component: CommentsPage,
 });
 
@@ -135,7 +135,7 @@ function CommentsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader />
+      <SiteHeader showBack />
       <main className="container mx-auto max-w-5xl px-6 pb-12 pt-28">
         <header className="mb-8 text-center">
           <MessageCircle className="mx-auto h-10 w-10 text-primary" />

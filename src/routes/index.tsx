@@ -236,7 +236,7 @@ function Index() {
           45%, 55% { background-color: var(--primary); color: var(--primary-foreground); }
         }
       `}</style>
-      <SiteHeader brand="MiTravesía" showComments />
+      <SiteHeader brand="Travesías" showComments />
       <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
         <img
           src={heroImg}
