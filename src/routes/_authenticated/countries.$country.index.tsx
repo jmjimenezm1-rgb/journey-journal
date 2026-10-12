@@ -3,7 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
-import { Table2, Map as MapIcon, ArrowLeft, Plane, MapPin, Landmark, Image as ImageIcon, Maximize2, Minimize2 } from "lucide-react";
+import {
+  Table2,
+  Map as MapIcon,
+  ArrowLeft,
+  Plane,
+  MapPin,
+  Landmark,
+  Image as ImageIcon,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
 import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
@@ -15,22 +25,46 @@ export const Route = createFileRoute("/_authenticated/countries/$country/")({
   head: ({ params }) => ({
     meta: [
       { title: `${params.country} · Países · Atlas` },
-      { name: "description", content: `Viajes y ciudades registradas en ${params.country}, en vista de tabla o mapa.` },
+      {
+        name: "description",
+        content: `Viajes y ciudades registradas en ${params.country}, en vista de tabla o mapa.`,
+      },
       { property: "og:title", content: `${params.country} · Atlas` },
-      { property: "og:description", content: `Viajes y ciudades registradas en ${params.country}.` },
+      {
+        property: "og:description",
+        content: `Viajes y ciudades registradas en ${params.country}.`,
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({
-    countryTab: s.countryTab === "cities" ? "cities" : s.countryTab === "places" ? "places" : "trips",
+    countryTab:
+      s.countryTab === "cities" ? "cities" : s.countryTab === "places" ? "places" : "trips",
   }),
   component: CountryDetail,
 });
 
-type City = { id: string; name: string; country: string | null; lat: number | null; lng: number | null; dias?: number | null };
-type CountryPlace = { id: string; name: string; description: string | null; relevance: "imprescindible" | "muy_interesante" | "interesante" | null; rating: number | null; visited: boolean | null; lat: number | null; lng: number | null; city_id: string };
+type City = {
+  id: string;
+  name: string;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+  dias?: number | null;
+};
+type CountryPlace = {
+  id: string;
+  name: string;
+  description: string | null;
+  relevance: "imprescindible" | "muy_interesante" | "interesante" | null;
+  rating: number | null;
+  visited: boolean | null;
+  lat: number | null;
+  lng: number | null;
+  city_id: string;
+};
 
 function CountryDetail() {
   const { country } = Route.useParams();
@@ -41,10 +75,18 @@ function CountryDetail() {
   const { data: cities } = useQuery({
     queryKey: ["country-cities", country],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return [];
-      return ((await supabase.from("cities").select("id,name,country,lat,lng,dias").eq("country", country).eq("user_id", user.id)).data ?? []) as City[];
-      },
+      return ((
+        await supabase
+          .from("cities")
+          .select("id,name,country,lat,lng,dias")
+          .eq("country", country)
+          .eq("user_id", user.id)
+      ).data ?? []) as City[];
+    },
   });
 
   const cityIds = useMemo(() => (cities ?? []).map((city) => city.id), [cities]);
@@ -52,7 +94,9 @@ function CountryDetail() {
     queryKey: ["country-places", country, cityIds],
     enabled: cityIds.length > 0,
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user || !cityIds.length) return [];
       const { data, error } = await supabase
         .from("places")
@@ -67,22 +111,42 @@ function CountryDetail() {
     },
   });
 
-  const countryPlaceIds = useMemo(() => (countryPlaces ?? []).map((place) => place.id), [countryPlaces]);
+  const countryPlaceIds = useMemo(
+    () => (countryPlaces ?? []).map((place) => place.id),
+    [countryPlaces],
+  );
   const { data: countryPlaceMedia } = useQuery({
     queryKey: ["country-place-media", country, countryPlaceIds],
     enabled: countryPlaceIds.length > 0,
     queryFn: async () => {
       const [photos, embeds] = await Promise.all([
-        supabase.from("photos").select("id,storage_path,caption,is_favorite,created_at,site_id").eq("site_type", "place").in("site_id", countryPlaceIds),
-        supabase.from("instagram_embeds").select("id,url,caption,is_favorite,created_at,site_id").eq("site_type", "place").in("site_id", countryPlaceIds),
+        supabase
+          .from("photos")
+          .select("id,storage_path,caption,is_favorite,created_at,site_id")
+          .eq("site_type", "place")
+          .in("site_id", countryPlaceIds),
+        supabase
+          .from("instagram_embeds")
+          .select("id,url,caption,is_favorite,created_at,site_id")
+          .eq("site_type", "place")
+          .in("site_id", countryPlaceIds),
       ]);
       if (photos.error) throw photos.error;
       if (embeds.error) throw embeds.error;
       const mediaByPlace = new Map<string, any>();
-      const chooseNewest = (items: any[]) => [...items].sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+      const chooseNewest = (items: any[]) =>
+        [...items].sort(
+          (a, b) =>
+            Number(b.is_favorite) - Number(a.is_favorite) ||
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        )[0];
       for (const placeId of countryPlaceIds) {
-        const placePhotos = (photos.data ?? []).filter((photo: any) => photo.site_id === placeId).map((photo: any) => ({ ...photo, kind: "photo" as const }));
-        const placeEmbeds = (embeds.data ?? []).filter((embed: any) => embed.site_id === placeId).map((embed: any) => ({ ...embed, kind: "instagram" as const }));
+        const placePhotos = (photos.data ?? [])
+          .filter((photo: any) => photo.site_id === placeId)
+          .map((photo: any) => ({ ...photo, kind: "photo" as const }));
+        const placeEmbeds = (embeds.data ?? [])
+          .filter((embed: any) => embed.site_id === placeId)
+          .map((embed: any) => ({ ...embed, kind: "instagram" as const }));
         mediaByPlace.set(placeId, chooseNewest(placePhotos) ?? chooseNewest(placeEmbeds) ?? null);
       }
       return mediaByPlace;
@@ -91,45 +155,53 @@ function CountryDetail() {
 
   const { data: allCities } = useQuery({
     queryKey: ["all-cities-days"],
-    queryFn: async () => 
-      {
-      const { data: { user } } = await supabase.auth.getUser();
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return [];
-      return ((await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id)).data ?? []) as any[];
-      },
+      return ((await supabase.from("cities").select("id,name,country,dias").eq("user_id", user.id))
+        .data ?? []) as any[];
+    },
   });
 
   const { data: profile } = useQuery({
     queryKey: ["profile-basics"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return null;
-      return (await supabase.from("profiles").select("birth_date,birth_city,residence_city,residence_country,residence_records").eq("id", user.id).maybeSingle()).data as ProfileLite | null;
+      return (
+        await supabase
+          .from("profiles")
+          .select("birth_date,birth_city,residence_city,residence_country,residence_records")
+          .eq("id", user.id)
+          .maybeSingle()
+      ).data as ProfileLite | null;
     },
   });
 
   const { data: trips } = useQuery({
-  queryKey: ["country-trips", country],
-  enabled: !!country,
-  queryFn: async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    queryKey: ["country-trips", country],
+    enabled: !!country,
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    if (!user) return [];
+      if (!user) return [];
 
-    const { data } = await supabase
-      .from("trips")
-      .select(
-        "id,name,status,start_date,end_date,countries,medio_transporte_principal"
-      )
-      .contains("countries", [country])
-      .eq("user_id", user.id)
-      .order("start_date", { ascending: true });
+      const { data } = await supabase
+        .from("trips")
+        .select("id,name,status,start_date,end_date,countries,medio_transporte_principal")
+        .contains("countries", [country])
+        .eq("user_id", user.id)
+        .order("start_date", { ascending: true });
 
-    return (data ?? []) as any[];
-  },
-});
+      return (data ?? []) as any[];
+    },
+  });
 
   const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
 
@@ -156,34 +228,92 @@ function CountryDetail() {
   };
 
   return (
-    <div className="container mx-auto space-y-6 px-6 py-8">
-      <Link to="/countries" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+    <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
+      <Link
+        to="/countries"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+      >
         <ArrowLeft className="h-4 w-4" /> Países visitados
       </Link>
 
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
         <div className="min-w-0">
           <h1 className="truncate font-display text-3xl font-bold">{country}</h1>
-          <p className="text-sm text-muted-foreground">{(trips ?? []).length} viajes · {(cities ?? []).length} ciudades</p>
+          <p className="text-sm text-muted-foreground">
+            {(trips ?? []).length} viajes · {(cities ?? []).length} ciudades
+          </p>
         </div>
         <div className="inline-flex shrink-0 rounded-md border border-input p-0.5">
-          <IconAction icon={Table2} label="Vista tabla" labelFrom="lg" variant="ghost" active={view === "table"} onClick={() => setView("table")} className={view === "table" ? "bg-secondary text-foreground" : ""} />
-          <IconAction icon={MapIcon} label="Vista mapa" labelFrom="lg" variant="ghost" active={view === "map"} onClick={() => setView("map")} className={view === "map" ? "bg-secondary text-foreground" : ""} />
+          <IconAction
+            icon={Table2}
+            label="Vista tabla"
+            labelFrom="lg"
+            variant="ghost"
+            active={view === "table"}
+            onClick={() => setView("table")}
+            className={view === "table" ? "bg-secondary text-foreground" : ""}
+          />
+          <IconAction
+            icon={MapIcon}
+            label="Vista mapa"
+            labelFrom="lg"
+            variant="ghost"
+            active={view === "map"}
+            onClick={() => setView("map")}
+            className={view === "map" ? "bg-secondary text-foreground" : ""}
+          />
         </div>
       </header>
 
       <div className="inline-flex rounded-md border border-input p-0.5">
-        <IconAction icon={Plane} label="Viajes" labelFrom="lg" variant="ghost" active={countryTab === "trips"} onClick={() => setCountryTab("trips")} className={countryTab === "trips" ? "bg-secondary text-foreground" : ""} />
-        <IconAction icon={MapPin} label="Ciudades" labelFrom="lg" variant="ghost" active={countryTab === "cities"} onClick={() => setCountryTab("cities")} className={countryTab === "cities" ? "bg-secondary text-foreground" : ""} />
-        <IconAction icon={Landmark} label="Lugares" labelFrom="lg" variant="ghost" active={countryTab === "places"} onClick={() => setCountryTab("places")} className={countryTab === "places" ? "bg-secondary text-foreground" : ""} />
+        <IconAction
+          icon={Plane}
+          label="Viajes"
+          labelFrom="lg"
+          variant="ghost"
+          active={countryTab === "trips"}
+          onClick={() => setCountryTab("trips")}
+          className={countryTab === "trips" ? "bg-secondary text-foreground" : ""}
+        />
+        <IconAction
+          icon={MapPin}
+          label="Ciudades"
+          labelFrom="lg"
+          variant="ghost"
+          active={countryTab === "cities"}
+          onClick={() => setCountryTab("cities")}
+          className={countryTab === "cities" ? "bg-secondary text-foreground" : ""}
+        />
+        <IconAction
+          icon={Landmark}
+          label="Lugares"
+          labelFrom="lg"
+          variant="ghost"
+          active={countryTab === "places"}
+          onClick={() => setCountryTab("places")}
+          className={countryTab === "places" ? "bg-secondary text-foreground" : ""}
+        />
       </div>
 
       {countryTab === "places" ? (
-        <CountryPlaces country={country} cities={cities ?? []} places={countryPlaces ?? []} mediaByPlace={countryPlaceMedia ?? new Map()} view={view} />
+        <CountryPlaces
+          country={country}
+          cities={cities ?? []}
+          places={countryPlaces ?? []}
+          mediaByPlace={countryPlaceMedia ?? new Map()}
+          view={view}
+        />
       ) : countryTab === "cities" ? (
-        view === "table"
-          ? <CitiesTable country={country} cities={cities ?? []} allCities={allCities ?? []} profile={profile ?? undefined} />
-          : <CitiesMap country={country} cities={cities ?? []} />
+        view === "table" ? (
+          <CitiesTable
+            country={country}
+            cities={cities ?? []}
+            allCities={allCities ?? []}
+            profile={profile ?? undefined}
+          />
+        ) : (
+          <CitiesMap country={country} cities={cities ?? []} />
+        )
       ) : view === "table" ? (
         <TripsTable country={country} trips={trips ?? []} />
       ) : (
@@ -193,21 +323,75 @@ function CountryDetail() {
   );
 }
 
-const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
+const STATUS_LABEL: Record<string, string> = {
+  planned: "Planificado",
+  ongoing: "En curso",
+  finished: "Finalizado",
+};
 
 const COUNTRY_CODES: Record<string, string> = {
-  alemania: "de", argentina: "ar", australia: "au", austria: "at", belgica: "be", brasil: "br", canada: "ca",
-  chile: "cl", china: "cn", colombia: "co", croacia: "hr", cuba: "cu", dinamarca: "dk", egipto: "eg", espana: "es",
-  estadosunidos: "us", filipinas: "ph", francia: "fr", grecia: "gr", guatemala: "gt", hungria: "hu", india: "in",
-  indonesia: "id", irlanda: "ie", islandia: "is", italia: "it", japon: "jp", jordania: "jo", malasia: "my", marruecos: "ma",
-  mexico: "mx", nicaragua: "ni", noruega: "no", nuevazelanda: "nz", panama: "pa", paisesbajos: "nl", peru: "pe",
-  polonia: "pl", portugal: "pt", reinounido: "gb", republicacheca: "cz", republicadominicana: "do", rumania: "ro",
-  rusia: "ru", singapur: "sg", sudafrica: "za", suecia: "se", suiza: "ch", tailandia: "th", turquia: "tr", ucrania: "ua",
-  uruguay: "uy", vietnam: "vn",
+  alemania: "de",
+  argentina: "ar",
+  australia: "au",
+  austria: "at",
+  belgica: "be",
+  brasil: "br",
+  canada: "ca",
+  chile: "cl",
+  china: "cn",
+  colombia: "co",
+  croacia: "hr",
+  cuba: "cu",
+  dinamarca: "dk",
+  egipto: "eg",
+  espana: "es",
+  estadosunidos: "us",
+  filipinas: "ph",
+  francia: "fr",
+  grecia: "gr",
+  guatemala: "gt",
+  hungria: "hu",
+  india: "in",
+  indonesia: "id",
+  irlanda: "ie",
+  islandia: "is",
+  italia: "it",
+  japon: "jp",
+  jordania: "jo",
+  malasia: "my",
+  marruecos: "ma",
+  mexico: "mx",
+  nicaragua: "ni",
+  noruega: "no",
+  nuevazelanda: "nz",
+  panama: "pa",
+  paisesbajos: "nl",
+  peru: "pe",
+  polonia: "pl",
+  portugal: "pt",
+  reinounido: "gb",
+  republicacheca: "cz",
+  republicadominicana: "do",
+  rumania: "ro",
+  rusia: "ru",
+  singapur: "sg",
+  sudafrica: "za",
+  suecia: "se",
+  suiza: "ch",
+  tailandia: "th",
+  turquia: "tr",
+  ucrania: "ua",
+  uruguay: "uy",
+  vietnam: "vn",
 };
 
 function countryFlagUrl(country?: string | null) {
-  const key = (country ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "");
+  const key = (country ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "");
   const code = COUNTRY_CODES[key];
   return code ? `https://flagcdn.com/w80/${code}.png` : null;
 }
@@ -218,12 +402,31 @@ function TripsTable({ country, trips }: { country: string; trips: any[] }) {
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr><th className="p-3">Viaje</th><th className="p-3">Estado</th><th className="p-3">Fechas</th></tr>
+          <tr>
+            <th className="p-3">Viaje</th>
+            <th className="p-3">Estado</th>
+            <th className="p-3">Fechas</th>
+          </tr>
         </thead>
         <tbody>
           {trips.map((t) => (
             <tr key={t.id} className="border-t border-border/60 hover:bg-secondary/40">
-              <td className="p-3 font-medium"><Link to="/trips/$id" params={{ id: t.id }} className="inline-flex items-center gap-2 hover:text-primary">{countryFlagUrl(country) ? <img src={countryFlagUrl(country)!} alt={`Bandera de ${country}`} className="h-4 w-6 rounded-sm object-cover shadow-sm" /> : null}<span>{t.name}</span></Link></td>
+              <td className="p-3 font-medium">
+                <Link
+                  to="/trips/$id"
+                  params={{ id: t.id }}
+                  className="inline-flex items-center gap-2 hover:text-primary"
+                >
+                  {countryFlagUrl(country) ? (
+                    <img
+                      src={countryFlagUrl(country)!}
+                      alt={`Bandera de ${country}`}
+                      className="h-4 w-6 rounded-sm object-cover shadow-sm"
+                    />
+                  ) : null}
+                  <span>{t.name}</span>
+                </Link>
+              </td>
               <td className="p-3">{STATUS_LABEL[t.status] ?? t.status}</td>
               <td className="p-3 text-muted-foreground">
                 {t.start_date ? new Date(t.start_date).toLocaleDateString() : "—"}
@@ -237,21 +440,35 @@ function TripsTable({ country, trips }: { country: string; trips: any[] }) {
   );
 }
 
-function CitiesTable({ country, cities, allCities, profile }: { country: string; cities: City[]; allCities: any[]; profile?: ProfileLite }) {
+function CitiesTable({
+  country,
+  cities,
+  allCities,
+  profile,
+}: {
+  country: string;
+  cities: City[];
+  allCities: any[];
+  profile?: ProfileLite;
+}) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const lived = daysLived(profile);
-  const dayMap = cityDaysMap(allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })), profile);
-  const sortedCities = [...cities].sort((a, b) => 
-  {
+  const dayMap = cityDaysMap(
+    allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
+    profile,
+  );
+  const sortedCities = [...cities].sort((a, b) => {
     const daysA = dayMap.get(a.id) ?? 0;
     const daysB = dayMap.get(b.id) ?? 0;
-    if (daysB !== daysA) { return daysB - daysA;}
+    if (daysB !== daysA) {
+      return daysB - daysA;
+    }
     return a.name.localeCompare(b.name);
   });
-   return (
+  return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full text-sm">  
+      <table className="w-full text-sm">
         <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-2 py-2">Ciudad</th>
@@ -263,7 +480,14 @@ function CitiesTable({ country, cities, allCities, profile }: { country: string;
 
         <tbody>
           {sortedCities.map((c) => (
-            <CityRow key={c.id} country={country} city={c} stop={stop} days={dayMap.get(c.id) ?? 0} lived={lived} />
+            <CityRow
+              key={c.id}
+              country={country}
+              city={c}
+              stop={stop}
+              days={dayMap.get(c.id) ?? 0}
+              lived={lived}
+            />
           ))}
         </tbody>
       </table>
@@ -286,10 +510,7 @@ function CityRow({
 }) {
   const navigate = useNavigate();
 
-  const cityId =
-    typeof c.id === "string"
-      ? c.id.trim()
-      : String(c.id ?? "");
+  const cityId = typeof c.id === "string" ? c.id.trim() : String(c.id ?? "");
 
   if (!cityId) {
     console.error("CityRow: ciudad sin ID válido", {
@@ -322,7 +543,16 @@ function CityRow({
       }}
     >
       <td className="px-2 py-2 font-medium">
-        <span className="inline-flex items-center gap-2">{countryFlagUrl(c.country ?? country) ? <img src={countryFlagUrl(c.country ?? country)!} alt={`Bandera de ${c.country ?? country}`} className="h-4 w-6 rounded-sm object-cover shadow-sm" /> : null}<span>{cityName}</span></span>
+        <span className="inline-flex items-center gap-2">
+          {countryFlagUrl(c.country ?? country) ? (
+            <img
+              src={countryFlagUrl(c.country ?? country)!}
+              alt={`Bandera de ${c.country ?? country}`}
+              className="h-4 w-6 rounded-sm object-cover shadow-sm"
+            />
+          ) : null}
+          <span>{cityName}</span>
+        </span>
       </td>
 
       <td className="w-24 px-2 py-2 text-right tabular-nums">
@@ -335,7 +565,6 @@ function CityRow({
 
       <td className="w-24 px-2 py-2 text-right">
         <div className="inline-flex items-center gap-0.5">
-
           {/* SITES */}
 
           <Link
@@ -345,12 +574,14 @@ function CityRow({
               country,
               cityId,
             }}
-            search={{
-              tab: "sites",
-              city: cityId,
-              cityName,
-              ts: Date.now(),
-            } as any}
+            search={
+              {
+                tab: "sites",
+                city: cityId,
+                cityName,
+                ts: Date.now(),
+              } as any
+            }
             title="Lugares, hoteles y restaurantes"
             aria-label="Sitios"
             className="rounded-md p-1 text-primary hover:bg-secondary"
@@ -363,11 +594,13 @@ function CityRow({
           <Link
             onClick={stop}
             to="/gallery"
-            search={{
-              city: cityId,
-              cityName,
-              ts: Date.now(),
-            } as any}
+            search={
+              {
+                city: cityId,
+                cityName,
+                ts: Date.now(),
+              } as any
+            }
             title="Galería de fotos de la ciudad"
             aria-label="Galería"
             className="rounded-md p-1 text-primary hover:bg-secondary"
@@ -380,18 +613,19 @@ function CityRow({
           <Link
             onClick={stop}
             to="/map"
-            search={{
-              city: cityId,
-              cityName,
-              ts: Date.now(),
-            } as any}
+            search={
+              {
+                city: cityId,
+                cityName,
+                ts: Date.now(),
+              } as any
+            }
             title="Ver en el mapa"
             aria-label="Mapa"
             className="rounded-md p-1 text-primary hover:bg-secondary"
           >
             <MapIcon className="h-4 w-4" />
           </Link>
-
         </div>
       </td>
     </tr>
@@ -422,32 +656,56 @@ function CountryPlaces({
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [categories, setCategories] = useState<Set<string>>(() => new Set(["imprescindible"]));
   const cityMap = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
-  const visiblePlaces = useMemo(() => places
-    .filter((place) => categories.has(place.relevance ?? ""))
-    .sort((a, b) => (Number(b.rating ?? 0) - Number(a.rating ?? 0)) || (PLACE_CATEGORY_ORDER.indexOf(a.relevance ?? "") - PLACE_CATEGORY_ORDER.indexOf(b.relevance ?? "") || a.name.localeCompare(b.name))), [places, categories]);
-  const toggleCategory = (category: string) => setCategories((current) => {
-    const next = new Set(current);
-    if (next.has(category)) next.delete(category);
-    else next.add(category);
-    return next;
-  });
-  const openPlace = useCallback((place: CountryPlace) => {
-    const city = cityMap.get(place.city_id);
-    if (!city) return;
-    setSelected({
-      place,
-      city: { id: city.id, name: city.name, country: city.country ?? country, lat: city.lat, lng: city.lng },
-      trips: [],
-      media: mediaByPlace.get(place.id) ?? null,
-      mediaItems: mediaByPlace.get(place.id) ? [mediaByPlace.get(place.id)] : [],
-      year: null,
+  const visiblePlaces = useMemo(
+    () =>
+      places
+        .filter((place) => categories.has(place.relevance ?? ""))
+        .sort(
+          (a, b) =>
+            Number(b.rating ?? 0) - Number(a.rating ?? 0) ||
+            PLACE_CATEGORY_ORDER.indexOf(a.relevance ?? "") -
+              PLACE_CATEGORY_ORDER.indexOf(b.relevance ?? "") ||
+            a.name.localeCompare(b.name),
+        ),
+    [places, categories],
+  );
+  const toggleCategory = (category: string) =>
+    setCategories((current) => {
+      const next = new Set(current);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
     });
-  }, [cityMap, country, mediaByPlace]);
+  const openPlace = useCallback(
+    (place: CountryPlace) => {
+      const city = cityMap.get(place.city_id);
+      if (!city) return;
+      setSelected({
+        place,
+        city: {
+          id: city.id,
+          name: city.name,
+          country: city.country ?? country,
+          lat: city.lat,
+          lng: city.lng,
+        },
+        trips: [],
+        media: mediaByPlace.get(place.id) ?? null,
+        mediaItems: mediaByPlace.get(place.id) ? [mediaByPlace.get(place.id)] : [],
+        year: null,
+      });
+    },
+    [cityMap, country, mediaByPlace],
+  );
   const filterBar = (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 text-sm">
       {PLACE_CATEGORY_ORDER.map((category) => (
         <label key={category} className="inline-flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={categories.has(category)} onChange={() => toggleCategory(category)} />
+          <input
+            type="checkbox"
+            checked={categories.has(category)}
+            onChange={() => toggleCategory(category)}
+          />
           {PLACE_CATEGORY_LABELS[category]}
         </label>
       ))}
@@ -458,7 +716,9 @@ function CountryPlaces({
     <section className="space-y-4">
       <div>
         <h2 className="font-display text-2xl font-semibold">Lugares de {country}</h2>
-        <p className="text-sm text-muted-foreground">{visiblePlaces.length} lugares seleccionados, ordenados por valoración.</p>
+        <p className="text-sm text-muted-foreground">
+          {visiblePlaces.length} lugares seleccionados, ordenados por valoración.
+        </p>
       </div>
       {filterBar}
       {visiblePlaces.length === 0 ? (
@@ -467,17 +727,48 @@ function CountryPlaces({
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr><th className="w-12 p-3" aria-label="Tipo" /><th className="p-3">Nombre</th><th className="p-3">Descripción</th><th className="p-3">Categoría</th><th className="p-3 text-right">Valoración</th></tr>
+              <tr>
+                <th className="w-12 p-3" aria-label="Tipo" />
+                <th className="p-3">Nombre</th>
+                <th className="p-3">Descripción</th>
+                <th className="p-3">Categoría</th>
+                <th className="p-3 text-right">Valoración</th>
+              </tr>
             </thead>
             <tbody>
               {visiblePlaces.map((place) => {
                 const city = cityMap.get(place.city_id);
                 return (
                   <tr key={place.id} className="border-t border-border/60 hover:bg-secondary/40">
-                    <td className="p-3"><button type="button" onClick={() => openPlace(place)} title={`Ver ${place.name}`} aria-label={`Ver ${place.name}`} className="inline-flex rounded-md p-1 text-primary hover:bg-secondary"><Landmark className="h-5 w-5" /></button></td>
-                    <td className="p-3 font-medium"><button type="button" onClick={() => openPlace(place)} className="text-left hover:text-primary">{place.name}</button><span className="mt-1 block text-xs text-muted-foreground">{city?.name ?? ""}</span></td>
-                    <td className="max-w-xl p-3 text-muted-foreground">{place.description || "-"}</td>
-                    <td className="p-3 text-xs text-muted-foreground">{PLACE_CATEGORY_LABELS[place.relevance ?? ""] ?? ""}</td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        onClick={() => openPlace(place)}
+                        title={`Ver ${place.name}`}
+                        aria-label={`Ver ${place.name}`}
+                        className="inline-flex rounded-md p-1 text-primary hover:bg-secondary"
+                      >
+                        <Landmark className="h-5 w-5" />
+                      </button>
+                    </td>
+                    <td className="p-3 font-medium">
+                      <button
+                        type="button"
+                        onClick={() => openPlace(place)}
+                        className="text-left hover:text-primary"
+                      >
+                        {place.name}
+                      </button>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {city?.name ?? ""}
+                      </span>
+                    </td>
+                    <td className="max-w-xl p-3 text-muted-foreground">
+                      {place.description || "-"}
+                    </td>
+                    <td className="p-3 text-xs text-muted-foreground">
+                      {PLACE_CATEGORY_LABELS[place.relevance ?? ""] ?? ""}
+                    </td>
                     <td className="p-3 text-right tabular-nums">{place.rating ?? "-"}</td>
                   </tr>
                 );
@@ -488,32 +779,82 @@ function CountryPlaces({
       ) : (
         <CountryPlacesMap places={visiblePlaces} onOpen={openPlace} />
       )}
-      {view === "map" ? <p className="text-xs text-muted-foreground">Rojo: visitado · Azul: pendiente de visitar. Pulsa un marcador para abrir el detalle.</p> : null}
-      <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        {selected ? <PlaceDetail card={selected} publicMode={false} cityPath="/cities/$id" tripPath={(id) => `/trips/${id}`} galleryPath="/gallery" /> : null}
+      {view === "map" ? (
+        <p className="text-xs text-muted-foreground">
+          Rojo: visitado · Azul: pendiente de visitar. Pulsa un marcador para abrir el detalle.
+        </p>
+      ) : null}
+      <Dialog
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        {selected ? (
+          <PlaceDetail
+            card={selected}
+            publicMode={false}
+            cityPath="/cities/$id"
+            tripPath={(id) => `/trips/${id}`}
+            galleryPath="/gallery"
+          />
+        ) : null}
       </Dialog>
     </section>
   );
 }
 
-function CountryPlacesMap({ places, onOpen }: { places: CountryPlace[]; onOpen: (place: CountryPlace) => void }) {
-  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
-    const bounds = new g.maps.LatLngBounds();
-    places.filter((place) => place.lat != null && place.lng != null).forEach((place) => {
-      const position = { lat: Number(place.lat), lng: Number(place.lng) };
-      const marker = new g.maps.Marker({
-        map,
-        position,
-        title: place.name,
-        icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: place.visited ? "#dc2626" : "#2563eb", fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
-      });
-      marker.addListener("click", () => onOpen(place));
-      bounds.extend(position);
-    });
-    if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [places, onOpen]);
+function CountryPlacesMap({
+  places,
+  onOpen,
+}: {
+  places: CountryPlace[];
+  onOpen: (place: CountryPlace) => void;
+}) {
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap(
+    (g, map) => {
+      const bounds = new g.maps.LatLngBounds();
+      places
+        .filter((place) => place.lat != null && place.lng != null)
+        .forEach((place) => {
+          const position = { lat: Number(place.lat), lng: Number(place.lng) };
+          const marker = new g.maps.Marker({
+            map,
+            position,
+            title: place.name,
+            icon: {
+              path: g.maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: place.visited ? "#dc2626" : "#2563eb",
+              fillOpacity: 0.95,
+              strokeColor: "#fff",
+              strokeWeight: 2,
+            },
+          });
+          marker.addListener("click", () => onOpen(place));
+          bounds.extend(position);
+        });
+      if (!bounds.isEmpty()) map.fitBounds(bounds);
+    },
+    [places, onOpen],
+  );
   if (error) return <Empty text={error} />;
-  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
+  return (
+    <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+      <FullscreenMapButton
+        isFullscreen={isFullscreen}
+        onToggle={() => setIsFullscreen((value) => !value)}
+      />
+      <div
+        ref={ref}
+        className={
+          isFullscreen
+            ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]"
+            : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"
+        }
+      />
+    </div>
+  );
 }
 
 function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
@@ -521,92 +862,185 @@ function useGoogleMap(draw: (g: any, map: any) => void, deps: unknown[]) {
   const [error, setError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
-    if (!hasMapsKey) { setError("Falta la clave de Google Maps."); return; }
+    if (!hasMapsKey) {
+      setError("Falta la clave de Google Maps.");
+      return;
+    }
     let cancelled = false;
     loadMaps()
       .then(() => {
         if (cancelled || !ref.current) return;
         const g = (window as any).google;
-        const map = new g.maps.Map(ref.current, { zoom: 4, center: { lat: 40, lng: 0 }, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+        const map = new g.maps.Map(ref.current, {
+          zoom: 4,
+          center: { lat: 40, lng: 0 },
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+        });
         (ref.current as any).__atlasMap = map;
         draw(g, map);
       })
       .catch((e) => setError(e.message));
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const map = ref.current && (ref.current as any).__atlasMap;
-      if (isFullscreen && map && (window as any).google?.maps?.event) (window as any).google.maps.event.trigger(map, "resize");
+      if (isFullscreen && map && (window as any).google?.maps?.event)
+        (window as any).google.maps.event.trigger(map, "resize");
     });
     return () => window.cancelAnimationFrame(frame);
   }, [isFullscreen]);
   return { ref, error, isFullscreen, setIsFullscreen };
 }
 
-function FullscreenMapButton({ isFullscreen, onToggle }: { isFullscreen: boolean; onToggle: () => void }) {
-  return <button type="button" onClick={onToggle} aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} title={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"} className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring">{isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}</button>;
+function FullscreenMapButton({
+  isFullscreen,
+  onToggle,
+}: {
+  isFullscreen: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+      title={isFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
+      className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+    >
+      {isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+    </button>
+  );
 }
 
 function CitiesMap({ country, cities }: { country: string; cities: City[] }) {
   const navigate = useNavigate();
   const { data: visited } = useVisitedCities();
-  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
-    const bounds = new g.maps.LatLngBounds();
-    cities.filter((c) => c.lat != null && c.lng != null).forEach((c) => {
-      const pos = { lat: Number(c.lat), lng: Number(c.lng) };
-      const m = new g.maps.Marker({ map, position: pos, title: c.name, icon: markerIcon(!!visited?.has(c.id)) });
-      m.addListener("click", () => navigate({ to: "/countries/$country/cities/$cityId", params: { country, cityId: c.id }, search: { tab: "sites" } as any }));
-      bounds.extend(pos);
-    });
-    if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [cities, country, visited]);
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap(
+    (g, map) => {
+      const bounds = new g.maps.LatLngBounds();
+      cities
+        .filter((c) => c.lat != null && c.lng != null)
+        .forEach((c) => {
+          const pos = { lat: Number(c.lat), lng: Number(c.lng) };
+          const m = new g.maps.Marker({
+            map,
+            position: pos,
+            title: c.name,
+            icon: markerIcon(!!visited?.has(c.id)),
+          });
+          m.addListener("click", () =>
+            navigate({
+              to: "/countries/$country/cities/$cityId",
+              params: { country, cityId: c.id },
+              search: { tab: "sites" } as any,
+            }),
+          );
+          bounds.extend(pos);
+        });
+      if (!bounds.isEmpty()) map.fitBounds(bounds);
+    },
+    [cities, country, visited],
+  );
   if (error) return <Empty text={error} />;
-  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
+  return (
+    <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+      <FullscreenMapButton
+        isFullscreen={isFullscreen}
+        onToggle={() => setIsFullscreen((value) => !value)}
+      />
+      <div
+        ref={ref}
+        className={
+          isFullscreen
+            ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]"
+            : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"
+        }
+      />
+    </div>
+  );
 }
 
 function TripsMap({ trips, legs }: { trips: any[]; legs?: { tc: any[]; tr: any[] } }) {
-  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap((g, map) => {
-    const bounds = new g.maps.LatLngBounds();
-    const byTrip = new Map<string, any[]>();
-    for (const r of legs?.tc ?? []) {
-      if (!r.cities?.lat || !r.cities?.lng) continue;
-      const arr = byTrip.get(r.trip_id) ?? [];
-      arr.push(r);
-      byTrip.set(r.trip_id, arr);
-    }
-    for (const t of trips) {
-      const stops = (byTrip.get(t.id) ?? []).sort((a, b) => a.position - b.position);
-      const path = stops.map((s) => ({ lat: Number(s.cities.lat), lng: Number(s.cities.lng) }));
-      path.forEach((p, i) => {
-        bounds.extend(p);
-        new g.maps.Marker({ map, position: p, title: `${t.name} · ${stops[i].cities.name}`, label: String(i + 1) });
-      });
-      if (path.length > 1) {
-        new g.maps.Polyline({ map, path, strokeColor: "#c2410c", ...DASHED_POLYLINE });
-        for (let i = 0; i < path.length - 1; i++) {
-          const from = stops[i].cities.name;
-          const to = stops[i + 1].cities.name;
-          const leg = (legs?.tr ?? []).find(
-            (x) => x.trip_id === t.id && x.nombre_ciudad_origen === from && x.nombre_ciudad_destino === to,
-          );
-          const mid = midpoint(path[i], path[i + 1]);
+  const { ref, error, isFullscreen, setIsFullscreen } = useGoogleMap(
+    (g, map) => {
+      const bounds = new g.maps.LatLngBounds();
+      const byTrip = new Map<string, any[]>();
+      for (const r of legs?.tc ?? []) {
+        if (!r.cities?.lat || !r.cities?.lng) continue;
+        const arr = byTrip.get(r.trip_id) ?? [];
+        arr.push(r);
+        byTrip.set(r.trip_id, arr);
+      }
+      for (const t of trips) {
+        const stops = (byTrip.get(t.id) ?? []).sort((a, b) => a.position - b.position);
+        const path = stops.map((s) => ({ lat: Number(s.cities.lat), lng: Number(s.cities.lng) }));
+        path.forEach((p, i) => {
+          bounds.extend(p);
           new g.maps.Marker({
-            map, position: mid,
-            label: { text: transportEmoji(leg?.tipo_transporte, t.medio_transporte_principal), fontSize: "18px" },
-            icon: { path: g.maps.SymbolPath.CIRCLE, scale: 0, fillOpacity: 0, strokeOpacity: 0 },
-            title: `${from} → ${to}`,
+            map,
+            position: p,
+            title: `${t.name} · ${stops[i].cities.name}`,
+            label: String(i + 1),
           });
+        });
+        if (path.length > 1) {
+          new g.maps.Polyline({ map, path, strokeColor: "#c2410c", ...DASHED_POLYLINE });
+          for (let i = 0; i < path.length - 1; i++) {
+            const from = stops[i].cities.name;
+            const to = stops[i + 1].cities.name;
+            const leg = (legs?.tr ?? []).find(
+              (x) =>
+                x.trip_id === t.id &&
+                x.nombre_ciudad_origen === from &&
+                x.nombre_ciudad_destino === to,
+            );
+            const mid = midpoint(path[i], path[i + 1]);
+            new g.maps.Marker({
+              map,
+              position: mid,
+              label: {
+                text: transportEmoji(leg?.tipo_transporte, t.medio_transporte_principal),
+                fontSize: "18px",
+              },
+              icon: { path: g.maps.SymbolPath.CIRCLE, scale: 0, fillOpacity: 0, strokeOpacity: 0 },
+              title: `${from} → ${to}`,
+            });
+          }
         }
       }
-    }
-    if (!bounds.isEmpty()) map.fitBounds(bounds);
-  }, [trips, legs]);
+      if (!bounds.isEmpty()) map.fitBounds(bounds);
+    },
+    [trips, legs],
+  );
   if (error) return <Empty text={error} />;
-  return <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}><FullscreenMapButton isFullscreen={isFullscreen} onToggle={() => setIsFullscreen((value) => !value)} /><div ref={ref} className={isFullscreen ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]" : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"} /></div>;
+  return (
+    <div className={isFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+      <FullscreenMapButton
+        isFullscreen={isFullscreen}
+        onToggle={() => setIsFullscreen((value) => !value)}
+      />
+      <div
+        ref={ref}
+        className={
+          isFullscreen
+            ? "h-[calc(100dvh-1rem)] w-full overflow-hidden rounded-xl border border-border sm:h-[calc(100dvh-2rem)]"
+            : "h-[70vh] w-full overflow-hidden rounded-2xl border border-border"
+        }
+      />
+    </div>
+  );
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">{text}</div>;
+  return (
+    <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
+      {text}
+    </div>
+  );
 }
