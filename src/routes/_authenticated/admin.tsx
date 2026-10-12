@@ -11,8 +11,11 @@ import {
   Video,
   Trash2,
   Globe2,
+  MessageCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
@@ -21,8 +24,10 @@ import {
   normalizeCountryKey,
   type CountryFigureSettings,
 } from "@/lib/country-figures";
+import type { Tables } from "@/integrations/supabase/types";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
+type AdminComment = Tables<"comments">;
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Admin · Atlas" }] }),
@@ -46,6 +51,8 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [selectedCommentIds, setSelectedCommentIds] = useState<Set<string>>(new Set());
+  const [commentsBusy, setCommentsBusy] = useState(false);
 
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
@@ -146,6 +153,37 @@ function AdminPage() {
       return data ?? [];
     },
   });
+
+  const { data: comments = [] } = useQuery<AdminComment[]>({
+    queryKey: ["admin-comments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("comments")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const commentIdsForAction = useMemo(() => {
+    if (!selectedCommentIds.size) return [];
+    const parentById = new Map(comments.map((comment) => [comment.id, comment.parent_id]));
+    const roots = new Set<string>();
+    const findRoot = (id: string) => {
+      let current = id;
+      const visited = new Set<string>();
+      while (parentById.get(current) && !visited.has(current)) {
+        visited.add(current);
+        current = parentById.get(current)!;
+      }
+      return current;
+    };
+    selectedCommentIds.forEach((id) => roots.add(findRoot(id)));
+    return comments
+      .filter((comment) => roots.has(findRoot(comment.id)))
+      .map((comment) => comment.id);
+  }, [comments, selectedCommentIds]);
 
   const { data: homeMediaSettings } = useQuery({
     queryKey: ["admin-home-media-settings"],
@@ -551,6 +589,50 @@ function AdminPage() {
     else queryClient.invalidateQueries({ queryKey: ["admin-all-users"] });
   };
 
+  const updateSelectedComments = async (isPublic: boolean) => {
+    if (!commentIdsForAction.length) return;
+    setCommentsBusy(true);
+    const { error } = await supabase
+      .from("comments")
+      .update({ is_public: isPublic, updated_at: new Date().toISOString() })
+      .in("id", commentIdsForAction);
+    setCommentsBusy(false);
+    if (error) toast.error(error.message);
+    else {
+      setSelectedCommentIds(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["admin-comments"] });
+      toast.success(
+        isPublic ? "Comentarios visibles para el público." : "Comentarios ocultos para el público.",
+      );
+    }
+  };
+
+  const deleteSelectedComments = async () => {
+    if (
+      !commentIdsForAction.length ||
+      !window.confirm("¿Borrar los comentarios seleccionados y sus hilos?")
+    )
+      return;
+    setCommentsBusy(true);
+    const { error } = await supabase.from("comments").delete().in("id", commentIdsForAction);
+    setCommentsBusy(false);
+    if (error) toast.error(error.message);
+    else {
+      setSelectedCommentIds(new Set());
+      await queryClient.invalidateQueries({ queryKey: ["admin-comments"] });
+      toast.success("Comentarios borrados.");
+    }
+  };
+
+  const toggleCommentSelection = (id: string, checked: boolean) => {
+    setSelectedCommentIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
   const cards = [
     { label: "Usuarios", value: stats?.users ?? 0, icon: Users },
     { label: "Viajes", value: stats?.trips ?? 0, icon: Plane },
@@ -639,6 +721,115 @@ function AdminPage() {
           </ul>
         </section>
       </div>
+
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <MessageCircle className="h-5 w-5 text-primary" />
+            <div>
+              <h2 className="font-display text-xl font-semibold">Comentarios públicos</h2>
+              <p className="text-sm text-muted-foreground">Gestiona comentarios y sus hilos.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={commentsBusy || !commentIdsForAction.length}
+              onClick={() => void updateSelectedComments(false)}
+            >
+              <EyeOff className="h-4 w-4" /> Ocultar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={commentsBusy || !commentIdsForAction.length}
+              onClick={() => void updateSelectedComments(true)}
+            >
+              <Eye className="h-4 w-4" /> Mostrar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={commentsBusy || !commentIdsForAction.length}
+              onClick={() => void deleteSelectedComments()}
+            >
+              <Trash2 className="h-4 w-4" /> Borrar
+            </Button>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-2 border-b border-border pb-3 text-sm">
+          <input
+            type="checkbox"
+            checked={comments.length > 0 && selectedCommentIds.size === comments.length}
+            onChange={(event) =>
+              setSelectedCommentIds(
+                event.target.checked ? new Set(comments.map((comment) => comment.id)) : new Set(),
+              )
+            }
+          />
+          Seleccionar todos ({comments.length})
+          {selectedCommentIds.size > 0 && (
+            <span className="text-muted-foreground">
+              · Afecta a {commentIdsForAction.length} comentarios del hilo
+            </span>
+          )}
+        </div>
+        <div className="mt-3 divide-y divide-border rounded-xl border border-border">
+          {comments.map((comment) => (
+            <label
+              key={comment.id}
+              className="flex cursor-pointer items-start gap-3 p-3 text-sm hover:bg-secondary/30"
+            >
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={selectedCommentIds.has(comment.id)}
+                onChange={(event) => toggleCommentSelection(comment.id, event.target.checked)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <strong>{comment.author_name}</strong>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(comment.created_at).toLocaleString("es-ES")}
+                  </span>
+                  {comment.parent_id && (
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Respuesta</span>
+                  )}
+                  <span
+                    className={
+                      comment.is_public
+                        ? "rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700"
+                        : "rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700"
+                    }
+                  >
+                    {comment.is_public ? "Visible" : "Oculto"}
+                  </span>
+                </span>
+                <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">
+                  {comment.body}
+                </span>
+                {(comment.city_id || comment.trip_id || comment.place_id) && (
+                  <span className="mt-1 block text-xs text-primary">
+                    Asociado a{" "}
+                    {comment.city_id
+                      ? "una ciudad"
+                      : comment.trip_id
+                        ? "un viaje"
+                        : "un lugar imprescindible"}
+                  </span>
+                )}
+              </span>
+            </label>
+          ))}
+          {comments.length === 0 && (
+            <p className="p-5 text-sm text-muted-foreground">Todavía no hay comentarios.</p>
+          )}
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">
