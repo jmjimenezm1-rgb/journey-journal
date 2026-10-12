@@ -208,7 +208,7 @@ function Index() {
     { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
     { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
     { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
-    { icon: UserRound, label: "Perfil público", to: "/explore/profile" as const },
+    { icon: UserRound, label: "Estadísticas", to: "/explore/profile" as const },
     { icon: Satellite, label: "Mi mundo", to: "/world" as const },
   ];
   const [activeQuickAccessIndex, setActiveQuickAccessIndex] = useState(0);
@@ -265,7 +265,7 @@ function Index() {
                     className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex ? "text-red-500" : "text-cream/85 hover:bg-white/15 hover:text-accent"}`}
                   >
                     {homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex && (
-                      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
+                      <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
                         {label}
                       </span>
                     )}
@@ -521,7 +521,7 @@ function Index() {
             {
               icon: Globe2,
               bg: bgMap,
-              title: "Mapamundi",
+              title: "Países y mapas",
               desc: "Visualiza dónde has estado y a dónde quieres ir.",
               to: "/explore/countries" as const,
             },
