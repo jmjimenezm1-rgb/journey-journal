@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as WorldRouteImport } from './routes/world'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as CurrentTripRouteImport } from './routes/current-trip'
+import { Route as CommentsRouteImport } from './routes/comments'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExploreProfileRouteImport } from './routes/explore.profile'
@@ -59,6 +60,11 @@ const LoginRoute = LoginRouteImport.update({
 const CurrentTripRoute = CurrentTripRouteImport.update({
   id: '/current-trip',
   path: '/current-trip',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommentsRoute = CommentsRouteImport.update({
+  id: '/comments',
+  path: '/comments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -239,6 +245,7 @@ const AuthenticatedCountriesCountryCitiesCityIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/comments': typeof CommentsRoute
   '/current-trip': typeof CurrentTripRoute
   '/login': typeof LoginRoute
   '/world': typeof WorldRoute
@@ -276,6 +283,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/comments': typeof CommentsRoute
   '/current-trip': typeof CurrentTripRoute
   '/login': typeof LoginRoute
   '/world': typeof WorldRoute
@@ -314,6 +322,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/comments': typeof CommentsRoute
   '/current-trip': typeof CurrentTripRoute
   '/login': typeof LoginRoute
   '/world': typeof WorldRoute
@@ -353,6 +362,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/comments'
     | '/current-trip'
     | '/login'
     | '/world'
@@ -390,6 +400,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/comments'
     | '/current-trip'
     | '/login'
     | '/world'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/comments'
     | '/current-trip'
     | '/login'
     | '/world'
@@ -466,6 +478,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  CommentsRoute: typeof CommentsRoute
   CurrentTripRoute: typeof CurrentTripRoute
   LoginRoute: typeof LoginRoute
   WorldRoute: typeof WorldRoute
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       path: '/current-trip'
       fullPath: '/current-trip'
       preLoaderRoute: typeof CurrentTripRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comments': {
+      id: '/comments'
+      path: '/comments'
+      fullPath: '/comments'
+      preLoaderRoute: typeof CommentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -806,6 +826,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  CommentsRoute: CommentsRoute,
   CurrentTripRoute: CurrentTripRoute,
   LoginRoute: LoginRoute,
   WorldRoute: WorldRoute,
