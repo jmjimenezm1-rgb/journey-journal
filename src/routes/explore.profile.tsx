@@ -157,6 +157,7 @@ async function loadPublicDashboard() {
     placeCities,
     livedDays,
     visitingDays,
+    userCount: profiles.data?.length ?? 0,
   };
   return {
     data,

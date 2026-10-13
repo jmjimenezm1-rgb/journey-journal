@@ -290,7 +290,8 @@ function CommentsPage() {
       <SiteHeader
         showBack
         brand={"Traves\u00edas"}
-        backClassName="border-primary/40 text-primary hover:bg-primary/10"
+        brandClassName="text-foreground"
+        backClassName="border-foreground/40 text-foreground hover:bg-foreground/10"
       />
       <main className="container mx-auto max-w-5xl px-6 pb-12 pt-28">
         <header className="mb-8 text-center">

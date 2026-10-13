@@ -10,7 +10,12 @@ export const Route = createFileRoute("/explore/countries")({
 function PublicCountriesLayout() {
   return (
     <div className="min-h-screen bg-background" data-public-countries="true">
-      <SiteHeader brand="Travesías" showComments />
+      <SiteHeader
+        brand="Travesías"
+        showComments
+        brandClassName="text-primary"
+        backClassName="border-primary/40 text-primary hover:bg-primary/10"
+      />
       <main className="min-h-screen pt-20" aria-label="Países públicos">
         <Outlet />
       </main>
