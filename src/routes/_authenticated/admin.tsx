@@ -226,7 +226,7 @@ function AdminPage() {
       const { data, error } = await supabase
         .from("home_media_settings")
         .select(
-          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts",
+          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
         )
         .eq("id", true)
         .maybeSingle();
@@ -549,6 +549,23 @@ function AdminPage() {
     }
   };
 
+  const setCommentsDisplaySetting = async (update: {
+    comments_likes_rows?: number;
+    comments_hide_comments?: boolean;
+  }) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ ...update, updated_at: new Date().toISOString() })
+      .eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+        current ? { ...current, ...update } : current,
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["public-comments-settings"] });
+    }
+  };
+
   const deleteHomeMedia = async (media: { id: string; storage_path: string }) => {
     if (!window.confirm("¿Borrar este contenido de la pantalla de inicio?")) return;
     const { error: rowError } = await supabase.from("home_media").delete().eq("id", media.id);
@@ -810,6 +827,35 @@ function AdminPage() {
                   <Trash2 className="h-4 w-4" /> Borrar
                 </Button>
               </div>
+            </div>
+            <div className="mt-4 grid gap-4 rounded-xl border border-border bg-secondary/20 p-4 md:grid-cols-2">
+              <label className="text-sm font-medium">
+                Número de líneas de me gusta a mostrar
+                <select
+                  value={String((homeMediaSettings as any)?.comments_likes_rows ?? 1)}
+                  onChange={(event) =>
+                    void setCommentsDisplaySetting({
+                      comments_likes_rows: Number(event.target.value),
+                    })
+                  }
+                  className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 font-normal"
+                >
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="-1">Todas</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 self-end text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={Boolean((homeMediaSettings as any)?.comments_hide_comments)}
+                  onChange={(event) =>
+                    void setCommentsDisplaySetting({ comments_hide_comments: event.target.checked })
+                  }
+                />
+                Ocultar los comentarios
+              </label>
             </div>
             <div className="mt-4 flex items-center gap-2 border-b border-border pb-3 text-sm">
               <input
