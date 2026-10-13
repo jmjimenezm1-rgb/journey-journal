@@ -21,7 +21,19 @@ export const Route = createFileRoute("/comments")({
 
 type CommentRow = Tables<"comments">;
 type TargetType = "city" | "trip" | "place" | "photo" | "instagram";
-type TargetOption = { id: string; name: string; detail: string; type: TargetType };
+type TargetMedia = {
+  id: string;
+  kind: "photo" | "instagram";
+  storagePath?: string | null;
+  url?: string | null;
+};
+type TargetOption = {
+  id: string;
+  name: string;
+  detail: string;
+  type: TargetType;
+  media?: TargetMedia;
+};
 
 function CommentsPage() {
   const search = Route.useSearch();
@@ -75,7 +87,7 @@ function CommentsPage() {
   const { data: targets = [], isLoading: targetsLoading } = useQuery<TargetOption[]>({
     queryKey: ["public-comment-targets"],
     queryFn: async () => {
-      const [cities, trips, places] = await Promise.all([
+      const [cities, trips, places, photos, instagram] = await Promise.all([
         supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name"),
         supabase.from("trips").select("id,name,countries").eq("visibility", "public").order("name"),
         supabase
@@ -84,28 +96,94 @@ function CommentsPage() {
           .eq("visibility", "public")
           .eq("relevance", "imprescindible")
           .order("name"),
+        supabase
+          .from("photos")
+          .select("id,caption,storage_path,trip_id,city_id,site_id,site_type,is_favorite,created_at")
+          .eq("visibility", "public"),
+        supabase
+          .from("instagram_embeds")
+          .select("id,caption,url,city_id,site_id,site_type,is_favorite,created_at")
+          .eq("visibility", "public"),
       ]);
       if (cities.error) throw cities.error;
       if (trips.error) throw trips.error;
       if (places.error) throw places.error;
+      if (photos.error) throw photos.error;
+      if (instagram.error) throw instagram.error;
+      const mediaByTarget = new Map<string, TargetMedia & { favorite: boolean; createdAt: string }>();
+      const considerMedia = (
+        key: string,
+        media: TargetMedia & { favorite: boolean; createdAt: string },
+      ) => {
+        const current = mediaByTarget.get(key);
+        if (
+          !current ||
+          Number(media.favorite) > Number(current.favorite) ||
+          (media.favorite === current.favorite && media.createdAt > current.createdAt)
+        ) {
+          mediaByTarget.set(key, media);
+        }
+      };
+      for (const row of photos.data ?? []) {
+        const media = {
+          id: row.id,
+          kind: "photo" as const,
+          storagePath: row.storage_path,
+          favorite: Boolean(row.is_favorite),
+          createdAt: row.created_at,
+        };
+        considerMedia(`photo:${row.id}`, media);
+        if (row.city_id) considerMedia(`city:${row.city_id}`, media);
+        if (row.trip_id) considerMedia(`trip:${row.trip_id}`, media);
+        if (row.site_id && row.site_type === "place") considerMedia(`place:${row.site_id}`, media);
+      }
+      for (const row of instagram.data ?? []) {
+        const media = {
+          id: row.id,
+          kind: "instagram" as const,
+          url: row.url,
+          favorite: Boolean(row.is_favorite),
+          createdAt: row.created_at,
+        };
+        considerMedia(`instagram:${row.id}`, media);
+        if (row.city_id) considerMedia(`city:${row.city_id}`, media);
+        if (row.site_id && row.site_type === "place") considerMedia(`place:${row.site_id}`, media);
+      }
       return [
         ...(cities.data ?? []).map((item) => ({
           id: item.id,
           name: item.name,
           detail: item.country ?? "Ciudad pública",
           type: "city" as const,
+          media: mediaByTarget.get(`city:${item.id}`),
         })),
         ...(trips.data ?? []).map((item) => ({
           id: item.id,
           name: item.name,
           detail: "Viaje público",
           type: "trip" as const,
+          media: mediaByTarget.get(`trip:${item.id}`),
         })),
         ...(places.data ?? []).map((item) => ({
           id: item.id,
           name: item.name,
           detail: "Lugar imprescindible público",
           type: "place" as const,
+          media: mediaByTarget.get(`place:${item.id}`),
+        })),
+        ...(photos.data ?? []).map((item) => ({
+          id: item.id,
+          name: item.caption ?? "Fotograf�a",
+          detail: "Fotograf�a p�blica",
+          type: "photo" as const,
+          media: mediaByTarget.get(`photo:${item.id}`),
+        })),
+        ...(instagram.data ?? []).map((item) => ({
+          id: item.id,
+          name: item.caption ?? "Publicaci�n de Instagram",
+          detail: "Post de Instagram p�blico",
+          type: "instagram" as const,
+          media: mediaByTarget.get(`instagram:${item.id}`),
         })),
       ];
     },
@@ -378,35 +456,40 @@ function CommentsPage() {
                         key={comment.id}
                         className="rounded-2xl border border-border bg-card p-5 shadow-soft"
                       >
-                        <CommentHeader
-                          comment={comment}
-                          target={groupTarget ?? targetForComment(comment)}
-                        />
-                        <p className="mt-4 whitespace-pre-wrap text-foreground/90">
-                          {comment.body}
-                        </p>
-                        <div className="mt-4 flex justify-end">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => startReply(comment.id)}
-                          >
-                            <Reply className="h-4 w-4" /> Responder
-                          </Button>
-                        </div>
-                        {(repliesByParent.get(comment.id) ?? []).length > 0 && (
-                          <div className="mt-3 space-y-3 border-l-2 border-primary/20 pl-4">
-                            {(repliesByParent.get(comment.id) ?? []).map((reply) => (
-                              <div key={reply.id} className="rounded-xl bg-secondary/35 p-4">
-                                <CommentHeader comment={reply} target={targetForComment(reply)} />
-                                <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/85">
-                                  {reply.body}
-                                </p>
+                        <div className="flex items-start gap-4">
+                          <CommentTargetPreview target={groupTarget ?? targetForComment(comment)} />
+                          <div className="min-w-0 flex-1">
+                            <CommentHeader
+                              comment={comment}
+                              target={groupTarget ?? targetForComment(comment)}
+                            />
+                            <p className="mt-4 whitespace-pre-wrap text-foreground/90">
+                              {comment.body}
+                            </p>
+                            <div className="mt-4 flex justify-end">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => startReply(comment.id)}
+                              >
+                                <Reply className="h-4 w-4" /> Responder
+                              </Button>
+                            </div>
+                            {(repliesByParent.get(comment.id) ?? []).length > 0 && (
+                              <div className="mt-3 space-y-3 border-l-2 border-primary/20 pl-4">
+                                {(repliesByParent.get(comment.id) ?? []).map((reply) => (
+                                  <div key={reply.id} className="rounded-xl bg-secondary/35 p-4">
+                                    <CommentHeader comment={reply} target={targetForComment(reply)} />
+                                    <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/85">
+                                      {reply.body}
+                                    </p>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
+                            )}
                           </div>
-                        )}
+                        </div>
                       </article>
                     ))}
                   </div>
@@ -434,6 +517,51 @@ function CommentHeader({ comment, target }: { comment: CommentRow; target?: Targ
         </span>
       )}
     </div>
+  );
+}
+
+function CommentTargetPreview({ target }: { target?: TargetOption }) {
+  const [open, setOpen] = useState(false);
+  const media = target?.media;
+  if (!target || !media) return null;
+  const viewerItem = {
+    id: media.id,
+    kind: media.kind,
+    storage_path: media.kind === "photo" ? media.storagePath : undefined,
+    url: media.kind === "instagram" ? media.url : undefined,
+    caption: target.name,
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="relative h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-secondary shadow-soft"
+        aria-label={`Abrir imagen de ${target.name}`}
+      >
+        {media.kind === "instagram" && media.url ? (
+          <iframe
+            src={`${media.url.replace(/\/$/, "")}/embed`}
+            title={target.name}
+            loading="lazy"
+            scrolling="no"
+            className="pointer-events-none absolute inset-0 h-[145%] w-full -translate-y-[18%] border-0 bg-white"
+          />
+        ) : media.storagePath ? (
+          <HeicImage
+            storagePath={media.storagePath}
+            alt={target.name}
+            className="h-full w-full object-cover"
+          />
+        ) : null}
+      </button>
+      <MediaViewerDialog
+        items={[viewerItem]}
+        selectedId={viewerItem.id}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
   );
 }
 

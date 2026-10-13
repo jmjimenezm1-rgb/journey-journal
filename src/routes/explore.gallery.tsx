@@ -382,16 +382,7 @@ function PublicGalleryPage() {
                 .join(" · ");
 
               return (
-                <div
-                  key={photo.id}
-                  onClick={() => setViewerItem(photo)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") setViewerItem(photo);
-                  }}
-                  className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft"
-                >
+                <div key={photo.id} className="relative">
                   <PublicEngagement
                     targetType={photo.kind}
                     targetId={photo.id}
@@ -400,6 +391,15 @@ function PublicGalleryPage() {
                       (photo.kind === "photo" ? "Fotografía" : "Publicación de Instagram")
                     }
                   />
+                  <div
+                    onClick={() => setViewerItem(photo)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") setViewerItem(photo);
+                    }}
+                    className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft"
+                  >
                   {photo.kind === "photo" ? (
                     <HeicImage
                       storagePath={photo.storage_path}
@@ -435,6 +435,8 @@ function PublicGalleryPage() {
                       />
                     </>
                   )}
+
+                  </div>
 
                   {(photo.caption || meta) && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-2 text-cream">
