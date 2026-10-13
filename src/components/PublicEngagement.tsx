@@ -78,15 +78,23 @@ export function PublicEngagement({
 
   return (
     <>
-      <div className={`absolute left-3 top-3 z-30 flex items-center gap-1 ${className}`}>
+      <div
+        className={`absolute left-3 top-3 z-30 flex items-center gap-1 ${className}`}
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           onClick={(event) => void toggleLike(event)}
           aria-label={data?.liked ? "Quitar me gusta" : "Dar me gusta"}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs shadow-sm backdrop-blur-sm transition ${data?.liked ? "bg-red-600 text-white" : "bg-background/75 text-foreground hover:bg-background"}`}
+          className={`inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-1.5 py-1 text-xs shadow-none backdrop-blur-sm transition ${data?.likes ? "text-foreground/90" : "text-foreground/70"}`}
         >
-          <Heart className={`h-4 w-4 ${data?.liked ? "fill-current" : ""}`} />
-          <span>{data?.likes ?? 0}</span>
+          <Heart
+            className={`h-4 w-4 ${data?.liked ? "fill-red-600 text-red-600" : "text-foreground/80"}`}
+          />
+          {Boolean(data?.likes) && (
+            <span className="rounded-full bg-background/25 px-1">{data?.likes}</span>
+          )}
         </button>
         <button
           type="button"
@@ -96,10 +104,12 @@ export function PublicEngagement({
             setCommentOpen(true);
           }}
           aria-label={`Comentar sobre ${targetName}`}
-          className="inline-flex items-center gap-1 rounded-full bg-background/75 px-2 py-1 text-xs text-foreground shadow-sm backdrop-blur-sm transition hover:bg-background"
+          className="inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-1.5 py-1 text-xs text-foreground/80 shadow-none backdrop-blur-sm transition hover:bg-background/15"
         >
           <MessageCircle className="h-4 w-4" />
-          <span>{data?.comments ?? 0}</span>
+          {Boolean(data?.comments) && (
+            <span className="rounded-full bg-background/25 px-1">{data?.comments}</span>
+          )}
         </button>
       </div>
       <Dialog open={commentOpen} onOpenChange={setCommentOpen}>
