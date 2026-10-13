@@ -9,6 +9,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { useTripCovers } from "@/lib/covers";
 import { norm } from "@/lib/profile-stats";
 import { Input } from "@/components/ui/input";
+import { PublicEngagement } from "@/components/PublicEngagement";
 import {
   Select,
   SelectContent,
@@ -260,6 +261,7 @@ function PublicTripsPage() {
                       params={{ id: t.id }}
                       className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
                     >
+                      <PublicEngagement targetType="trip" targetId={t.id} targetName={t.name} />
                       <div className="aspect-[16/10] overflow-hidden bg-secondary">
                         {covers?.[t.id] ? (
                           <HeicImage

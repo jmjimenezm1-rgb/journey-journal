@@ -9,6 +9,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { useCityCovers } from "@/lib/covers";
 import { norm } from "@/lib/profile-stats";
 import { Input } from "@/components/ui/input";
+import { PublicEngagement } from "@/components/PublicEngagement";
 import {
   Select,
   SelectContent,
@@ -162,6 +163,7 @@ function PublicCitiesPage() {
                       search={{ placeId: undefined }}
                       className="relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
+                      <PublicEngagement targetType="city" targetId={c.id} targetName={c.name} />
                       {(covers?.[c.id] || c.cover_url) && (
                         <div className="aspect-[16/10] overflow-hidden bg-secondary">
                           {covers?.[c.id] ? (

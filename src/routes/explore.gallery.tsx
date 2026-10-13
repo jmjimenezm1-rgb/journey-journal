@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
+import { PublicEngagement } from "@/components/PublicEngagement";
 
 import { Camera, Instagram, Search, Star } from "lucide-react";
 
@@ -391,6 +392,14 @@ function PublicGalleryPage() {
                   }}
                   className="relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-secondary shadow-soft"
                 >
+                  <PublicEngagement
+                    targetType={photo.kind}
+                    targetId={photo.id}
+                    targetName={
+                      photo.caption ??
+                      (photo.kind === "photo" ? "Fotografía" : "Publicación de Instagram")
+                    }
+                  />
                   {photo.kind === "photo" ? (
                     <HeicImage
                       storagePath={photo.storage_path}
