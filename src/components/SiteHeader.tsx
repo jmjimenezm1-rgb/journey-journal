@@ -8,11 +8,13 @@ export function SiteHeader({
   brand = "Travesías",
   showComments = false,
   backClassName,
+  brandClassName,
 }: {
   showBack?: boolean;
   brand?: string;
   showComments?: boolean;
   backClassName?: string;
+  brandClassName?: string;
 }) {
   return (
     <header className="absolute top-0 left-0 right-0 z-20">
@@ -23,7 +25,7 @@ export function SiteHeader({
               className={backClassName ?? "border-cream/40 text-cream hover:bg-white/10"}
             />
           )}
-          <Link to="/" className="flex items-center gap-2 text-cream">
+          <Link to="/" className={`flex items-center gap-2 ${brandClassName ?? "text-cream"}`}>
             <Compass className="h-6 w-6" />
             <span className="font-display text-xl font-semibold tracking-tight">{brand}</span>
           </Link>
