@@ -607,22 +607,23 @@ function EssentialPlaceCard({
 }) {
   const media = card.media;
   return (
-    <div
-      onClick={onOpen}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") onOpen();
-      }}
-      className={`group ${rotation} text-left transition hover:z-10 hover:rotate-0 hover:scale-[1.02]`}
-    >
+    <div className={`relative ${rotation}`}>
+      <PublicEngagement
+        targetType="place"
+        targetId={card.place.id}
+        targetName={card.place.name}
+      />
+      <div
+        onClick={onOpen}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") onOpen();
+        }}
+        className="group w-full text-left transition hover:z-10 hover:rotate-0 hover:scale-[1.02]"
+      >
       <article className="overflow-hidden bg-white p-3 pb-5 shadow-[0_8px_20px_rgba(30,55,55,0.16)]">
         <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
-          <PublicEngagement
-            targetType="place"
-            targetId={card.place.id}
-            targetName={card.place.name}
-          />
           {media?.kind === "photo" && media.storage_path ? (
             <HeicImage
               storagePath={media.storage_path}
@@ -651,6 +652,7 @@ function EssentialPlaceCard({
           </p>
         </div>
       </article>
+      </div>
     </div>
   );
 }
