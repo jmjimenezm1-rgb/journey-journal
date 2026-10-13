@@ -134,7 +134,7 @@ function PublicCityDetail() {
           </>
         )} />
 
-        {photos && photos.length > 0 && (
+        {photos && photos.length > 1 && (
           <section className="mt-10">
             <h2 className="mb-4 font-display text-2xl font-semibold">Fotografías</h2>
             <MediaLightboxGrid items={photos.map((p: any) => ({ id: p.id, kind: "photo" as const, storage_path: p.storage_path, caption: p.caption }))} />
@@ -142,13 +142,13 @@ function PublicCityDetail() {
         )}
 
         <div className="mt-10">
-          <InstagramEmbeds cityId={id} canEdit={false} />
+          <InstagramEmbeds cityId={id} canEdit={false} hideEmptyMessage />
         </div>
 
         <section className="mt-10">
           <h2 className="mb-4 font-display text-2xl font-semibold">Rutas</h2>
           <AIManagerProvider>
-            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={false} />
+            <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={false} hideEmptyMessage />
           </AIManagerProvider>
         </section>
       </main>
