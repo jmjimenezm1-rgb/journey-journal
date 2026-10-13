@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, MessageCircle, Reply, Send, X } from "lucide-react";
+import { MessageCircle, Reply, Send, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { supabase } from "@/integrations/supabase/client";
@@ -164,14 +164,6 @@ function CommentsPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader showBack backClassName="border-primary/40 text-primary hover:bg-primary/10" />
       <main className="container mx-auto max-w-5xl px-6 pb-12 pt-28">
-        <button
-          type="button"
-          onClick={() => window.history.back()}
-          className="mb-5 inline-flex items-center gap-2 rounded-md border border-primary/40 px-3 py-2 text-sm text-primary transition hover:bg-primary/10"
-          aria-label="Volver a la pantalla anterior"
-        >
-          <ArrowLeft className="h-4 w-4" /> Volver
-        </button>
         <header className="mb-8 text-center">
           <MessageCircle className="mx-auto h-10 w-10 text-primary" />
           <p className="mt-3 text-xs font-medium uppercase tracking-[0.2em] text-primary">
