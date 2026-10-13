@@ -287,7 +287,11 @@ function CommentsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader showBack backClassName="border-primary/40 text-primary hover:bg-primary/10" />
+      <SiteHeader
+        showBack
+        brand={"Traves\u00edas"}
+        backClassName="border-primary/40 text-primary hover:bg-primary/10"
+      />
       <main className="container mx-auto max-w-5xl px-6 pb-12 pt-28">
         <header className="mb-8 text-center">
           <MessageCircle className="mx-auto h-10 w-10 text-primary" />

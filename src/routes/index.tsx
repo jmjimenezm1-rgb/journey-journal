@@ -209,7 +209,7 @@ function Index() {
     { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
     { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
     { icon: UserRound, label: "Estadísticas", to: "/explore/profile" as const },
-    { icon: Satellite, label: "Mi mundo", to: "/world" as const },
+    { icon: Satellite, label: "Vista satelital", to: "/world" as const },
   ];
   const [activeQuickAccessIndex, setActiveQuickAccessIndex] = useState(0);
   useEffect(() => {
