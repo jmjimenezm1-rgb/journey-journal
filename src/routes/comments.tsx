@@ -581,7 +581,8 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
                 {
                   id: viewerItem.id,
                   kind: viewerItem.type === "instagram" ? "instagram" : "photo",
-                  storage_path: viewerItem.type === "photo" ? viewerItem.storagePath : undefined,
+                  storage_path:
+                    viewerItem.type === "instagram" ? undefined : viewerItem.storagePath,
                   url: viewerItem.type === "instagram" ? viewerItem.url : undefined,
                   caption: viewerItem.name,
                 },
