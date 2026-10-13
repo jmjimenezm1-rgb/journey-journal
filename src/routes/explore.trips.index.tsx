@@ -255,76 +255,77 @@ function PublicTripsPage() {
 
                 <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((t: any) => (
-                    <Link
-                      key={t.id}
-                      to="/explore/trips/$id"
-                      params={{ id: t.id }}
-                      className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
-                    >
+                    <div key={t.id} className="relative">
                       <PublicEngagement targetType="trip" targetId={t.id} targetName={t.name} />
-                      <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                        {covers?.[t.id] ? (
-                          <HeicImage
-                            storagePath={covers[t.id]!}
-                            alt={t.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : t.cover_url ? (
-                          <img
-                            src={t.cover_url}
-                            alt={t.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary">
-                            <Plane className="h-10 w-10" />
-                          </div>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          navigate({ to: "/explore/trip-overview/$id", params: { id: t.id } });
-                        }}
-                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      <Link
+                        to="/explore/trips/$id"
+                        params={{ id: t.id }}
+                        className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
                       >
-                        Lo principal
-                      </button>
-
-                      <div className="p-5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}
-                          >
-                            {STATUS_LABEL[t.status]}
-                          </span>
-
-                          {t.start_date && (
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(t.start_date).getFullYear()}
-                            </span>
+                        <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                          {covers?.[t.id] ? (
+                            <HeicImage
+                              storagePath={covers[t.id]!}
+                              alt={t.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : t.cover_url ? (
+                            <img
+                              src={t.cover_url}
+                              alt={t.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-secondary to-clay text-primary">
+                              <Plane className="h-10 w-10" />
+                            </div>
                           )}
                         </div>
 
-                        <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate({ to: "/explore/trip-overview/$id", params: { id: t.id } });
+                          }}
+                          className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                        >
+                          Lo principal
+                        </button>
 
-                        {t.countries?.length > 0 && (
-                          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-                            <MapPin className="h-3.5 w-3.5" />
-                            {t.countries.join(" · ")}
-                          </p>
-                        )}
+                        <div className="p-5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLOR[t.status]}`}
+                            >
+                              {STATUS_LABEL[t.status]}
+                            </span>
 
-                        {t.description && (
-                          <p className="mt-3 text-sm text-foreground/75 line-clamp-3">
-                            {t.description}
-                          </p>
-                        )}
-                      </div>
-                    </Link>
+                            {t.start_date && (
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(t.start_date).getFullYear()}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="mt-3 font-display text-xl font-semibold">{t.name}</h3>
+
+                          {t.countries?.length > 0 && (
+                            <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+                              <MapPin className="h-3.5 w-3.5" />
+                              {t.countries.join(" · ")}
+                            </p>
+                          )}
+
+                          {t.description && (
+                            <p className="mt-3 text-sm text-foreground/75 line-clamp-3">
+                              {t.description}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    </div>
                   ))}
                 </div>
               </section>

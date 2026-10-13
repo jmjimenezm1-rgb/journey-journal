@@ -156,93 +156,94 @@ function PublicCitiesPage() {
 
                 <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((c: any) => (
-                    <Link
-                      key={c.id}
-                      to="/explore/cities/$id"
-                      params={{ id: c.id }}
-                      search={{ placeId: undefined }}
-                      className="relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
-                    >
+                    <div key={c.id} className="relative">
                       <PublicEngagement targetType="city" targetId={c.id} targetName={c.name} />
-                      {(covers?.[c.id] || c.cover_url) && (
-                        <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                          {covers?.[c.id] ? (
-                            <HeicImage
-                              storagePath={covers[c.id]!}
-                              alt={c.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : c.cover_url ? (
-                            <img
-                              src={c.cover_url}
-                              alt={c.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : null}
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          navigate({ to: "/explore/city-overview/$id", params: { id: c.id } });
-                        }}
-                        className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                      <Link
+                        to="/explore/cities/$id"
+                        params={{ id: c.id }}
+                        search={{ placeId: undefined }}
+                        className="relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                       >
-                        Lo principal
-                      </button>
-
-                      <div className="p-6">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
-
-                            <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
-                              <MapPin className="h-3.5 w-3.5" />
-                              {c.country}
-                            </p>
+                        {(covers?.[c.id] || c.cover_url) && (
+                          <div className="aspect-[16/10] overflow-hidden bg-secondary">
+                            {covers?.[c.id] ? (
+                              <HeicImage
+                                storagePath={covers[c.id]!}
+                                alt={c.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : c.cover_url ? (
+                              <img
+                                src={c.cover_url}
+                                alt={c.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : null}
                           </div>
-                        </div>
-
-                        {c.description && (
-                          <p className="mt-3 text-sm text-foreground/80 line-clamp-3">
-                            {c.description}
-                          </p>
                         )}
 
-                        <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                          {c.best_season && (
-                            <span className="flex items-center gap-1">
-                              <Sun className="h-3 w-3" />
-                              {c.best_season}
-                            </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate({ to: "/explore/city-overview/$id", params: { id: c.id } });
+                          }}
+                          className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
+                        >
+                          Lo principal
+                        </button>
+
+                        <div className="p-6">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="font-display text-2xl font-semibold">{c.name}</h3>
+
+                              <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+                                <MapPin className="h-3.5 w-3.5" />
+                                {c.country}
+                              </p>
+                            </div>
+                          </div>
+
+                          {c.description && (
+                            <p className="mt-3 text-sm text-foreground/80 line-clamp-3">
+                              {c.description}
+                            </p>
                           )}
 
-                          {c.currency && (
-                            <span className="flex items-center gap-1">
-                              <Coins className="h-3 w-3" />
-                              {c.currency}
-                            </span>
-                          )}
+                          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                            {c.best_season && (
+                              <span className="flex items-center gap-1">
+                                <Sun className="h-3 w-3" />
+                                {c.best_season}
+                              </span>
+                            )}
 
-                          {c.language && (
-                            <span className="flex items-center gap-1">
-                              <Languages className="h-3 w-3" />
-                              {c.language}
-                            </span>
-                          )}
+                            {c.currency && (
+                              <span className="flex items-center gap-1">
+                                <Coins className="h-3 w-3" />
+                                {c.currency}
+                              </span>
+                            )}
 
-                          {c.recommended_days && (
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {c.recommended_days} días
-                            </span>
-                          )}
+                            {c.language && (
+                              <span className="flex items-center gap-1">
+                                <Languages className="h-3 w-3" />
+                                {c.language}
+                              </span>
+                            )}
+
+                            {c.recommended_days && (
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {c.recommended_days} días
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </Link>
+                      </Link>
+                    </div>
                   ))}
                 </div>
               </section>
