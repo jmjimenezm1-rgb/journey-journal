@@ -988,6 +988,7 @@ export type ProfileDashboardData = {
   placeCities: any[];
   livedDays?: number;
   visitingDays?: number;
+  userCount?: number;
 };
 
 export function ProfileDashboard({
@@ -1252,7 +1253,11 @@ export function ProfileDashboard({
   return (
     <div className="w-full min-w-0 space-y-4">
       <Card
-        title={publicMode ? "Tiempo vivido por todos nuestros viajeros" : "Tiempo vivido"}
+        title={
+          publicMode
+            ? `Tiempo vivido por todos nuestros ${Number(publicData?.userCount ?? 0).toLocaleString("es-ES")} viajeros`
+            : "Tiempo vivido"
+        }
         icon={Hourglass}
       >
         {lived == null ? (
