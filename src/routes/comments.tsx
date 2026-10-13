@@ -344,7 +344,9 @@ function CommentsPage() {
 
         {!commentSettings?.hideComments && (
           <section className="space-y-5">
-            <h2 className="font-display text-2xl font-semibold">Comentarios de la comunidad</h2>
+            <h2 className="font-display text-2xl font-semibold">
+              Comentarios de nuestra comunidad
+            </h2>
             {commentsLoading ? (
               <p className="text-muted-foreground">Cargando comentarios…</p>
             ) : roots.length === 0 ? (
@@ -463,13 +465,42 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
         supabase.from("trips").select("id,name,cover_url").eq("visibility", "public"),
         supabase.from("cities").select("id,name,cover_url").eq("visibility", "public"),
         supabase.from("places").select("id,name").eq("visibility", "public"),
-        supabase.from("photos").select("id,caption,storage_path").eq("visibility", "public"),
+        supabase
+          .from("photos")
+          .select("id,caption,storage_path,trip_id,city_id,site_id,site_type,is_cover,is_favorite")
+          .eq("visibility", "public"),
         supabase.from("instagram_embeds").select("id,caption").eq("visibility", "public"),
       ]);
+      const coverByTarget = new Map<string, string>();
+      for (const photo of photos.data ?? []) {
+        const row = photo as any;
+        const keys = [
+          row.trip_id ? `trip:${row.trip_id}` : null,
+          row.city_id ? `city:${row.city_id}` : null,
+          row.site_id && row.site_type === "place" ? `place:${row.site_id}` : null,
+        ].filter(Boolean) as string[];
+        for (const key of keys) {
+          if (!coverByTarget.has(key) || row.is_cover || row.is_favorite) {
+            coverByTarget.set(key, row.storage_path);
+          }
+        }
+      }
       [
-        ...(trips.data ?? []).map((item: any) => ({ ...item, type: "trip" })),
-        ...(cities.data ?? []).map((item: any) => ({ ...item, type: "city" })),
-        ...(places.data ?? []).map((item: any) => ({ ...item, type: "place" })),
+        ...(trips.data ?? []).map((item: any) => ({
+          ...item,
+          type: "trip",
+          storage_path: coverByTarget.get(`trip:${item.id}`),
+        })),
+        ...(cities.data ?? []).map((item: any) => ({
+          ...item,
+          type: "city",
+          storage_path: coverByTarget.get(`city:${item.id}`),
+        })),
+        ...(places.data ?? []).map((item: any) => ({
+          ...item,
+          type: "place",
+          storage_path: coverByTarget.get(`place:${item.id}`),
+        })),
         ...(photos.data ?? []).map((item: any) => ({ ...item, type: "photo" })),
         ...(instagram.data ?? []).map((item: any) => ({ ...item, type: "instagram" })),
       ].forEach((item: any) => {
@@ -500,7 +531,9 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
   const visible = rows < 0 ? items : items.slice(0, rows * 6);
   return (
     <section className="mb-10">
-      <h2 className="mb-3 font-display text-2xl font-semibold">Elementos con más me gusta</h2>
+      <h2 className="mb-3 font-display text-2xl font-semibold">
+        Lo que más gusta en nuestra comunidad
+      </h2>
       <div
         className={`grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 ${rows > 0 ? "overflow-hidden" : ""}`}
       >
