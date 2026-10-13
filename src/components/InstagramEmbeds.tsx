@@ -38,13 +38,14 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
   const [sectionOpen, setSectionOpen] = useState(defaultOpen);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const key = ["instagram-embeds", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
-  const { data: items } = useQuery({
+  const key = ["instagram-embeds", canEdit ? "private" : "public", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
+  const { data: items, isLoading, isError } = useQuery({
     queryKey: key,
     queryFn: async () => {
       let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
       if (tripId) q = q.in("trip_id", await resolveCopiedIds("trips", tripId, "copied_from_trip_id"));
       if (cityId) q = q.in("city_id", await resolveCopiedIds("cities", cityId, "copied_from_city_id"));
+      if (!canEdit) q = q.eq("visibility", "public");
       const { data } = await q;
       return data ?? [];
     },
@@ -154,6 +155,8 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
     if (error) toast.error(error.message);
     else qc.invalidateQueries({ queryKey: key });
   };
+
+  if (hideEmptyMessage && !canEdit && !isLoading && (isError || !items?.length)) return null;
 
   return (
     <section className="space-y-4">
