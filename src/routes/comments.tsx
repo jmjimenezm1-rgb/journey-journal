@@ -8,6 +8,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 
 export const Route = createFileRoute("/comments")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -443,9 +444,11 @@ type PopularItem = {
   likes: number;
   coverUrl?: string | null;
   storagePath?: string | null;
+  url?: string | null;
 };
 
 function PopularCommentsStrip({ rows }: { rows: number }) {
+  const [viewerItem, setViewerItem] = useState<PopularItem | null>(null);
   const { data: items = [] } = useQuery<PopularItem[]>({
     queryKey: ["public-popular-comments", rows],
     enabled: rows !== 0,
@@ -469,7 +472,7 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
           .from("photos")
           .select("id,caption,storage_path,trip_id,city_id,site_id,site_type,is_cover,is_favorite")
           .eq("visibility", "public"),
-        supabase.from("instagram_embeds").select("id,caption").eq("visibility", "public"),
+        supabase.from("instagram_embeds").select("id,caption,url").eq("visibility", "public"),
       ]);
       const coverByTarget = new Map<string, string>();
       for (const photo of photos.data ?? []) {
@@ -521,6 +524,7 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
             likes: count,
             coverUrl: item.cover_url,
             storagePath: item.storage_path,
+            url: item.url,
           } satisfies PopularItem;
         })
         .filter(Boolean)
@@ -538,12 +542,22 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
         className={`grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 ${rows > 0 ? "overflow-hidden" : ""}`}
       >
         {visible.map((item) => (
-          <div
+          <button
+            type="button"
+            onClick={() => setViewerItem(item)}
             key={`${item.type}:${item.id}`}
-            className="min-w-0 rounded-xl border border-border bg-card p-2 shadow-soft"
+            className="min-w-0 rounded-xl border border-border bg-card p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
           >
             <div className="mb-2 aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
-              {item.storagePath ? (
+              {item.type === "instagram" && item.url ? (
+                <iframe
+                  src={`${item.url.replace(/\/$/, "")}/embed`}
+                  title={item.name}
+                  loading="lazy"
+                  scrolling="no"
+                  className="pointer-events-none h-full w-full border-0 bg-white"
+                />
+              ) : item.storagePath ? (
                 <HeicImage
                   storagePath={item.storagePath}
                   alt={item.name}
@@ -557,9 +571,29 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
               {item.name}
             </p>
             <p className="text-xs text-muted-foreground">♥ {item.likes}</p>
-          </div>
+          </button>
         ))}
       </div>
+      <MediaViewerDialog
+        items={
+          viewerItem
+            ? [
+                {
+                  id: viewerItem.id,
+                  kind: viewerItem.type === "instagram" ? "instagram" : "photo",
+                  storage_path: viewerItem.type === "photo" ? viewerItem.storagePath : undefined,
+                  url: viewerItem.type === "instagram" ? viewerItem.url : undefined,
+                  caption: viewerItem.name,
+                },
+              ]
+            : []
+        }
+        selectedId={viewerItem?.id}
+        open={Boolean(viewerItem)}
+        onOpenChange={(open) => {
+          if (!open) setViewerItem(null);
+        }}
+      />
     </section>
   );
 }
