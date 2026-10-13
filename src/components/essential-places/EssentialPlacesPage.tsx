@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
+import { PublicEngagement } from "@/components/PublicEngagement";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { norm } from "@/lib/profile-stats";
@@ -16,7 +17,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Camera, CheckCircle2, Eye, ExternalLink, Landmark, MapPin, MoonStar, Search, Sparkles, Store, Trees, Umbrella } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Eye,
+  ExternalLink,
+  Landmark,
+  MapPin,
+  MoonStar,
+  Search,
+  Sparkles,
+  Store,
+  Trees,
+  Umbrella,
+} from "lucide-react";
 
 type EssentialPlacesPageProps = {
   publicMode: boolean;
@@ -64,20 +78,25 @@ function chooseMedia(
   embedsByPlace: Map<string, any[]>,
   favoriteKeys: Set<string>,
 ): Media | null {
-  const sortMedia = (candidates: Media[]) => candidates.sort(
-    (a, b) =>
-      Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  );
+  const sortMedia = (candidates: Media[]) =>
+    candidates.sort(
+      (a, b) =>
+        Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
   const photoCandidates = sortMedia(
-    placeIds.flatMap((id) => photosByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "photo" as const })),
+    placeIds
+      .flatMap((id) => photosByPlace.get(id) ?? [])
+      .map((p) => ({ ...p, kind: "photo" as const })),
   );
   if (photoCandidates[0]) return photoCandidates[0];
-  return sortMedia(
-    placeIds
-      .flatMap((id) => embedsByPlace.get(id) ?? [])
-      .map((p) => ({ ...p, kind: "instagram" as const })),
-  )[0] ?? null;
+  return (
+    sortMedia(
+      placeIds
+        .flatMap((id) => embedsByPlace.get(id) ?? [])
+        .map((p) => ({ ...p, kind: "instagram" as const })),
+    )[0] ?? null
+  );
 }
 
 function chooseMediaItems(
@@ -86,12 +105,22 @@ function chooseMediaItems(
   embedsByPlace: Map<string, any[]>,
   favoriteKeys: Set<string>,
 ): Media[] {
-  const sort = (items: Media[]) => items.sort(
-    (a, b) => Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  const sort = (items: Media[]) =>
+    items.sort(
+      (a, b) =>
+        Number(mediaIsFavorite(b, favoriteKeys)) - Number(mediaIsFavorite(a, favoriteKeys)) ||
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
+  const photos = sort(
+    placeIds
+      .flatMap((id) => photosByPlace.get(id) ?? [])
+      .map((p) => ({ ...p, kind: "photo" as const })),
   );
-  const photos = sort(placeIds.flatMap((id) => photosByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "photo" as const })));
-  const posts = sort(placeIds.flatMap((id) => embedsByPlace.get(id) ?? []).map((p) => ({ ...p, kind: "instagram" as const })));
+  const posts = sort(
+    placeIds
+      .flatMap((id) => embedsByPlace.get(id) ?? [])
+      .map((p) => ({ ...p, kind: "instagram" as const })),
+  );
   return [...photos, ...posts];
 }
 
@@ -140,7 +169,13 @@ async function resolveCopiedPlaceIdsBatch(placeIds: string[]) {
   );
 }
 
-export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId, initialSiteType = "place", onInitialClose }: EssentialPlacesPageProps) {
+export function EssentialPlacesPage({
+  publicMode,
+  initialPlaceId,
+  initialCityId,
+  initialSiteType = "place",
+  onInitialClose,
+}: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
   const [text, setText] = useState("");
   const [country] = useState("all");
@@ -156,7 +191,14 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
   });
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["essential-places", publicMode, userId, initialPlaceId, initialCityId, initialSiteType],
+    queryKey: [
+      "essential-places",
+      publicMode,
+      userId,
+      initialPlaceId,
+      initialCityId,
+      initialSiteType,
+    ],
     enabled: publicMode || userId !== undefined,
     queryFn: async (): Promise<PlaceCard[]> => {
       let cityQuery = supabase.from("cities").select("id,name,country,lat,lng");
@@ -170,10 +212,13 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
       if (!cityRows.length) return [];
       const cityIds = cityRows.map((c) => c.id);
 
-      const siteTable = initialSiteType === "place" ? "places" : initialSiteType === "restaurant" ? "restaurants" : "hotels";
-      let placeQuery = (supabase.from(siteTable) as any)
-        .select("*")
-        .in("city_id", cityIds);
+      const siteTable =
+        initialSiteType === "place"
+          ? "places"
+          : initialSiteType === "restaurant"
+            ? "restaurants"
+            : "hotels";
+      let placeQuery = (supabase.from(siteTable) as any).select("*").in("city_id", cityIds);
       if (initialSiteType === "place") {
         placeQuery = placeQuery.eq("relevance", "imprescindible").eq("rating", 5);
       }
@@ -196,12 +241,11 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
       }
       if (!placeRows.length) return [];
       const placeIds = placeRows.map((p: any) => p.id);
-      const placeAncestors: Map<string, string[]> = initialSiteType === "place"
-        ? await resolveCopiedPlaceIdsBatch(placeIds)
-        : new Map<string, string[]>(placeIds.map((placeId: string) => [placeId, [placeId]]));
-      const mediaPlaceIds = new Set<string>(
-        [...placeAncestors.values()].flat(),
-      );
+      const placeAncestors: Map<string, string[]> =
+        initialSiteType === "place"
+          ? await resolveCopiedPlaceIdsBatch(placeIds)
+          : new Map<string, string[]>(placeIds.map((placeId: string) => [placeId, [placeId]]));
+      const mediaPlaceIds = new Set<string>([...placeAncestors.values()].flat());
 
       const { data: links, error: linksError } = await supabase
         .from("trip_cities")
@@ -301,7 +345,11 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
           favoriteKeys,
         );
         return {
-          place: { ...place, description: place.description ?? place.notes ?? null, site_type: initialSiteType },
+          place: {
+            ...place,
+            description: place.description ?? place.notes ?? null,
+            site_type: initialSiteType,
+          },
           city,
           trips: associatedTrips,
           media: chooseMedia(
@@ -318,7 +366,9 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
   });
 
   const allCards = data ?? [];
-  const directCard = initialPlaceId ? allCards.find((card) => card.place.id === initialPlaceId) ?? null : null;
+  const directCard = initialPlaceId
+    ? (allCards.find((card) => card.place.id === initialPlaceId) ?? null)
+    : null;
   useEffect(() => {
     if (!initialPlaceId || !allCards.length) return;
     const focused = allCards.find((card) => card.place.id === initialPlaceId);
@@ -362,9 +412,7 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
           card.city.country,
           card.year,
           ...card.trips.map((t) => t.name),
-        ].some((v) =>
-          norm(String(v ?? "")).includes(q),
-        )
+        ].some((v) => norm(String(v ?? "")).includes(q))
       )
         return false;
       return true;
@@ -389,130 +437,151 @@ export function EssentialPlacesPage({ publicMode, initialPlaceId, initialCityId,
   const dialogCard = selected ?? directCard;
   return (
     <div className={publicMode ? "min-h-screen bg-background" : "space-y-8"}>
-      {initialPlaceId && isLoading && <p className="p-8 text-muted-foreground">Cargando el lugar.</p>}
-      {initialPlaceId && error && <p className="p-8 text-destructive">No se pudo cargar el lugar.</p>}
-      {!initialPlaceId && <>
-      {publicMode ? (
-        <div className="bg-ink">
-          <div className="container mx-auto px-6 pb-12 pt-28">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Explora</p>
-            <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">Lugares imprescindibles</h1>
-            <p className="mt-3 max-w-2xl text-cream/75">Los lugares que merece la pena no perderse, ordenados por tus viajes y ciudades.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Destinos</p>
-            <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">Lugares imprescindibles</h1>
-          </div>
-        </div>
+      {initialPlaceId && isLoading && (
+        <p className="p-8 text-muted-foreground">Cargando el lugar.</p>
       )}
-      <main className="container mx-auto px-6 py-10">
-        <div className="mb-8 grid w-full grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] md:items-center">
-          <div className="relative min-w-0 w-full">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Buscar lugar, ciudad, país o viaje"
-              className="pl-9"
-            />
-          </div>
-          {false && <>
-          <Select value={country} onValueChange={() => {}}>
-            <SelectTrigger className="hidden">
-              <SelectValue placeholder="País" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los países</SelectItem>
-              {countries.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={cityId} onValueChange={() => {}}>
-            <SelectTrigger className="hidden">
-              <SelectValue placeholder="Ciudad" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas las ciudades</SelectItem>
-              {cities.map((value) => (
-                <SelectItem key={value.id} value={value.id}>
-                  {value.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={tripId} onValueChange={() => {}}>
-            <SelectTrigger className="hidden">
-              <SelectValue placeholder="Viaje" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los viajes</SelectItem>
-              {trips.map((value) => (
-                <SelectItem key={value.id} value={value.id}>
-                  {value.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={year} onValueChange={() => {}}>
-            <SelectTrigger className="hidden">
-              <SelectValue placeholder="Año" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los años</SelectItem>
-              {years.map((value) => (
-                <SelectItem key={value} value={String(value)}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          </>}
-          <Select value={sort} onValueChange={setSort}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Ordenar" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="country">Ordenar por país</SelectItem>
-              <SelectItem value="city">Ordenar por ciudad</SelectItem>
-              <SelectItem value="name">Ordenar por lugar</SelectItem>
-              <SelectItem value="year">Ordenar por año</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {isLoading ? (
-          <p className="text-muted-foreground">Cargando lugares.</p>
-        ) : error ? (
-          <p className="text-destructive">No se pudieron cargar los lugares.</p>
-        ) : visible.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-14 text-center text-muted-foreground">
-            No hay lugares imprescindibles que coincidan con los filtros.
-          </div>
-        ) : (
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((card, index) => (
-              <EssentialPlaceCard
-                key={card.place.id}
-                card={card}
-                rotation={bgRotations[index % bgRotations.length]}
-                onOpen={() => setSelected(card)}
-              />
-            ))}
-          </div>
-        )}
-      </main>
-      </>}
-      <Dialog open={!!dialogCard} onOpenChange={(open) => {
-        if (!open) {
-          setSelected(null);
-          if (initialPlaceId) onInitialClose ? onInitialClose() : window.history.back();
-        }
-      }}>
+      {initialPlaceId && error && (
+        <p className="p-8 text-destructive">No se pudo cargar el lugar.</p>
+      )}
+      {!initialPlaceId && (
+        <>
+          {publicMode ? (
+            <div className="bg-ink">
+              <div className="container mx-auto px-6 pb-12 pt-28">
+                <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
+                  Explora
+                </p>
+                <h1 className="mt-2 font-display text-4xl font-bold text-cream md:text-5xl">
+                  Lugares imprescindibles
+                </h1>
+                <p className="mt-3 max-w-2xl text-cream/75">
+                  Los lugares que merece la pena no perderse, ordenados por tus viajes y ciudades.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">
+                  Destinos
+                </p>
+                <h1 className="mt-2 font-display text-4xl font-bold md:text-5xl">
+                  Lugares imprescindibles
+                </h1>
+              </div>
+            </div>
+          )}
+          <main className="container mx-auto px-6 py-10">
+            <div className="mb-8 grid w-full grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] md:items-center">
+              <div className="relative min-w-0 w-full">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="Buscar lugar, ciudad, país o viaje"
+                  className="pl-9"
+                />
+              </div>
+              {false && (
+                <>
+                  <Select value={country} onValueChange={() => {}}>
+                    <SelectTrigger className="hidden">
+                      <SelectValue placeholder="País" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los países</SelectItem>
+                      {countries.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={cityId} onValueChange={() => {}}>
+                    <SelectTrigger className="hidden">
+                      <SelectValue placeholder="Ciudad" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas las ciudades</SelectItem>
+                      {cities.map((value) => (
+                        <SelectItem key={value.id} value={value.id}>
+                          {value.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={tripId} onValueChange={() => {}}>
+                    <SelectTrigger className="hidden">
+                      <SelectValue placeholder="Viaje" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los viajes</SelectItem>
+                      {trips.map((value) => (
+                        <SelectItem key={value.id} value={value.id}>
+                          {value.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={year} onValueChange={() => {}}>
+                    <SelectTrigger className="hidden">
+                      <SelectValue placeholder="Año" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los años</SelectItem>
+                      {years.map((value) => (
+                        <SelectItem key={value} value={String(value)}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+              <Select value={sort} onValueChange={setSort}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Ordenar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="country">Ordenar por país</SelectItem>
+                  <SelectItem value="city">Ordenar por ciudad</SelectItem>
+                  <SelectItem value="name">Ordenar por lugar</SelectItem>
+                  <SelectItem value="year">Ordenar por año</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {isLoading ? (
+              <p className="text-muted-foreground">Cargando lugares.</p>
+            ) : error ? (
+              <p className="text-destructive">No se pudieron cargar los lugares.</p>
+            ) : visible.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-14 text-center text-muted-foreground">
+                No hay lugares imprescindibles que coincidan con los filtros.
+              </div>
+            ) : (
+              <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {visible.map((card, index) => (
+                  <EssentialPlaceCard
+                    key={card.place.id}
+                    card={card}
+                    rotation={bgRotations[index % bgRotations.length]}
+                    onOpen={() => setSelected(card)}
+                  />
+                ))}
+              </div>
+            )}
+          </main>
+        </>
+      )}
+      <Dialog
+        open={!!dialogCard}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelected(null);
+            if (initialPlaceId) onInitialClose ? onInitialClose() : window.history.back();
+          }
+        }}
+      >
         {dialogCard && (
           <PlaceDetail
             card={dialogCard}
@@ -538,13 +607,22 @@ function EssentialPlaceCard({
 }) {
   const media = card.media;
   return (
-    <button
-      type="button"
+    <div
       onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") onOpen();
+      }}
       className={`group ${rotation} text-left transition hover:z-10 hover:rotate-0 hover:scale-[1.02]`}
     >
       <article className="overflow-hidden bg-white p-3 pb-5 shadow-[0_8px_20px_rgba(30,55,55,0.16)]">
         <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
+          <PublicEngagement
+            targetType="place"
+            targetId={card.place.id}
+            targetName={card.place.name}
+          />
           {media?.kind === "photo" && media.storage_path ? (
             <HeicImage
               storagePath={media.storage_path}
@@ -573,7 +651,7 @@ function EssentialPlaceCard({
           </p>
         </div>
       </article>
-    </button>
+    </div>
   );
 }
 
@@ -621,11 +699,12 @@ export function PlaceDetail({
           lng: Number(card.place.lng),
         }
       : null;
-  const cityMapPoints = Number.isFinite(cityPoint.lat) && Number.isFinite(cityPoint.lng)
-    ? [cityPoint, ...(placePoint ? [placePoint] : [])]
-    : placePoint
-      ? [placePoint]
-      : [];
+  const cityMapPoints =
+    Number.isFinite(cityPoint.lat) && Number.isFinite(cityPoint.lng)
+      ? [cityPoint, ...(placePoint ? [placePoint] : [])]
+      : placePoint
+        ? [placePoint]
+        : [];
   const siteType = card.place.site_type ?? "place";
   const gallerySearch = {
     trip: undefined,
@@ -645,11 +724,24 @@ export function PlaceDetail({
             {card.city.name} · {card.city.country}
           </p>
           <div className="mt-4 flex items-center gap-3 text-primary">
-            {siteType === "place" ? categoryIcon(card.place.category) : siteType === "restaurant" ? <Store className="h-5 w-5" aria-label="Restaurante" /> : <MoonStar className="h-5 w-5" aria-label="Hotel" />}
-            {card.place.visited && <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />}
+            {siteType === "place" ? (
+              categoryIcon(card.place.category)
+            ) : siteType === "restaurant" ? (
+              <Store className="h-5 w-5" aria-label="Restaurante" />
+            ) : (
+              <MoonStar className="h-5 w-5" aria-label="Hotel" />
+            )}
+            {card.place.visited && (
+              <CheckCircle2 className="h-5 w-5 text-green-600" aria-label="Lugar visitado" />
+            )}
           </div>
           {card.media && (
-            <button type="button" onClick={() => setMediaOpen(true)} className="mt-5 block w-full overflow-hidden rounded-2xl border border-border bg-secondary text-left shadow-soft focus:outline-none focus:ring-2 focus:ring-ring" aria-label="Ampliar contenido multimedia del lugar">
+            <button
+              type="button"
+              onClick={() => setMediaOpen(true)}
+              className="mt-5 block w-full overflow-hidden rounded-2xl border border-border bg-secondary text-left shadow-soft focus:outline-none focus:ring-2 focus:ring-ring"
+              aria-label="Ampliar contenido multimedia del lugar"
+            >
               {card.media.kind === "photo" && card.media.storage_path ? (
                 <HeicImage
                   storagePath={card.media.storage_path}
@@ -669,7 +761,23 @@ export function PlaceDetail({
           )}
           {card.media && (
             <MediaViewerDialog
-              items={(card.mediaItems ?? [{ id: card.media.id, kind: card.media.kind, storage_path: card.media.storage_path, url: card.media.url, caption: card.media.caption }]).map((item) => ({ id: item.id, kind: item.kind, storage_path: item.storage_path, url: item.url, caption: item.caption }))}
+              items={(
+                card.mediaItems ?? [
+                  {
+                    id: card.media.id,
+                    kind: card.media.kind,
+                    storage_path: card.media.storage_path,
+                    url: card.media.url,
+                    caption: card.media.caption,
+                  },
+                ]
+              ).map((item) => ({
+                id: item.id,
+                kind: item.kind,
+                storage_path: item.storage_path,
+                url: item.url,
+                caption: item.caption,
+              }))}
               selectedId={card.media.id}
               open={mediaOpen}
               onOpenChange={setMediaOpen}
