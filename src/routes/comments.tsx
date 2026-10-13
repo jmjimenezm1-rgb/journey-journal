@@ -125,10 +125,32 @@ function CommentsPage() {
     });
     return grouped;
   }, [comments]);
+
+  const resolveCommentTarget = (comment: CommentRow) => {
+    const extended = comment as CommentRow & {
+      target_type?: TargetType;
+      target_id?: string | null;
+    };
+    if (extended.target_type && extended.target_id) {
+      return (
+        targetsByKey.get(`${extended.target_type}:${extended.target_id}`) ?? {
+          id: extended.target_id,
+          name: extended.target_type === "photo" ? "Fotografía" : "Publicación de Instagram",
+          detail: "Contenido público",
+          type: extended.target_type,
+        }
+      );
+    }
+    if (comment.city_id) return targetsByKey.get(`city:${comment.city_id}`);
+    if (comment.trip_id) return targetsByKey.get(`trip:${comment.trip_id}`);
+    if (comment.place_id) return targetsByKey.get(`place:${comment.place_id}`);
+    return undefined;
+  };
+
   const commentGroups = useMemo(() => {
     const groups = new Map<string, CommentRow[]>();
     roots.forEach((comment) => {
-      const target = targetForComment(comment);
+      const target = resolveCommentTarget(comment);
       const key = target ? `${target.type}:${target.id}` : `unassigned:${comment.id}`;
       groups.set(key, [...(groups.get(key) ?? []), comment]);
     });
