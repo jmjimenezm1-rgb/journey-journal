@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Reply, Send, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -518,11 +518,42 @@ function CommentHeader({ comment, target }: { comment: CommentRow; target?: Targ
       {target && (
         <span className="rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground">
           {target.type === "city" ? "Ciudad" : target.type === "trip" ? "Viaje" : "Lugar"}:{" "}
-          {target.name}
+          <PublicTargetLink target={target} />
         </span>
       )}
     </div>
   );
+}
+
+function PublicTargetLink({
+  target,
+  className = "hover:text-primary hover:underline",
+}: {
+  target: Pick<TargetOption, "id" | "name" | "type">;
+  className?: string;
+}) {
+  if (target.type === "city") {
+    return (
+      <Link to="/explore/cities/$id" params={{ id: target.id }} search={{ placeId: undefined }} className={className}>
+        {target.name}
+      </Link>
+    );
+  }
+  if (target.type === "trip") {
+    return (
+      <Link to="/explore/trips/$id" params={{ id: target.id }} className={className}>
+        {target.name}
+      </Link>
+    );
+  }
+  if (target.type === "place") {
+    return (
+      <Link to="/explore/essential-places" search={{ placeId: target.id, cityId: undefined }} className={className}>
+        {target.name}
+      </Link>
+    );
+  }
+  return <span>{target.name}</span>;
 }
 
 function CommentTargetPreview({ target }: { target?: TargetOption }) {
@@ -675,13 +706,16 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
         className={`grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 ${rows > 0 ? "overflow-hidden" : ""}`}
       >
         {visible.map((item) => (
-          <button
-            type="button"
-            onClick={() => setViewerItem(item)}
+          <div
             key={`${item.type}:${item.id}`}
             className="min-w-0 rounded-xl border border-border bg-card p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
           >
-            <div className="mb-2 aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
+            <button
+              type="button"
+              onClick={() => setViewerItem(item)}
+              className="mb-2 block aspect-[4/3] w-full overflow-hidden rounded-lg bg-secondary"
+              aria-label={`Abrir ${item.name}`}
+            >
               {item.type === "instagram" && item.url ? (
                 <iframe
                   src={`${item.url.replace(/\/$/, "")}/embed`}
@@ -699,12 +733,12 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
               ) : item.coverUrl ? (
                 <img src={item.coverUrl} alt={item.name} className="h-full w-full object-cover" />
               ) : null}
-            </div>
+            </button>
             <p className="truncate text-xs font-medium" title={item.name}>
-              {item.name}
+              <PublicTargetLink target={item} />
             </p>
             <p className="text-xs text-muted-foreground">♥ {item.likes}</p>
-          </button>
+          </div>
         ))}
       </div>
       <MediaViewerDialog
