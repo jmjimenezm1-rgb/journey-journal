@@ -6,6 +6,7 @@ import { InstagramEmbeds } from "@/components/InstagramEmbeds";
 import { MediaLightboxGrid } from "@/components/MediaViewer";
 import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
+import { fetchCityRoutes } from "@/lib/city-routes";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
@@ -66,6 +67,10 @@ function PublicCityDetail() {
   const { data: photos } = useQuery({
     queryKey: ["public-city-photos", id],
     queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
+  });
+  const { data: routes } = useQuery({
+    queryKey: ["public-city-routes", id],
+    queryFn: () => fetchCityRoutes(id),
   });
   const { data: placeMediaSettings } = useQuery({
     queryKey: ["place-media-settings"],
@@ -145,12 +150,12 @@ function PublicCityDetail() {
           <InstagramEmbeds cityId={id} canEdit={false} hideEmptyMessage />
         </div>
 
-        <section className="mt-10">
+        {routes && routes.length > 0 && <section className="mt-10">
           <h2 className="mb-4 font-display text-2xl font-semibold">Rutas</h2>
           <AIManagerProvider>
             <CityRoutesSection cityId={id} cityName={city.name} country={city.country} canEdit={false} hideEmptyMessage />
           </AIManagerProvider>
-        </section>
+        </section>}
       </main>
     </div>
   );
