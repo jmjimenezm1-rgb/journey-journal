@@ -13,7 +13,7 @@ function isValidInstagramUrl(url: string) {
   return /^https?:\/\/(www\.)?instagram\.com\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(url.trim());
 }
 
-type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean; collapsible?: boolean; defaultOpen?: boolean };
+type Props = { tripId?: string; sourceTripId?: string | null; cityId?: string; sourceCityId?: string | null; canEdit: boolean; collapsible?: boolean; defaultOpen?: boolean; hideEmptyMessage?: boolean };
 type CitySite = { id: string; name: string; site_type: "place" | "restaurant" | "hotel" };
 
 function siteValue(siteType: CitySite["site_type"], id: string) {
@@ -27,7 +27,7 @@ function parseSiteValue(value: string) {
   return { site_type: value.slice(0, separator), site_id: value.slice(separator + 1) };
 }
 
-export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit, collapsible = false, defaultOpen = true }: Props) {
+export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, canEdit, collapsible = false, defaultOpen = true, hideEmptyMessage = false }: Props) {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [caption, setCaption] = useState("");
@@ -264,7 +264,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
             </div>
           ))}
         </div>
-      ) : (
+      ) : hideEmptyMessage ? null : (
         <p className="text-sm text-muted-foreground">Todavía no hay enlaces de Instagram.</p>
       )}
       <MediaViewerDialog
