@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,7 @@ import {
   Route as RouteIcon,
   Maximize2,
   Minimize2,
+  Instagram,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { fetchSites, SITE_KIND_LABEL, type Site } from "@/lib/sites";
@@ -43,17 +44,31 @@ export const Route = createFileRoute("/_authenticated/countries/$country/cities/
   validateSearch: (s: Record<string, unknown>) => ({
     tab: s.tab === "media" || s.tab === "routes" ? s.tab : "sites",
   }),
-  component: CountryCityDetail,
+  component: () => {
+    const params = Route.useParams();
+    const search = Route.useSearch();
+    return <CountryCityDetail {...params} tab={search.tab as "sites" | "media" | "routes"} />;
+  },
 });
 
-export function CountryCityDetail({ publicMode = false }: { publicMode?: boolean } = {}) {
-  const { country = "", cityId = "" } = useParams({ strict: false }) as {
+export function CountryCityDetail({
+  publicMode = false,
+  country: countryProp,
+  cityId: cityIdProp,
+  tab: tabProp = "sites",
+}: {
+  publicMode?: boolean;
+  country?: string;
+  cityId?: string;
+  tab?: "sites" | "media" | "routes";
+} = {}) {
+  const fallbackParams = useParams({ strict: false }) as {
     country?: string;
     cityId?: string;
   };
-  const { tab = "sites" } = useSearch({ strict: false }) as {
-    tab?: "sites" | "media" | "routes";
-  };
+  const country = countryProp ?? fallbackParams.country ?? "";
+  const cityId = cityIdProp ?? fallbackParams.cityId ?? "";
+  const tab = tabProp;
 
   console.log("CITY DETAIL", {
     country,
@@ -179,7 +194,7 @@ export function CountryCityDetail({ publicMode = false }: { publicMode?: boolean
   return (
     <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
       <Link
-        to="/countries/$country"
+        to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
         params={{ country }}
         search={{ countryTab: "cities" } as any}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -412,8 +427,11 @@ function MediaTable({ media, onOpenMedia }: { media: any[]; onOpenMedia: (media:
                     />
                   </div>
                 ) : (
-                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-md bg-secondary text-xs text-primary">
-                    Instagram
+                  <div className="relative inline-flex h-16 w-16 items-center justify-center overflow-hidden rounded-md bg-secondary text-[10px] font-medium text-primary">
+                    <Instagram className="absolute h-10 w-10 text-primary/20" aria-hidden="true" />
+                    <span className="relative z-10 rounded bg-background/70 px-1 py-0.5">
+                      Ver foto
+                    </span>
                   </div>
                 )}
               </td>
