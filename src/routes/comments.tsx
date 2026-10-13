@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { HeicImage } from "@/components/HeicImage";
 
 export const Route = createFileRoute("/comments")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -53,6 +54,20 @@ function CommentsPage() {
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data ?? [];
+    },
+  });
+
+  const { data: commentSettings } = useQuery({
+    queryKey: ["public-comments-settings"],
+    queryFn: async () => {
+      const { data } = await (supabase.from("home_media_settings") as any)
+        .select("comments_likes_rows,comments_hide_comments")
+        .eq("id", true)
+        .maybeSingle();
+      return {
+        rows: Number(data?.comments_likes_rows ?? 1),
+        hideComments: Boolean(data?.comments_hide_comments),
+      };
     },
   });
 
@@ -110,6 +125,15 @@ function CommentsPage() {
     });
     return grouped;
   }, [comments]);
+  const commentGroups = useMemo(() => {
+    const groups = new Map<string, CommentRow[]>();
+    roots.forEach((comment) => {
+      const target = targetForComment(comment);
+      const key = target ? `${target.type}:${target.id}` : `unassigned:${comment.id}`;
+      groups.set(key, [...(groups.get(key) ?? []), comment]);
+    });
+    return [...groups.entries()];
+  }, [roots, targetsByKey]);
 
   const submitComment = async () => {
     const trimmedName = authorName.trim();
@@ -186,6 +210,8 @@ function CommentsPage() {
             <MessageCircle className="h-4 w-4" /> Deja un nuevo comentario
           </Button>
         </div>
+
+        <PopularCommentsStrip rows={commentSettings?.rows ?? 1} />
 
         <Dialog
           open={commentDialogOpen}
@@ -294,48 +320,76 @@ function CommentsPage() {
           </DialogContent>
         </Dialog>
 
-        <section className="space-y-5">
-          <h2 className="font-display text-2xl font-semibold">Comentarios de la comunidad</h2>
-          {commentsLoading ? (
-            <p className="text-muted-foreground">Cargando comentarios…</p>
-          ) : roots.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
-              Todavía no hay comentarios. Sé la primera persona en dejar uno.
-            </p>
-          ) : (
-            roots.map((comment) => (
-              <article
-                key={comment.id}
-                className="rounded-2xl border border-border bg-card p-5 shadow-soft"
-              >
-                <CommentHeader comment={comment} target={targetForComment(comment)} />
-                <p className="mt-4 whitespace-pre-wrap text-foreground/90">{comment.body}</p>
-                <div className="mt-4 flex justify-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => startReply(comment.id)}
-                  >
-                    <Reply className="h-4 w-4" /> Responder
-                  </Button>
-                </div>
-                {(repliesByParent.get(comment.id) ?? []).length > 0 && (
-                  <div className="mt-3 space-y-3 border-l-2 border-primary/20 pl-4">
-                    {(repliesByParent.get(comment.id) ?? []).map((reply) => (
-                      <div key={reply.id} className="rounded-xl bg-secondary/35 p-4">
-                        <CommentHeader comment={reply} target={targetForComment(reply)} />
-                        <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/85">
-                          {reply.body}
+        {!commentSettings?.hideComments && (
+          <section className="space-y-5">
+            <h2 className="font-display text-2xl font-semibold">Comentarios de la comunidad</h2>
+            {commentsLoading ? (
+              <p className="text-muted-foreground">Cargando comentarios…</p>
+            ) : roots.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
+                Todavía no hay comentarios. Sé la primera persona en dejar uno.
+              </p>
+            ) : (
+              commentGroups.map(([groupKey, groupComments]) => {
+                const groupTarget = targetForComment(groupComments[0]);
+                return (
+                  <div key={groupKey} className="space-y-3">
+                    {groupTarget && (
+                      <h3 className="text-sm font-semibold text-primary">
+                        {groupTarget.type === "city"
+                          ? "Ciudad"
+                          : groupTarget.type === "trip"
+                            ? "Viaje"
+                            : groupTarget.type === "place"
+                              ? "Lugar"
+                              : groupTarget.type === "photo"
+                                ? "Fotografía"
+                                : "Post de Instagram"}
+                        : {groupTarget.name}
+                      </h3>
+                    )}
+                    {groupComments.map((comment) => (
+                      <article
+                        key={comment.id}
+                        className="rounded-2xl border border-border bg-card p-5 shadow-soft"
+                      >
+                        <CommentHeader
+                          comment={comment}
+                          target={groupTarget ?? targetForComment(comment)}
+                        />
+                        <p className="mt-4 whitespace-pre-wrap text-foreground/90">
+                          {comment.body}
                         </p>
-                      </div>
+                        <div className="mt-4 flex justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => startReply(comment.id)}
+                          >
+                            <Reply className="h-4 w-4" /> Responder
+                          </Button>
+                        </div>
+                        {(repliesByParent.get(comment.id) ?? []).length > 0 && (
+                          <div className="mt-3 space-y-3 border-l-2 border-primary/20 pl-4">
+                            {(repliesByParent.get(comment.id) ?? []).map((reply) => (
+                              <div key={reply.id} className="rounded-xl bg-secondary/35 p-4">
+                                <CommentHeader comment={reply} target={targetForComment(reply)} />
+                                <p className="mt-3 whitespace-pre-wrap text-sm text-foreground/85">
+                                  {reply.body}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </article>
                     ))}
                   </div>
-                )}
-              </article>
-            ))
-          )}
-        </section>
+                );
+              })
+            )}
+          </section>
+        )}
       </main>
     </div>
   );
@@ -355,5 +409,102 @@ function CommentHeader({ comment, target }: { comment: CommentRow; target?: Targ
         </span>
       )}
     </div>
+  );
+}
+
+type PopularItem = {
+  type: TargetType;
+  id: string;
+  name: string;
+  likes: number;
+  coverUrl?: string | null;
+  storagePath?: string | null;
+};
+
+function PopularCommentsStrip({ rows }: { rows: number }) {
+  const { data: items = [] } = useQuery<PopularItem[]>({
+    queryKey: ["public-popular-comments", rows],
+    enabled: rows !== 0,
+    queryFn: async () => {
+      const { data: likes, error } = await (supabase as any)
+        .from("content_likes")
+        .select("target_type,target_id")
+        .limit(10000);
+      if (error) throw error;
+      const counts = new Map<string, number>();
+      for (const like of likes ?? []) {
+        const key = `${like.target_type}:${like.target_id}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const grouped = new Map<string, any[]>();
+      const [trips, cities, places, photos, instagram] = await Promise.all([
+        supabase.from("trips").select("id,name,cover_url").eq("visibility", "public"),
+        supabase.from("cities").select("id,name,cover_url").eq("visibility", "public"),
+        supabase.from("places").select("id,name").eq("visibility", "public"),
+        supabase.from("photos").select("id,caption,storage_path").eq("visibility", "public"),
+        supabase.from("instagram_embeds").select("id,caption").eq("visibility", "public"),
+      ]);
+      [
+        ...(trips.data ?? []).map((item: any) => ({ ...item, type: "trip" })),
+        ...(cities.data ?? []).map((item: any) => ({ ...item, type: "city" })),
+        ...(places.data ?? []).map((item: any) => ({ ...item, type: "place" })),
+        ...(photos.data ?? []).map((item: any) => ({ ...item, type: "photo" })),
+        ...(instagram.data ?? []).map((item: any) => ({ ...item, type: "instagram" })),
+      ].forEach((item: any) => {
+        grouped.set(`${item.type}:${item.id}`, [item]);
+      });
+      return [...counts.entries()]
+        .map(([key, count]) => {
+          const item = grouped.get(key)?.[0];
+          if (!item) return null;
+          const [type] = key.split(":") as [TargetType];
+          return {
+            type,
+            id: item.id,
+            name:
+              item.name ??
+              item.caption ??
+              (type === "instagram" ? "Post de Instagram" : "Fotografía"),
+            likes: count,
+            coverUrl: item.cover_url,
+            storagePath: item.storage_path,
+          } satisfies PopularItem;
+        })
+        .filter(Boolean)
+        .sort((a, b) => (b as PopularItem).likes - (a as PopularItem).likes) as PopularItem[];
+    },
+  });
+  if (rows === 0 || !items.length) return null;
+  const visible = rows < 0 ? items : items.slice(0, rows * 6);
+  return (
+    <section className="mb-10">
+      <h2 className="mb-3 font-display text-2xl font-semibold">Elementos con más me gusta</h2>
+      <div
+        className={`grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 ${rows > 0 ? "overflow-hidden" : ""}`}
+      >
+        {visible.map((item) => (
+          <div
+            key={`${item.type}:${item.id}`}
+            className="min-w-0 rounded-xl border border-border bg-card p-2 shadow-soft"
+          >
+            <div className="mb-2 aspect-[4/3] overflow-hidden rounded-lg bg-secondary">
+              {item.storagePath ? (
+                <HeicImage
+                  storagePath={item.storagePath}
+                  alt={item.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : item.coverUrl ? (
+                <img src={item.coverUrl} alt={item.name} className="h-full w-full object-cover" />
+              ) : null}
+            </div>
+            <p className="truncate text-xs font-medium" title={item.name}>
+              {item.name}
+            </p>
+            <p className="text-xs text-muted-foreground">♥ {item.likes}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
