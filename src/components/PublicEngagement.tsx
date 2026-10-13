@@ -80,6 +80,8 @@ export function PublicEngagement({
     <>
       <div
         className={`absolute left-3 top-3 z-30 flex items-center gap-1 ${className}`}
+        onClickCapture={(event) => event.stopPropagation()}
+        onPointerDownCapture={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -113,7 +115,12 @@ export function PublicEngagement({
         </button>
       </div>
       <Dialog open={commentOpen} onOpenChange={setCommentOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent
+          className="max-w-2xl"
+          onClickCapture={(event) => event.stopPropagation()}
+          onPointerDownCapture={(event) => event.stopPropagation()}
+          onPointerUpCapture={(event) => event.stopPropagation()}
+        >
           <DialogHeader>
             <DialogTitle>Comentario sobre {targetName}</DialogTitle>
           </DialogHeader>
