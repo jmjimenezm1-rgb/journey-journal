@@ -35,8 +35,8 @@ function extractJson(text: string): any | null {
 }
 
 export function CityRoutesSection({
-  cityId, cityName, country, canEdit, canUseAi = false, initialRouteId, initialAiOpen = false,
-}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; canUseAi?: boolean; initialRouteId?: string | null; initialAiOpen?: boolean }) {
+  cityId, cityName, country, canEdit, canUseAi = false, initialRouteId, initialAiOpen = false, hideEmptyMessage = false,
+}: { cityId: string; cityName: string; country?: string | null; canEdit: boolean; canUseAi?: boolean; initialRouteId?: string | null; initialAiOpen?: boolean; hideEmptyMessage?: boolean }) {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(initialAiOpen);
@@ -89,7 +89,7 @@ export function CityRoutesSection({
               canEdit={canEdit} canUseAi={canUseAi} catalog={catalog ?? []} onChanged={invalidate} initialOpen={r.id === initialRouteId} />
           ))}
         </div>
-      ) : (
+      ) : hideEmptyMessage ? null : (
         <div className="rounded-xl border border-dashed border-border p-10 text-center">
           <RouteIcon className="mx-auto h-8 w-8 text-muted-foreground" />
           <p className="mt-3 text-sm text-muted-foreground">Aún no hay rutas para esta ciudad.</p>
