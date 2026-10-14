@@ -297,25 +297,34 @@ function ProfilePage() {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setSaving(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      setSaving(false);
-      toast.error("No se ha podido identificar la sesión actual.");
-      return;
-    }
-    const orderedResidences = residenceRecords.map((record) => ({
-      ...record,
-      date_to: record.date_to || null,
-    }));
-    const hasResidenceData = orderedResidences.some(
-      (record) => record.city || record.country || record.date_from || record.date_to,
-    );
-    if (hasResidenceData) {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("No se ha podido identificar la sesión actual.");
+      const basicPayload = {
+        display_name: form.display_name.trim() || null,
+        avatar_url: form.avatar_url || null,
+        bio: form.bio || null,
+        country: form.country || null,
+        updated_at: new Date().toISOString(),
+      };
+      const { error: basicError } = await supabase
+        .from("profiles")
+        .update(basicPayload)
+        .eq("id", user.id);
+      if (basicError) throw basicError;
+      const orderedResidences = residenceRecords.map((record) => ({
+        ...record,
+        date_to: record.date_to || null,
+      }));
+      const hasResidenceData = orderedResidences.some(
+        (record) => record.city || record.country || record.date_from || record.date_to,
+      );
+      if (hasResidenceData) {
       if (
         !orderedResidences.length ||
         !orderedResidences[0].city ||
@@ -328,56 +337,45 @@ function ProfilePage() {
         setSaving(false);
         return;
       }
-      for (let index = 0; index < orderedResidences.length; index += 1) {
-        const record = orderedResidences[index];
-        if (record.date_to && record.date_to < record.date_from) {
-          toast.error("La fecha hasta no puede ser anterior a la fecha desde.");
-          setSaving(false);
-          return;
-        }
-        if (index > 0) {
-          const previous = orderedResidences[index - 1];
-          if (!previous.date_to) {
-            toast.error("Solo el último registro de residencia puede quedar abierto.");
-            setSaving(false);
-            return;
+        for (let index = 0; index < orderedResidences.length; index += 1) {
+          const record = orderedResidences[index];
+          if (record.date_to && record.date_to < record.date_from) {
+            throw new Error("La fecha hasta no puede ser anterior a la fecha desde.");
           }
-          const nextDay = new Date(`${previous.date_to}T00:00:00`);
-          nextDay.setDate(nextDay.getDate() + 1);
-          const expected = nextDay.toISOString().slice(0, 10);
-          if (record.date_from !== expected) {
-            toast.error(`La fecha desde del registro ${index + 1} debe ser ${expected}.`);
-            setSaving(false);
-            return;
+          if (index > 0) {
+            const previous = orderedResidences[index - 1];
+            if (!previous.date_to) {
+              throw new Error("Solo el último registro de residencia puede quedar abierto.");
+            }
+            const nextDay = new Date(`${previous.date_to}T00:00:00`);
+            nextDay.setDate(nextDay.getDate() + 1);
+            const expected = nextDay.toISOString().slice(0, 10);
+            if (record.date_from !== expected) {
+              throw new Error(`La fecha desde del registro ${index + 1} debe ser ${expected}.`);
+            }
           }
         }
       }
-    }
-    const materializedTransport = advanceTransport(transportRecords, new Date(), true);
-    const payload: Record<string, unknown> = {
-      id: user.id,
-      display_name: form.display_name.trim() || null,
-      bio: form.bio || null,
-      country: form.country || null,
-      avatar_url: form.avatar_url || null,
-      residence_country: currentResidence?.country || form.residence_country || null,
-      birth_date: firstResidence?.date_from || form.birth_date || null,
-      birth_city: firstResidence?.city || form.birth_city || null,
-      residence_city: currentResidence?.city || form.residence_city || null,
-      residence_records: orderedResidences,
-      transport_records: materializedTransport,
-      updated_at: new Date().toISOString(),
-    };
-    for (const f of KM_FIELDS)
-      payload[f.field] =
-        materializedTransport.find((record) => record.key === f.key)?.total_km ??
-        (Number(form[f.field] || 0) || 0);
-    const { error } = await supabase
-      .from("profiles")
-      .upsert(payload as any, { onConflict: "id" });
-    setSaving(false);
-    if (error) toast.error(error.message);
-    else {
+      const materializedTransport = advanceTransport(transportRecords, new Date(), true);
+      const payload: Record<string, unknown> = {
+        display_name: form.display_name.trim() || null,
+        bio: form.bio || null,
+        country: form.country || null,
+        avatar_url: form.avatar_url || null,
+        residence_country: currentResidence?.country || form.residence_country || null,
+        birth_date: firstResidence?.date_from || form.birth_date || null,
+        birth_city: firstResidence?.city || form.birth_city || null,
+        residence_city: currentResidence?.city || form.residence_city || null,
+        residence_records: orderedResidences,
+        transport_records: materializedTransport,
+        updated_at: new Date().toISOString(),
+      };
+      for (const f of KM_FIELDS)
+        payload[f.field] =
+          materializedTransport.find((record) => record.key === f.key)?.total_km ??
+          (Number(form[f.field] || 0) || 0);
+      const { error } = await supabase.from("profiles").update(payload as any).eq("id", user.id);
+      if (error) throw error;
       setResidenceRecords(orderedResidences);
       setTransportRecords(materializedTransport);
       setForm((current) => ({
@@ -394,6 +392,10 @@ function ProfilePage() {
         display_name: form.display_name.trim(),
       }));
       toast.success("Perfil guardado");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudieron guardar los cambios.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -786,7 +788,12 @@ function ProfilePage() {
                 ))}
               </div>
             </div>
-            <Button type="submit" disabled={saving} className="w-full shadow-warm">
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={() => void save()}
+              className="w-full shadow-warm"
+            >
               {saving ? "Guardando…" : "Guardar cambios"}
             </Button>
           </div>
