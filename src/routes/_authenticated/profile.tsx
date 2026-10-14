@@ -372,21 +372,9 @@ function ProfilePage() {
       payload[f.field] =
         materializedTransport.find((record) => record.key === f.key)?.total_km ??
         (Number(form[f.field] || 0) || 0);
-    const { data: savedProfile, error: updateError } = await supabase
+    const { error } = await supabase
       .from("profiles")
-      .update(payload as any)
-      .eq("id", user.id)
-      .select("id, display_name")
-      .maybeSingle();
-    let error = updateError;
-    if (!error && !savedProfile) {
-      const { error: insertError } = await supabase
-        .from("profiles")
-        .insert(payload as any)
-        .select("id, display_name")
-        .maybeSingle();
-      error = insertError;
-    }
+      .upsert(payload as any, { onConflict: "id" });
     setSaving(false);
     if (error) toast.error(error.message);
     else {
@@ -403,7 +391,7 @@ function ProfilePage() {
       }));
       setForm((current) => ({
         ...current,
-        display_name: savedProfile?.display_name ?? form.display_name.trim(),
+        display_name: form.display_name.trim(),
       }));
       toast.success("Perfil guardado");
     }
