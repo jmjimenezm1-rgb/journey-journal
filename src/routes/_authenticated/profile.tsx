@@ -303,44 +303,53 @@ function ProfilePage() {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      setSaving(false);
+      toast.error("No se ha podido identificar la sesión actual.");
+      return;
+    }
     const orderedResidences = residenceRecords.map((record) => ({
       ...record,
       date_to: record.date_to || null,
     }));
-    if (
-      !orderedResidences.length ||
-      !orderedResidences[0].city ||
-      !orderedResidences[0].country ||
-      !orderedResidences[0].date_from
-    ) {
-      toast.error(
-        "El primer registro de residencia debe incluir ciudad, país y fecha de nacimiento.",
-      );
-      setSaving(false);
-      return;
-    }
-    for (let index = 0; index < orderedResidences.length; index += 1) {
-      const record = orderedResidences[index];
-      if (record.date_to && record.date_to < record.date_from) {
-        toast.error("La fecha hasta no puede ser anterior a la fecha desde.");
+    const hasResidenceData = orderedResidences.some(
+      (record) => record.city || record.country || record.date_from || record.date_to,
+    );
+    if (hasResidenceData) {
+      if (
+        !orderedResidences.length ||
+        !orderedResidences[0].city ||
+        !orderedResidences[0].country ||
+        !orderedResidences[0].date_from
+      ) {
+        toast.error(
+          "El primer registro de residencia debe incluir ciudad, país y fecha de nacimiento.",
+        );
         setSaving(false);
         return;
       }
-      if (index > 0) {
-        const previous = orderedResidences[index - 1];
-        if (!previous.date_to) {
-          toast.error("Solo el último registro de residencia puede quedar abierto.");
+      for (let index = 0; index < orderedResidences.length; index += 1) {
+        const record = orderedResidences[index];
+        if (record.date_to && record.date_to < record.date_from) {
+          toast.error("La fecha hasta no puede ser anterior a la fecha desde.");
           setSaving(false);
           return;
         }
-        const nextDay = new Date(`${previous.date_to}T00:00:00`);
-        nextDay.setDate(nextDay.getDate() + 1);
-        const expected = nextDay.toISOString().slice(0, 10);
-        if (record.date_from !== expected) {
-          toast.error(`La fecha desde del registro ${index + 1} debe ser ${expected}.`);
-          setSaving(false);
-          return;
+        if (index > 0) {
+          const previous = orderedResidences[index - 1];
+          if (!previous.date_to) {
+            toast.error("Solo el último registro de residencia puede quedar abierto.");
+            setSaving(false);
+            return;
+          }
+          const nextDay = new Date(`${previous.date_to}T00:00:00`);
+          nextDay.setDate(nextDay.getDate() + 1);
+          const expected = nextDay.toISOString().slice(0, 10);
+          if (record.date_from !== expected) {
+            toast.error(`La fecha desde del registro ${index + 1} debe ser ${expected}.`);
+            setSaving(false);
+            return;
+          }
         }
       }
     }
