@@ -581,7 +581,7 @@ function CommentTargetPreview({ target }: { target?: TargetOption }) {
             title={target.name}
             loading="lazy"
             scrolling="no"
-            className="pointer-events-none absolute inset-0 h-[145%] w-full -translate-y-[10mm] border-0 bg-white"
+            className="pointer-events-none absolute inset-0 h-[145%] w-full -translate-y-[12mm] border-0 bg-white"
           />
         ) : media.storagePath ? (
           <HeicImage
