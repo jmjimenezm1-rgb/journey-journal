@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { HeicImage } from "@/components/HeicImage";
 import { toast } from "sonner";
 import {
   Clock,
@@ -158,6 +160,7 @@ function ProfilePage() {
   const [residenceRecords, setResidenceRecords] = useState<ResidenceRecord[]>([]);
   const [transportRecords, setTransportRecords] = useState<TransportRecord[]>([]);
   const [profilePhotos, setProfilePhotos] = useState<any[]>([]);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [form, setForm] = useState<Form>({
     display_name: "",
     bio: "",
@@ -284,6 +287,12 @@ function ProfilePage() {
     residence_country: currentResidence?.country || form.residence_country || null,
     residence_records: residenceRecords,
   };
+  const selectedAvatarPhoto = profilePhotos.find(
+    (photo) =>
+      photo.storage_path &&
+      supabase.storage.from("travel-photos").getPublicUrl(photo.storage_path).data.publicUrl ===
+        form.avatar_url,
+  );
 
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -428,7 +437,14 @@ function ProfilePage() {
           <div className="space-y-5 pt-5">
             <div className="flex items-center gap-5">
               <div className="h-20 w-20 overflow-hidden rounded-full bg-secondary">
-                {form.avatar_url ? (
+                {selectedAvatarPhoto?.storage_path ? (
+                  <HeicImage
+                    storagePath={selectedAvatarPhoto.storage_path}
+                    alt="Foto de perfil"
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                  />
+                ) : form.avatar_url ? (
                   <img src={form.avatar_url} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center font-display text-2xl text-primary">
@@ -437,29 +453,55 @@ function ProfilePage() {
                 )}
               </div>
               <div className="flex-1">
-                <Label htmlFor="avatar_url">Selecciona tu foto de perfil</Label>
-                <select
-                  id="avatar_url"
-                  value={form.avatar_url}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, avatar_url: event.target.value }))
-                  }
-                  className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                <Label>Selecciona tu foto de perfil</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-1 w-full justify-start"
+                  onClick={() => setAvatarPickerOpen(true)}
                 >
-                  <option value="">Selecciona una fotografía</option>
-                  {profilePhotos.map((photo) => {
-                    const publicUrl = supabase.storage
-                      .from("travel-photos")
-                      .getPublicUrl(photo.storage_path).data.publicUrl;
-                    return (
-                      <option key={photo.id} value={publicUrl}>
-                        {photo.caption || `Fotografía ${photo.id.slice(0, 8)}`}
-                      </option>
-                    );
-                  })}
-                </select>
+                  {selectedAvatarPhoto?.caption || "Elegir una fotografía de la galería"}
+                </Button>
               </div>
             </div>
+            <Dialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen}>
+              <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Selecciona tu foto de perfil</DialogTitle>
+                </DialogHeader>
+                {profilePhotos.length ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {profilePhotos.map((photo) => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => {
+                          const publicUrl = supabase.storage
+                            .from("travel-photos")
+                            .getPublicUrl(photo.storage_path).data.publicUrl;
+                          setForm((current) => ({ ...current, avatar_url: publicUrl }));
+                          setAvatarPickerOpen(false);
+                        }}
+                        className="group overflow-hidden rounded-xl border border-border bg-card text-left shadow-soft transition hover:border-primary hover:ring-2 hover:ring-primary/30"
+                      >
+                        <HeicImage
+                          storagePath={photo.storage_path}
+                          alt={photo.caption || "Fotografía"}
+                          className="aspect-square w-full object-cover"
+                        />
+                        <span className="block truncate p-2 text-xs text-muted-foreground">
+                          {photo.caption || "Fotografía"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    Todavía no tienes fotografías en tu galería.
+                  </p>
+                )}
+              </DialogContent>
+            </Dialog>
             <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <Label>Email</Label>
