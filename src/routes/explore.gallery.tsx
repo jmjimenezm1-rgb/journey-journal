@@ -390,6 +390,11 @@ function PublicGalleryPage() {
                       photo.caption ??
                       (photo.kind === "photo" ? "Fotografía" : "Publicación de Instagram")
                     }
+                    className={
+                      photo.kind === "instagram"
+                        ? "left-auto right-3 rounded-md bg-blue-700/90 px-1.5 py-1 text-white shadow-md"
+                        : undefined
+                    }
                   />
                   <div
                     onClick={() => setViewerItem(photo)}
