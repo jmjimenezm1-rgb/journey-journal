@@ -636,7 +636,7 @@ function EssentialPlaceCard({
               title={card.place.name}
               loading="lazy"
               scrolling="no"
-              className="pointer-events-none h-[calc(100%+10mm)] w-full -translate-y-[10mm] border-0 bg-white"
+              className="pointer-events-none h-[calc(100%+13mm)] w-full -translate-y-[13mm] border-0 bg-white"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-primary">
