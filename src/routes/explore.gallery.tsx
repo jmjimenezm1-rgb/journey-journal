@@ -392,7 +392,7 @@ function PublicGalleryPage() {
                     }
                     className={
                       photo.kind === "instagram"
-                        ? "left-auto right-3 rounded-md bg-blue-700/90 px-1.5 py-1 text-white shadow-md"
+                        ? "left-1 right-1 rounded-md bg-white px-2 py-1 text-foreground shadow-md"
                         : undefined
                     }
                   />
