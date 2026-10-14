@@ -91,6 +91,22 @@ async function fetchAllProfilePlaces(userId: string) {
   return rows;
 }
 
+async function fetchAllProfilePhotos(userId: string) {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PROFILE_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("photos")
+      .select("id,storage_path,caption,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .range(from, from + PROFILE_PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PROFILE_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 type Form = Record<string, string>;
 
 type TransportRecord = {
@@ -141,6 +157,7 @@ function ProfilePage() {
   const [email, setEmail] = useState("");
   const [residenceRecords, setResidenceRecords] = useState<ResidenceRecord[]>([]);
   const [transportRecords, setTransportRecords] = useState<TransportRecord[]>([]);
+  const [profilePhotos, setProfilePhotos] = useState<any[]>([]);
   const [form, setForm] = useState<Form>({
     display_name: "",
     bio: "",
@@ -165,6 +182,12 @@ function ProfilePage() {
     } = await supabase.auth.getUser();
     if (!user) return;
     setEmail(user.email ?? "");
+    try {
+      setProfilePhotos(await fetchAllProfilePhotos(user.id));
+    } catch (error) {
+      console.error("No se pudieron cargar las fotos del perfil", error);
+      setProfilePhotos([]);
+    }
     const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
     if (data) {
       const d = data as any;
@@ -414,13 +437,27 @@ function ProfilePage() {
                 )}
               </div>
               <div className="flex-1">
-                <Label htmlFor="avatar_url">URL del avatar</Label>
-                <Input
+                <Label htmlFor="avatar_url">Selecciona tu foto de perfil</Label>
+                <select
                   id="avatar_url"
                   value={form.avatar_url}
-                  onChange={set("avatar_url")}
-                  maxLength={500}
-                />
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, avatar_url: event.target.value }))
+                  }
+                  className="mt-1 block h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Selecciona una fotografía</option>
+                  {profilePhotos.map((photo) => {
+                    const publicUrl = supabase.storage
+                      .from("travel-photos")
+                      .getPublicUrl(photo.storage_path).data.publicUrl;
+                    return (
+                      <option key={photo.id} value={publicUrl}>
+                        {photo.caption || `Fotografía ${photo.id.slice(0, 8)}`}
+                      </option>
+                    );
+                  })}
+                </select>
               </div>
             </div>
             <div className="grid gap-5 md:grid-cols-2">
