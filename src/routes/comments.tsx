@@ -581,7 +581,7 @@ function CommentTargetPreview({ target }: { target?: TargetOption }) {
             title={target.name}
             loading="lazy"
             scrolling="no"
-            className="pointer-events-none absolute inset-0 h-[145%] w-full -translate-y-[18%] border-0 bg-white"
+            className="pointer-events-none absolute inset-0 h-[145%] w-full -translate-y-[13mm] border-0 bg-white"
           />
         ) : media.storagePath ? (
           <HeicImage
@@ -722,7 +722,7 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
                   title={item.name}
                   loading="lazy"
                   scrolling="no"
-                  className="pointer-events-none h-full w-full border-0 bg-white"
+                  className="pointer-events-none h-[calc(100%+13mm)] w-full -translate-y-[13mm] border-0 bg-white"
                 />
               ) : item.storagePath ? (
                 <HeicImage
