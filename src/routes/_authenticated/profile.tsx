@@ -347,7 +347,7 @@ function ProfilePage() {
     const materializedTransport = advanceTransport(transportRecords, new Date(), true);
     const payload: Record<string, unknown> = {
       id: user.id,
-      display_name: form.display_name || null,
+      display_name: form.display_name.trim() || null,
       bio: form.bio || null,
       country: form.country || null,
       avatar_url: form.avatar_url || null,
@@ -363,7 +363,21 @@ function ProfilePage() {
       payload[f.field] =
         materializedTransport.find((record) => record.key === f.key)?.total_km ??
         (Number(form[f.field] || 0) || 0);
-    const { error } = await supabase.from("profiles").upsert(payload as any);
+    const { data: savedProfile, error: updateError } = await supabase
+      .from("profiles")
+      .update(payload as any)
+      .eq("id", user.id)
+      .select("id, display_name")
+      .maybeSingle();
+    let error = updateError;
+    if (!error && !savedProfile) {
+      const { error: insertError } = await supabase
+        .from("profiles")
+        .insert(payload as any)
+        .select("id, display_name")
+        .maybeSingle();
+      error = insertError;
+    }
     setSaving(false);
     if (error) toast.error(error.message);
     else {
@@ -377,6 +391,10 @@ function ProfilePage() {
             String(materializedTransport.find((record) => record.key === field.key)?.total_km ?? 0),
           ]),
         ),
+      }));
+      setForm((current) => ({
+        ...current,
+        display_name: savedProfile?.display_name ?? form.display_name.trim(),
       }));
       toast.success("Perfil guardado");
     }
