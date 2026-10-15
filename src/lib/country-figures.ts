@@ -32,7 +32,7 @@ export const DEFAULT_COUNTRY_FIGURES: Record<string, string> = {
 
 export const COUNTRY_FIGURE_OPTIONS = Array.from(new Set([
   "💃", "🌮", "🍾", "🚣", "👘", "🧕", "🗼", "🏖️", "🏔️", "🏝️", "🌴", "⛵", "🏛️", "🎻",
-  "⛰️", "☕", "🗽", "🦅", "🏄", "⚽", "🥩", "🌋", "🧉", "👑", "🛕", "🐘", "🍺", "🥟", "🥨", "🐫", "🥥",
+  "⛰️", "☕", "🗽", "🦅", "🏄", "⚽", "🥩", "🌋", "🧉", "👑", "🛕", "🐘", "🍺", "🥟", "🥨", "🐫", "🥥", "🍃", "🌍", "☀️",
 ]));
 
 const DEFAULT_COUNTRY_FIGURE_VALUES: Record<string, string[]> = {
