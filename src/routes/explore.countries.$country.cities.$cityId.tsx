@@ -4,6 +4,7 @@ import { CountryCityDetail } from "@/routes/_authenticated/countries.$country.ci
 export const Route = createFileRoute("/explore/countries/$country/cities/$cityId")({
   validateSearch: (search: Record<string, unknown>) => ({
     tab: search.tab === "media" || search.tab === "routes" ? search.tab : "sites",
+    view: search.view === "map" ? "map" : "table",
   }),
   head: ({ params }) => ({
     meta: [{ title: `${params.cityId} · ${params.country} · Países públicos · Travesías` }],
@@ -13,7 +14,12 @@ export const Route = createFileRoute("/explore/countries/$country/cities/$cityId
     const params = Route.useParams();
     const search = Route.useSearch();
     return (
-      <CountryCityDetail {...params} tab={search.tab as "sites" | "media" | "routes"} publicMode />
+      <CountryCityDetail
+        {...params}
+        tab={search.tab as "sites" | "media" | "routes"}
+        view={search.view as "table" | "map"}
+        publicMode
+      />
     );
   },
 });
