@@ -419,33 +419,32 @@ function CityDetail() {
           </div>
           <div className="flex flex-col gap-2">
             {canUseAi && (
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline" size="sm" aria-label="Consultar IA" title="Consultar IA">
                 <Link to="/consulta/$ciudad" params={{ ciudad: `${city.name}, ${city.country}` }}>
-                  <Search className="h-4 w-4" /> Consultar IA
+                  <Search className="h-4 w-4" /> <span className="hidden sm:inline">Consultar IA</span>
                 </Link>
               </Button>
             )}
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline" size="sm" aria-label="Ver en mapa" title="Ver en mapa">
               <Link to="/map" search={{ trip: undefined, city: id } as any}>
-                <Globe2 className="h-4 w-4" /> Ver en mapa
+                <Globe2 className="h-4 w-4" /> <span className="hidden sm:inline">Ver en mapa</span>
               </Link>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4" /> Editar
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} aria-label="Editar" title="Editar">
+              <Pencil className="h-4 w-4" /> <span className="hidden sm:inline">Editar</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={toggleVisibility}>
+            <Button variant="outline" size="sm" onClick={toggleVisibility} aria-label={city.visibility === "public" ? "Pública" : "Privada"} title={city.visibility === "public" ? "Pública" : "Privada"}>
               {city.visibility === "public" ? (
                 <Globe className="h-4 w-4" />
               ) : (
                 <Lock className="h-4 w-4" />
-              )}{" "}
-              {city.visibility === "public" ? "Pública" : "Privada"}
+              )}<span className="hidden sm:inline">{city.visibility === "public" ? "Pública" : "Privada"}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
-              <Share2 className="h-4 w-4" /> Compartir
+            <Button variant="outline" size="sm" onClick={() => setShareOpen(true)} aria-label="Compartir" title="Compartir">
+              <Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Compartir</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={handleDelete} className="text-destructive">
-              <Trash2 className="h-4 w-4" /> Eliminar
+            <Button variant="outline" size="sm" onClick={handleDelete} className="text-destructive" aria-label="Eliminar" title="Eliminar">
+              <Trash2 className="h-4 w-4" /> <span className="hidden sm:inline">Eliminar</span>
             </Button>
           </div>
         </div>
