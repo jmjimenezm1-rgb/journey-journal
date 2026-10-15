@@ -43,11 +43,18 @@ export const Route = createFileRoute("/_authenticated/countries/$country/cities/
   ssr: false,
   validateSearch: (s: Record<string, unknown>) => ({
     tab: s.tab === "media" || s.tab === "routes" ? s.tab : "sites",
+    view: s.view === "map" ? "map" : "table",
   }),
   component: () => {
     const params = Route.useParams();
     const search = Route.useSearch();
-    return <CountryCityDetail {...params} tab={search.tab as "sites" | "media" | "routes"} />;
+    return (
+      <CountryCityDetail
+        {...params}
+        tab={search.tab as "sites" | "media" | "routes"}
+        view={search.view as "table" | "map"}
+      />
+    );
   },
 });
 
@@ -56,11 +63,13 @@ export function CountryCityDetail({
   country: countryProp,
   cityId: cityIdProp,
   tab: tabProp = "sites",
+  view: viewProp = "table",
 }: {
   publicMode?: boolean;
   country?: string;
   cityId?: string;
   tab?: "sites" | "media" | "routes";
+  view?: "table" | "map";
 } = {}) {
   const fallbackParams = useParams({ strict: false }) as {
     country?: string;
@@ -69,6 +78,7 @@ export function CountryCityDetail({
   const country = countryProp ?? fallbackParams.country ?? "";
   const cityId = cityIdProp ?? fallbackParams.cityId ?? "";
   const tab = tabProp;
+  const view = viewProp;
 
   console.log("CITY DETAIL", {
     country,
@@ -78,7 +88,6 @@ export function CountryCityDetail({
   });
 
   const navigate = useNavigate();
-  const [view, setView] = useState<"table" | "map">("table");
   const [selectedMedia, setSelectedMedia] = useState<any | null>(null);
   const [selectedSite, setSelectedSite] = useState<Site | null>(null);
 
@@ -137,7 +146,17 @@ export function CountryCityDetail({
         ? "/explore/countries/$country/cities/$cityId"
         : "/countries/$country/cities/$cityId") as any,
       params: { country, cityId },
-      search: { tab: next },
+      search: { tab: next, view },
+    });
+
+  const setView = (next: "table" | "map") =>
+    navigate({
+      to: (publicMode
+        ? "/explore/countries/$country/cities/$cityId"
+        : "/countries/$country/cities/$cityId") as any,
+      params: { country, cityId },
+      search: { tab, view: next },
+      replace: true,
     });
 
   const siteByMedia = useMemo(() => {
@@ -196,7 +215,7 @@ export function CountryCityDetail({
       <Link
         to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
         params={{ country }}
-        search={{ countryTab: "cities" } as any}
+        search={{ countryTab: "cities", view } as any}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> {country}

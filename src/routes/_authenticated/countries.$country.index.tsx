@@ -342,10 +342,11 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
             cities={cities ?? []}
             allCities={allCities ?? []}
             profile={profile ?? undefined}
+            view={view}
             publicMode={publicMode}
           />
         ) : (
-          <CitiesMap country={country} cities={cities ?? []} publicMode={publicMode} />
+          <CitiesMap country={country} cities={cities ?? []} view={view} publicMode={publicMode} />
         )
       ) : view === "table" ? (
         <TripsTable country={country} trips={trips ?? []} publicMode={publicMode} />
@@ -486,12 +487,14 @@ function CitiesTable({
   cities,
   allCities,
   profile,
+  view,
   publicMode = false,
 }: {
   country: string;
   cities: City[];
   allCities: any[];
   profile?: ProfileLite;
+  view: "table" | "map";
   publicMode?: boolean;
 }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
@@ -528,6 +531,7 @@ function CitiesTable({
               city={c}
               days={dayMap.get(c.id) ?? 0}
               lived={lived}
+              view={view}
               publicMode={publicMode}
             />
           ))}
@@ -542,12 +546,14 @@ function CityRow({
   city: c,
   days,
   lived,
+  view,
   publicMode = false,
 }: {
   country: string;
   city: City;
   days: number;
   lived: number | null;
+  view: "table" | "map";
   publicMode?: boolean;
 }) {
   const navigate = useNavigate();
@@ -576,11 +582,11 @@ function CityRow({
         });
 
         navigate({
-          to: (publicMode ? "/explore/cities/$id" : "/cities/$id") as any,
-          params: {
-            id: cityId,
-          },
-          search: { tab: undefined } as any,
+          to: (publicMode
+            ? "/explore/countries/$country/cities/$cityId"
+            : "/countries/$country/cities/$cityId") as any,
+          params: { country, cityId },
+          search: { tab: "sites", view } as any,
         });
       }}
     >
@@ -618,7 +624,7 @@ function CityRow({
                   ? "/explore/countries/$country/cities/$cityId"
                   : "/countries/$country/cities/$cityId") as any,
                 params: { country, cityId },
-                search: { tab: "sites" } as any,
+                search: { tab: "sites", view } as any,
               });
             }}
             to={
@@ -633,6 +639,7 @@ function CityRow({
             search={
               {
                 tab: "sites",
+                view,
                 city: cityId,
                 cityName,
                 ts: Date.now(),
@@ -993,10 +1000,12 @@ function FullscreenMapButton({
 function CitiesMap({
   country,
   cities,
+  view,
   publicMode = false,
 }: {
   country: string;
   cities: City[];
+  view: "table" | "map";
   publicMode?: boolean;
 }) {
   const navigate = useNavigate();
@@ -1020,14 +1029,14 @@ function CitiesMap({
                 ? "/explore/countries/$country/cities/$cityId"
                 : "/countries/$country/cities/$cityId") as any,
               params: { country, cityId: c.id },
-              search: { tab: "sites" } as any,
+              search: { tab: "sites", view } as any,
             }),
           );
           bounds.extend(pos);
         });
       if (!bounds.isEmpty()) map.fitBounds(bounds);
     },
-    [cities, country, visited],
+    [cities, country, visited, view],
   );
   if (error) return <Empty text={error} />;
   return (

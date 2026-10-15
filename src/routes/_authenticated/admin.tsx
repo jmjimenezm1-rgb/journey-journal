@@ -223,10 +223,9 @@ function AdminPage() {
   const { data: homeMediaSettings } = useQuery({
     queryKey: ["admin-home-media-settings"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("home_media_settings")
+      const { data, error } = await (supabase.from("home_media_settings") as any)
         .select(
-          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
+          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
         )
         .eq("id", true)
         .maybeSingle();
@@ -245,6 +244,7 @@ function AdminPage() {
           show_country_figures_web: true,
           show_country_figures_mobile: true,
           country_figure_icons: {},
+          hide_country_data: false,
           show_place_photos: true,
           show_place_posts: true,
         };
@@ -508,6 +508,19 @@ function AdminPage() {
     const { error } = await supabase.from("home_media_settings").update(update).eq("id", true);
     if (error) toast.error(error.message);
     else queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+  };
+
+  const setCountryDataVisibility = async (hidden: boolean) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ hide_country_data: hidden, updated_at: new Date().toISOString() })
+      .eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+        current ? { ...current, hide_country_data: hidden } : current,
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
+    }
   };
 
   const setCountryFigureIcon = async (country: string, slot: 0 | 1, icon: string) => {
@@ -1190,6 +1203,14 @@ function AdminPage() {
               Configura las figuras que aparecen en la vista Datos, separando web y móvil.
             </p>
             <div className="mt-4 flex flex-wrap gap-6 text-sm">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean((homeMediaSettings as any)?.hide_country_data)}
+                  onChange={(event) => void setCountryDataVisibility(event.target.checked)}
+                />
+                Ocultar pestaña datos
+              </label>
               <label className="inline-flex items-center gap-2">
                 <input
                   type="checkbox"

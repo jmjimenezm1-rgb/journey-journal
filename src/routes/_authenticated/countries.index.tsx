@@ -86,7 +86,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     queryFn: async () =>
       (
         await (supabase.from("home_media_settings") as any)
-          .select("show_country_figures_web,show_country_figures_mobile,country_figure_icons")
+          .select("show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data")
           .eq("id", true)
           .maybeSingle()
       ).data,
@@ -94,6 +94,10 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
   const showCountryFigures = isMobile
     ? countryDataSettings?.show_country_figures_mobile !== false
     : countryDataSettings?.show_country_figures_web !== false;
+  const hideCountryData = countryDataSettings?.hide_country_data === true;
+  useEffect(() => {
+    if (hideCountryData && view === "data") setView("map");
+  }, [hideCountryData, view]);
 
   const toggleMetric = (metric: DisplayMetric) => {
     setMetrics((current) => {
@@ -370,15 +374,17 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
             onClick={() => setView("map")}
             className={view === "map" ? "bg-secondary text-foreground" : ""}
           />
-          <IconAction
-            icon={LayoutDashboard}
-            label="Datos"
-            labelFrom="lg"
-            variant="ghost"
-            active={view === "data"}
-            onClick={() => setView("data")}
-            className={view === "data" ? "bg-secondary text-foreground" : ""}
-          />
+          {!hideCountryData && (
+            <IconAction
+              icon={LayoutDashboard}
+              label="Datos"
+              labelFrom="lg"
+              variant="ghost"
+              active={view === "data"}
+              onClick={() => setView("data")}
+              className={view === "data" ? "bg-secondary text-foreground" : ""}
+            />
+          )}
           <IconAction
             icon={BookOpen}
             label="Pasaporte"
@@ -397,6 +403,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           profile={profile as any}
           profileAvatarPhoto={profileAvatarPhoto ?? null}
           countryRoute={countryRoute}
+          figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
           publicMode={publicMode}
         />
       ) : view !== "table" ? (
@@ -440,7 +447,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                     <Link
                       to={countryRoute as any}
                       params={{ country: r.country } as any}
-                      search={{ countryTab: "trips" } as any}
+                      search={{ countryTab: "trips", view } as any}
                       onClick={(event) => {
                         if (publicMode) {
                           event.preventDefault();
@@ -466,7 +473,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "trips" } as any}
+                        search={{ countryTab: "trips", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -482,7 +489,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "cities" } as any}
+                        search={{ countryTab: "cities", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -498,7 +505,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "places" } as any}
+                        search={{ countryTab: "places", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -531,7 +538,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           </table>
         </div>
       ) : view === "map" ? (
-        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} publicMode={publicMode} />
+        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} view={view} publicMode={publicMode} />
       ) : view === "data" ? (
         <CountriesData
           rows={rows}
@@ -1100,11 +1107,13 @@ function CountriesMap({
   rows,
   metrics,
   showFlags,
+  view,
   publicMode,
 }: {
   rows: CountryRow[];
   metrics: Set<DisplayMetric>;
   showFlags: boolean;
+  view: "table" | "map" | "data" | "passport";
   publicMode: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1163,13 +1172,13 @@ function CountriesMap({
           const row = byCountry.get(key);
           if (row && publicMode) {
             window.location.assign(
-              `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+              `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips&view=${view}`,
             );
           } else if (row)
             navigate({
               to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
               params: { country: row.country } as any,
-              search: { countryTab: "trips" } as any,
+              search: { countryTab: "trips", view } as any,
             });
         });
         if (showFlags) {
@@ -1182,12 +1191,12 @@ function CountriesMap({
           flagsOverlay = createCountryFlagOverlays(g, map, flagRows, metrics, (row) =>
             publicMode
               ? window.location.assign(
-                  `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+                  `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips&view=${view}`,
                 )
               : navigate({
                   to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
                   params: { country: row.country } as any,
-                  search: { countryTab: "trips" } as any,
+                  search: { countryTab: "trips", view } as any,
                 }),
           );
         }
@@ -1199,7 +1208,7 @@ function CountriesMap({
       cancelled = true;
       flagsOverlay?.setMap(null);
     };
-  }, [rows, navigate, metrics, showFlags, publicMode]);
+  }, [rows, navigate, metrics, showFlags, publicMode, view]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1283,7 +1292,7 @@ function CountriesData({
               <Link
                 to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
                 params={{ country: row.country } as any}
-                search={{ countryTab: "trips" } as any}
+                search={{ countryTab: "trips", view: "table" } as any}
                 className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl"
                 style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}
               >
@@ -1334,12 +1343,14 @@ function PassportView({
   profile,
   profileAvatarPhoto,
   countryRoute,
+  figureSettings,
   publicMode,
 }: {
   rows: CountryRow[];
   profile: any;
   profileAvatarPhoto: string | null;
   countryRoute: string;
+  figureSettings: CountryFigureSettings | null;
   publicMode: boolean;
 }) {
   const [spread, setSpread] = useState(0);
@@ -1403,14 +1414,14 @@ function PassportView({
               residenceCountry={residenceCountry}
             />
           ) : (
-            <PassportCountryCard row={orderedRows[leftIndex - 1]} onNavigate={(tab) => openCountry(orderedRows[leftIndex - 1]?.country ?? "", tab)} />
+            <PassportCountryCard row={orderedRows[leftIndex - 1]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[leftIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <PassportPage className="relative z-10">
           {rightIndex === 1 ? (
-            <PassportCountryCard row={orderedRows[0]} onNavigate={(tab) => openCountry(orderedRows[0]?.country ?? "", tab)} />
+            <PassportCountryCard row={orderedRows[0]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[0]?.country ?? "", tab)} />
           ) : (
-            <PassportCountryCard row={orderedRows[rightIndex - 1]} onNavigate={(tab) => openCountry(orderedRows[rightIndex - 1]?.country ?? "", tab)} />
+            <PassportCountryCard row={orderedRows[rightIndex - 1]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[rightIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <button
@@ -1513,14 +1524,16 @@ function PassportField({ label, value, wide = false }: { label: string; value: s
 
 function PassportCountryCard({
   row,
+  figureSettings,
   onNavigate,
 }: {
   row?: CountryRow;
+  figureSettings: CountryFigureSettings | null;
   onNavigate: (countryTab: "trips" | "cities" | "places") => void;
 }) {
   if (!row) return <div className="h-full" />;
   const image = flagUrl(row.country);
-  const figure = countryFigure(row.country, null);
+  const figure = countryFigure(row.country, figureSettings);
   return (
     <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-4 shadow-lg sm:p-5" style={{ transform: "rotate(-1deg)" }}>
       {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
