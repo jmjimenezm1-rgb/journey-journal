@@ -38,8 +38,14 @@ export const Route = createFileRoute("/_authenticated/countries/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    view:
+      search.view === "table" || search.view === "data" || search.view === "passport"
+        ? search.view
+        : "map",
+  }),
   ssr: false,
-  component: CountriesPage,
+  component: () => <CountriesPage initialView={Route.useSearch().view} />,
 });
 
 type CountryRow = {
@@ -67,8 +73,17 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) {
-  const [view, setView] = useState<"table" | "map" | "data" | "passport">("map");
+type CountriesOverviewView = "table" | "map" | "data" | "passport";
+
+export function CountriesPage({
+  publicMode = false,
+  initialView = "map",
+}: {
+  publicMode?: boolean;
+  initialView?: CountriesOverviewView;
+}) {
+  const [view, setView] = useState<CountriesOverviewView>(initialView);
+  useEffect(() => setView(initialView), [initialView]);
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const navigate = useNavigate();
@@ -339,7 +354,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     navigate({
       to: countryRoute as any,
       params: { country } as any,
-      search: { countryTab } as any,
+      search: { countryTab, view: view === "table" ? "table" : "map" } as any,
     });
   };
 

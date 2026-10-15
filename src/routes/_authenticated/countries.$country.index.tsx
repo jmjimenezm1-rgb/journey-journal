@@ -262,6 +262,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
     <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
       <Link
         to={(publicMode ? "/explore/countries" : "/countries") as any}
+        search={{ view } as any}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> {publicMode ? "Países públicos" : "Países visitados"}
