@@ -158,7 +158,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         await supabase
           .from("profiles")
           .select(
-            "birth_date,birth_city,residence_city,residence_country,country,avatar_url,created_at,residence_records",
+            "display_name,birth_date,birth_city,residence_city,residence_country,country,avatar_url,created_at,residence_records",
           )
           .eq("id", user.id)
           .maybeSingle()
