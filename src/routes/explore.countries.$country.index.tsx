@@ -9,6 +9,7 @@ export const Route = createFileRoute("/explore/countries/$country/")({
         : search.countryTab === "places"
           ? "places"
           : "trips",
+    view: search.view === "table" ? "table" : "map",
   }),
   ssr: false,
   component: () => <CountryDetail publicMode />,
