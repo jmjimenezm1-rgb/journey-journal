@@ -485,7 +485,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         </div>
       ) : view === "map" ? (
         <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} publicMode={publicMode} />
-      ) : (
+      ) : view === "data" ? (
         <CountriesData
           rows={rows}
           metrics={metrics}
@@ -494,7 +494,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           publicMode={publicMode}
           figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1451,18 +1451,20 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
     <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-5 shadow-lg" style={{ transform: "rotate(-1deg)" }}>
       {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
       <span className="absolute inset-0 bg-white/45" />
-      <div className="relative z-10 flex items-start justify-between gap-3">
-        <div>
+      <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="order-2 sm:order-1">
           <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">País</p>
           <h3 className="font-display text-2xl font-bold text-ink">{row.country}</h3>
         </div>
-        {row.status === "visited" ? (
-          <img src={visitedStamp} alt="Visitado" className="w-36 rotate-[-8deg] mix-blend-multiply" />
-        ) : (
-          <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase text-white" style={{ backgroundColor: statusColor(row.status) }}>
-            {row.status === "ongoing" ? "En curso" : "Planificado"}
-          </span>
-        )}
+        <div className="order-1 self-start sm:order-2 sm:ml-auto">
+          {row.status === "visited" ? (
+            <img src={visitedStamp} alt="Visitado" className="w-24 rotate-[-8deg] mix-blend-multiply sm:w-36" />
+          ) : (
+            <span className="rounded-full px-2 py-1 text-[9px] font-semibold uppercase text-white sm:text-[10px]" style={{ backgroundColor: statusColor(row.status) }}>
+              {row.status === "ongoing" ? "En curso" : "Planificado"}
+            </span>
+          )}
+        </div>
       </div>
       <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 text-sm text-ink/80">
         <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
@@ -1473,7 +1475,7 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
       </div>
       <div className="relative z-10 grid grid-cols-2 gap-3 border-t border-ink/15 pt-3 text-xs text-ink/75">
         <PassportStat label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
-        <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} />
+        {row.lastVisit ? <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
       </div>
       <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-8">
         <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
