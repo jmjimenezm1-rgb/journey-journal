@@ -22,7 +22,6 @@ import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
-import passportBackground from "@/assets/pasaporte.png";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -52,6 +51,8 @@ type CountryRow = {
   livedYears: number;
   km: number;
   days: number;
+  firstVisit: string | null;
+  lastVisit: string | null;
   lat: number | null;
   lng: number | null;
   status: "visited" | "planned" | "ongoing";
@@ -110,7 +111,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       } = await supabase.auth.getUser();
       let query = supabase
         .from("trips")
-        .select("id,name,countries,start_date,veces_visitado,km_avion,status");
+        .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
         if (!user) return [];
@@ -198,6 +199,8 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         planned: boolean;
         ongoing: boolean;
         days: number;
+        firstVisit: string | null;
+        lastVisit: string | null;
       }
     >();
     const get = (c: string) => {
@@ -214,6 +217,8 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           planned: false,
           ongoing: false,
           days: 0,
+          firstVisit: null,
+          lastVisit: null,
         });
       return map.get(key)!;
     };
@@ -229,6 +234,9 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         e.ongoing ||= t.status === "ongoing";
         e.km += Number(t.km_avion ?? 0);
         if (t.start_date) e.years.add(String(new Date(t.start_date).getFullYear()));
+        if (t.start_date && (!e.firstVisit || t.start_date < e.firstVisit)) e.firstVisit = t.start_date;
+        const tripEnd = t.end_date || t.start_date;
+        if (tripEnd && (!e.lastVisit || tripEnd > e.lastVisit)) e.lastVisit = tripEnd;
       }
     }
     for (const c of (cities ?? []) as any[]) {
@@ -266,6 +274,8 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
           days: publicMode ? e.days : (dayMap.get(country) ?? 0),
+          firstVisit: e.firstVisit,
+          lastVisit: e.lastVisit,
           lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
           lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
           status: (e.ongoing
@@ -1308,9 +1318,17 @@ function PassportView({
     <section className="relative mx-auto w-full max-w-7xl overflow-hidden rounded-[2rem] bg-[#201811] p-2 shadow-2xl sm:p-4">
       <div
         className="relative grid min-h-[min(70vh,720px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-5"
-        style={{ backgroundImage: `url(${passportBackground})`, backgroundSize: "cover", backgroundPosition: "center" }}
       >
-        <div className="pointer-events-none absolute inset-0 bg-[#f4ecd8]/35" />
+        <div className="pointer-events-none absolute bottom-3 left-1/2 top-3 z-20 hidden -translate-x-1/2 sm:block">
+          <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 rounded-full bg-[#704728]" />
+          <div className="absolute inset-y-0 left-1/2 -translate-x-[7px] border-l-2 border-dashed border-[#704728]/65" />
+          <div className="absolute inset-y-0 left-1/2 translate-x-[5px] border-l-2 border-dashed border-[#704728]/65" />
+        </div>
+        <div className="pointer-events-none absolute left-3 right-3 top-1/2 z-20 h-8 -translate-y-1/2 sm:hidden">
+          <div className="absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[#704728]" />
+          <div className="absolute left-0 right-0 top-1/2 -translate-y-[9px] border-t-2 border-dashed border-[#704728]/65" />
+          <div className="absolute left-0 right-0 top-1/2 translate-y-[6px] border-t-2 border-dashed border-[#704728]/65" />
+        </div>
         <PassportPage className="relative z-10">
           {leftIndex === 0 ? (
             <PassportIdentity
@@ -1330,10 +1348,7 @@ function PassportView({
         </PassportPage>
         <PassportPage className="relative z-10">
           {rightIndex === 1 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-4 text-center text-ink/70">
-              <BookOpen className="h-12 w-12 opacity-40" />
-              <p className="max-w-xs font-display text-xl">Tus países, sellos y recuerdos de viaje</p>
-            </div>
+            <PassportCountryCard row={orderedRows[0]} />
           ) : (
             <PassportCountryCard row={orderedRows[rightIndex - 1]} />
           )}
@@ -1442,7 +1457,7 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
           <h3 className="font-display text-2xl font-bold text-ink">{row.country}</h3>
         </div>
         {row.status === "visited" ? (
-          <img src={visitedStamp} alt="Visitado" className="w-24 rotate-[-8deg] mix-blend-multiply" />
+          <img src={visitedStamp} alt="Visitado" className="w-36 rotate-[-8deg] mix-blend-multiply" />
         ) : (
           <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase text-white" style={{ backgroundColor: statusColor(row.status) }}>
             {row.status === "ongoing" ? "En curso" : "Planificado"}
@@ -1456,9 +1471,12 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
         <PassportStat label="Ciudades" value={row.cities.toLocaleString()} />
         <PassportStat label="Imprescindibles" value={row.essentialPlaces.toLocaleString()} />
       </div>
+      <div className="relative z-10 grid grid-cols-2 gap-3 border-t border-ink/15 pt-3 text-xs text-ink/75">
+        <PassportStat label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
+        <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} />
+      </div>
       <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-8">
         <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
-        <span className="text-5xl">{flagEmoji(row.country)}</span>
       </div>
     </div>
   );
@@ -1473,9 +1491,7 @@ function PassportStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function flagEmoji(country: string) {
-  const code = countryCode(country);
-  return code
-    ? String.fromCodePoint(...code.toUpperCase().split("").map((char) => 127397 + char.charCodeAt(0)))
-    : "🌍";
+function formatPassportDate(value: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("es-ES");
 }
