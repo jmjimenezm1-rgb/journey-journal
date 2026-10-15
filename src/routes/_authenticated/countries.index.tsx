@@ -52,6 +52,7 @@ type CountryRow = {
   livedYears: number;
   km: number;
   days: number;
+  topEssentialPlace: string | null;
   firstVisit: string | null;
   lastVisit: string | null;
   lat: number | null;
@@ -202,7 +203,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       } = await supabase.auth.getUser();
       let query = supabase
         .from("places")
-        .select("city_id,relevance")
+        .select("city_id,name,rating,relevance")
         .eq("relevance", "imprescindible");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
@@ -283,9 +284,17 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     }
     const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
     const essentialByCountry = new Map<string, number>();
+    const topEssentialByCountry = new Map<string, { name: string; rating: number }>();
     for (const place of (essentialPlaces ?? []) as any[]) {
       const country = cityCountryMap.get(place.city_id);
-      if (country) essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+      if (country) {
+        essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+        const rating = Number(place.rating ?? 0) || 0;
+        const current = topEssentialByCountry.get(country);
+        if (!current || rating > current.rating) {
+          topEssentialByCountry.set(country, { name: String(place.name ?? ""), rating });
+        }
+      }
     }
     const dayMap = countryDaysMap(
       ((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })),
@@ -299,6 +308,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           visits: e.visits,
           cities: e.cities,
           essentialPlaces: essentialByCountry.get(country) ?? 0,
+          topEssentialPlace: topEssentialByCountry.get(country)?.name || null,
           years: yearsRange(e.years),
           livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
@@ -384,6 +394,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           rows={rows}
           profile={profile as any}
           profileAvatarPhoto={profileAvatarPhoto ?? null}
+          countryRoute={countryRoute}
           publicMode={publicMode}
         />
       ) : view !== "table" ? (
@@ -1320,14 +1331,24 @@ function PassportView({
   rows,
   profile,
   profileAvatarPhoto,
+  countryRoute,
   publicMode,
 }: {
   rows: CountryRow[];
   profile: any;
   profileAvatarPhoto: string | null;
+  countryRoute: string;
   publicMode: boolean;
 }) {
   const [spread, setSpread] = useState(0);
+  const navigate = useNavigate();
+  const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {
+    navigate({
+      to: countryRoute as any,
+      params: { country } as any,
+      search: { countryTab, view: "table" } as any,
+    });
+  };
   const orderedRows = useMemo(
     () => [...rows].sort((a, b) => b.visits - a.visits || a.country.localeCompare(b.country)),
     [rows],
@@ -1353,7 +1374,7 @@ function PassportView({
   return (
     <section className="relative mx-auto w-full max-w-7xl overflow-hidden rounded-[2rem] bg-[#201811] p-2 shadow-2xl sm:p-4">
       <div
-        className="relative grid min-h-[min(70vh,720px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-5"
+        className="relative grid min-h-[min(60vh,620px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-4"
       >
         <div className="pointer-events-none absolute bottom-3 left-1/2 top-3 z-20 hidden -translate-x-1/2 sm:block">
           <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 rounded-full bg-[#704728]" />
@@ -1380,14 +1401,14 @@ function PassportView({
               residenceCountry={residenceCountry}
             />
           ) : (
-            <PassportCountryCard row={orderedRows[leftIndex - 1]} />
+            <PassportCountryCard row={orderedRows[leftIndex - 1]} onNavigate={(tab) => openCountry(orderedRows[leftIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <PassportPage className="relative z-10">
           {rightIndex === 1 ? (
-            <PassportCountryCard row={orderedRows[0]} />
+            <PassportCountryCard row={orderedRows[0]} onNavigate={(tab) => openCountry(orderedRows[0]?.country ?? "", tab)} />
           ) : (
-            <PassportCountryCard row={orderedRows[rightIndex - 1]} />
+            <PassportCountryCard row={orderedRows[rightIndex - 1]} onNavigate={(tab) => openCountry(orderedRows[rightIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <button
@@ -1418,7 +1439,7 @@ function PassportView({
 
 function PassportPage({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`min-h-[310px] overflow-hidden rounded-xl border border-[#c6b58e]/70 bg-[#fffaf0]/75 p-4 shadow-inner sm:min-h-[min(62vh,650px)] sm:p-7 ${className}`}>
+    <div className={`min-h-[310px] overflow-hidden rounded-xl border border-[#c6b58e]/70 bg-[#fffaf0]/75 p-4 shadow-inner sm:min-h-[min(54vh,560px)] sm:p-5 ${className}`}>
       {children}
     </div>
   );
@@ -1439,15 +1460,15 @@ function PassportIdentity({
   const formatDate = (value: string | null | undefined) =>
     value ? new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : "—";
   return (
-    <div className="flex h-full flex-col gap-4 text-ink">
-      <div className="flex items-center justify-between border-b border-ink/20 pb-3">
+    <div className="flex h-full flex-col gap-3 text-ink sm:gap-3">
+      <div className="flex items-center justify-between border-b border-ink/20 pb-2 sm:pb-3">
         <div>
           <p className="text-[10px] uppercase tracking-[0.3em] text-ink/60">Pasaporte</p>
           <h2 className="font-display text-2xl font-bold">Travesías</h2>
         </div>
         <span className="text-3xl">🌍</span>
       </div>
-      <div className="grid flex-1 gap-5 sm:grid-cols-[150px_1fr]">
+      <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
           {publicMode ? (
             <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
@@ -1464,7 +1485,7 @@ function PassportIdentity({
             <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
           )}
         </div>
-        <div className="grid content-start gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           <PassportField label="Nombre" value={profileName} wide />
           <PassportField label="Nacionalidad" value={publicMode ? "Española" : profile?.country || "—"} />
           <PassportField label="Fecha de nacimiento" value={formatDate(birthDate)} />
@@ -1481,19 +1502,25 @@ function PassportIdentity({
 
 function PassportField({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
       <p className="text-[9px] uppercase tracking-[0.14em] text-ink/50">{label}</p>
-      <p className="border-b border-ink/15 pb-1 font-medium">{value}</p>
+      <p className="break-words border-b border-ink/15 pb-1 text-[13px] font-medium leading-tight sm:text-sm">{value}</p>
     </div>
   );
 }
 
-function PassportCountryCard({ row }: { row?: CountryRow }) {
+function PassportCountryCard({
+  row,
+  onNavigate,
+}: {
+  row?: CountryRow;
+  onNavigate: (countryTab: "trips" | "cities" | "places") => void;
+}) {
   if (!row) return <div className="h-full" />;
   const image = flagUrl(row.country);
   const figure = countryFigure(row.country, null);
   return (
-    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-5 shadow-lg" style={{ transform: "rotate(-1deg)" }}>
+    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-4 shadow-lg sm:p-5" style={{ transform: "rotate(-1deg)" }}>
       {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
       <span className="absolute inset-0 bg-white/45" />
       <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
@@ -1511,30 +1538,64 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
           )}
         </div>
       </div>
-      <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 text-sm text-ink/80">
+      <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 text-sm text-ink/80 sm:mt-4 sm:gap-3">
         <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
         <PassportStat label="Años vividos" value={row.livedYears.toFixed(1)} />
-        <PassportStat label="Viajes" value={row.trips.toLocaleString()} />
-        <PassportStat label="Ciudades" value={row.cities.toLocaleString()} />
-        <PassportStat label="Imprescindibles" value={row.essentialPlaces.toLocaleString()} />
+        <PassportStat
+          label="Viajes"
+          value={row.trips.toLocaleString()}
+          onClick={() => onNavigate("trips")}
+        />
+        <PassportStat
+          label="Ciudades"
+          value={row.cities.toLocaleString()}
+          onClick={() => onNavigate("cities")}
+        />
+        <PassportStat
+          className="col-span-2"
+          label="Lugares imprescindibles"
+          value={row.essentialPlaces.toLocaleString()}
+          detail={row.topEssentialPlace || undefined}
+          onClick={() => onNavigate("places")}
+        />
       </div>
-      <div className="relative z-10 grid grid-cols-2 gap-3 border-t border-ink/15 pt-3 text-xs text-ink/75">
+      <div className="relative z-10 grid grid-cols-2 gap-2 border-t border-ink/15 pt-2 text-xs text-ink/75 sm:gap-3 sm:pt-3">
         <PassportStat label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
         {row.lastVisit ? <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
       </div>
-      <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-8">
+      <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-4 sm:pt-6">
         <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
       </div>
     </div>
   );
 }
 
-function PassportStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-ink/15 bg-white/35 p-2">
-      <p className="text-[9px] uppercase tracking-wide text-ink/55">{label}</p>
-      <p className="font-display text-lg font-bold text-ink">{value}</p>
-    </div>
+function PassportStat({
+  label,
+  value,
+  detail,
+  className = "",
+  onClick,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  className?: string;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <p className="text-[8px] uppercase tracking-wide text-ink/55 sm:text-[9px]">{label}</p>
+      <p className="break-words font-display text-base font-bold text-ink sm:text-lg">{value}</p>
+      {detail ? <p className="truncate text-[10px] font-medium text-ink/70 sm:text-xs">{detail}</p> : null}
+    </>
+  );
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`rounded-lg border border-ink/15 bg-white/35 p-1.5 text-left transition hover:bg-white/60 sm:p-2 ${className}`}>
+      {content}
+    </button>
+  ) : (
+    <div className={`rounded-lg border border-ink/15 bg-white/35 p-1.5 sm:p-2 ${className}`}>{content}</div>
   );
 }
 
