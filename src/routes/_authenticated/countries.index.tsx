@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import {
@@ -10,6 +10,10 @@ import {
   MapPin,
   Plane,
   LayoutDashboard,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  UserRound,
   Landmark,
   Maximize2,
   Minimize2,
@@ -18,6 +22,7 @@ import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
+import passportBackground from "@/assets/pasaporte.png";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -60,7 +65,7 @@ const normCountry = (value?: string | null) =>
     .replace(/[\u0300-\u036f]/g, "");
 
 export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) {
-  const [view, setView] = useState<"table" | "map" | "data">("map");
+  const [view, setView] = useState<"table" | "map" | "data" | "passport">("map");
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const navigate = useNavigate();
@@ -151,7 +156,9 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       return (
         await supabase
           .from("profiles")
-          .select("birth_date,birth_city,residence_city,residence_country,residence_records")
+          .select(
+            "birth_date,birth_city,residence_city,residence_country,country,avatar_url,created_at,residence_records",
+          )
           .eq("id", user.id)
           .maybeSingle()
       ).data as ProfileLite | null;
@@ -321,10 +328,21 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
             onClick={() => setView("data")}
             className={view === "data" ? "bg-secondary text-foreground" : ""}
           />
+          <IconAction
+            icon={BookOpen}
+            label="Pasaporte"
+            labelFrom="lg"
+            variant="ghost"
+            active={view === "passport"}
+            onClick={() => setView("passport")}
+            className={view === "passport" ? "bg-secondary text-foreground" : ""}
+          />
         </div>
       </header>
 
-      {view !== "table" ? (
+      {view === "passport" ? (
+        <PassportView rows={rows} profile={profile as any} publicMode={publicMode} />
+      ) : view !== "table" ? (
         <MetricToggle
           metrics={metrics}
           showFlags={showFlags}
@@ -719,8 +737,12 @@ function metricLabel(metric: DisplayMetric) {
 }
 
 function flagUrl(country: string) {
-  const code = COUNTRY_CODES[normCountry(country).replace(/\s+/g, "")] ?? "";
+  const code = countryCode(country);
   return code ? `https://flagcdn.com/w160/${code}.png` : null;
+}
+
+function countryCode(country: string) {
+  return COUNTRY_CODES[normCountry(country).replace(/\s+/g, "")] ?? "";
 }
 
 function statusColor(status: CountryRow["status"]) {
@@ -1248,4 +1270,212 @@ function CountriesData({
         })}
     </div>
   );
+}
+
+function PassportView({
+  rows,
+  profile,
+  publicMode,
+}: {
+  rows: CountryRow[];
+  profile: any;
+  publicMode: boolean;
+}) {
+  const [spread, setSpread] = useState(0);
+  const orderedRows = useMemo(
+    () => [...rows].sort((a, b) => b.visits - a.visits || a.country.localeCompare(b.country)),
+    [rows],
+  );
+  const totalSpreads = Math.max(1, Math.ceil((orderedRows.length + 1) / 2));
+  const currentSpread = Math.min(spread, totalSpreads - 1);
+  const leftIndex = currentSpread * 2;
+  const rightIndex = leftIndex + 1;
+  const birthDate = publicMode ? "2026-10-12" : profile?.birth_date;
+  const issueDate = publicMode ? "2026-10-12" : profile?.created_at;
+  const expiryDate = issueDate
+    ? new Date(new Date(issueDate).setFullYear(new Date(issueDate).getFullYear() + 10))
+    : null;
+  const profileName = publicMode ? "Juan Viajero" : profile?.display_name || "Viajero";
+  const birthCity = publicMode ? "La Rambla" : profile?.birth_city || "—";
+  const residenceCity = publicMode
+    ? "La Rambla"
+    : profile?.residence_city || profile?.birth_city || "—";
+  const residenceCountry = publicMode
+    ? "España"
+    : profile?.residence_country || profile?.country || "—";
+
+  return (
+    <section className="relative mx-auto w-full max-w-7xl overflow-hidden rounded-[2rem] bg-[#201811] p-2 shadow-2xl sm:p-4">
+      <div
+        className="relative grid min-h-[min(70vh,720px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-5"
+        style={{ backgroundImage: `url(${passportBackground})`, backgroundSize: "cover", backgroundPosition: "center" }}
+      >
+        <div className="pointer-events-none absolute inset-0 bg-[#f4ecd8]/35" />
+        <PassportPage className="relative z-10">
+          {leftIndex === 0 ? (
+            <PassportIdentity
+              publicMode={publicMode}
+              profile={profile}
+              profileName={profileName}
+              birthDate={birthDate}
+              issueDate={issueDate}
+              expiryDate={expiryDate}
+              birthCity={birthCity}
+              residenceCity={residenceCity}
+              residenceCountry={residenceCountry}
+            />
+          ) : (
+            <PassportCountryCard row={orderedRows[leftIndex - 1]} />
+          )}
+        </PassportPage>
+        <PassportPage className="relative z-10">
+          {rightIndex === 1 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-4 text-center text-ink/70">
+              <BookOpen className="h-12 w-12 opacity-40" />
+              <p className="max-w-xs font-display text-xl">Tus países, sellos y recuerdos de viaje</p>
+            </div>
+          ) : (
+            <PassportCountryCard row={orderedRows[rightIndex - 1]} />
+          )}
+        </PassportPage>
+        <button
+          type="button"
+          aria-label="Página anterior"
+          disabled={currentSpread === 0}
+          onClick={() => setSpread((value) => Math.max(0, value - 1))}
+          className="absolute left-4 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-md transition hover:bg-white disabled:pointer-events-none disabled:opacity-20"
+        >
+          <ChevronLeft className="h-6 w-6" />
+        </button>
+        <button
+          type="button"
+          aria-label="Página siguiente"
+          disabled={currentSpread >= totalSpreads - 1}
+          onClick={() => setSpread((value) => Math.min(totalSpreads - 1, value + 1))}
+          className="absolute right-4 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-md transition hover:bg-white disabled:pointer-events-none disabled:opacity-20"
+        >
+          <ChevronRight className="h-6 w-6" />
+        </button>
+      </div>
+      <p className="mt-2 text-center text-xs text-white/70">
+        Página {currentSpread + 1} de {totalSpreads}
+      </p>
+    </section>
+  );
+}
+
+function PassportPage({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`min-h-[310px] overflow-hidden rounded-xl border border-[#c6b58e]/70 bg-[#fffaf0]/75 p-4 shadow-inner sm:min-h-[min(62vh,650px)] sm:p-7 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function PassportIdentity({
+  publicMode,
+  profile,
+  profileName,
+  birthDate,
+  issueDate,
+  expiryDate,
+  birthCity,
+  residenceCity,
+  residenceCountry,
+}: any) {
+  const formatDate = (value: string | null | undefined) =>
+    value ? new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  return (
+    <div className="flex h-full flex-col gap-4 text-ink">
+      <div className="flex items-center justify-between border-b border-ink/20 pb-3">
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-ink/60">Pasaporte</p>
+          <h2 className="font-display text-2xl font-bold">Travesías</h2>
+        </div>
+        <span className="text-3xl">🌍</span>
+      </div>
+      <div className="grid flex-1 gap-5 sm:grid-cols-[150px_1fr]">
+        <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
+          {publicMode ? (
+            <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
+          ) : profile?.avatar_url ? (
+            <img src={profile.avatar_url} alt="Foto del viajero" className="h-full w-full object-cover" />
+          ) : (
+            <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
+          )}
+        </div>
+        <div className="grid content-start gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <PassportField label="Nombre" value={profileName} wide />
+          <PassportField label="Nacionalidad" value={publicMode ? "Española" : profile?.country || "—"} />
+          <PassportField label="Fecha de nacimiento" value={formatDate(birthDate)} />
+          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? "España" : profile?.country || "—"}`} />
+          <PassportField label="Residencia" value={`${residenceCity}, ${residenceCountry}`} />
+          <PassportField label="Expedición" value={formatDate(issueDate)} />
+          <PassportField label="Caducidad" value={formatDate(expiryDate?.toISOString())} />
+        </div>
+      </div>
+      <p className="text-right text-[10px] uppercase tracking-[0.18em] text-ink/45">Documento de viajero</p>
+    </div>
+  );
+}
+
+function PassportField({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
+  return (
+    <div className={wide ? "sm:col-span-2" : ""}>
+      <p className="text-[9px] uppercase tracking-[0.14em] text-ink/50">{label}</p>
+      <p className="border-b border-ink/15 pb-1 font-medium">{value}</p>
+    </div>
+  );
+}
+
+function PassportCountryCard({ row }: { row?: CountryRow }) {
+  if (!row) return <div className="h-full" />;
+  const image = flagUrl(row.country);
+  const figure = countryFigure(row.country, null);
+  return (
+    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-5 shadow-lg" style={{ transform: "rotate(-1deg)" }}>
+      {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
+      <span className="absolute inset-0 bg-white/45" />
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-ink/60">País</p>
+          <h3 className="font-display text-2xl font-bold text-ink">{row.country}</h3>
+        </div>
+        {row.status === "visited" ? (
+          <img src={visitedStamp} alt="Visitado" className="w-24 rotate-[-8deg] mix-blend-multiply" />
+        ) : (
+          <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase text-white" style={{ backgroundColor: statusColor(row.status) }}>
+            {row.status === "ongoing" ? "En curso" : "Planificado"}
+          </span>
+        )}
+      </div>
+      <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 text-sm text-ink/80">
+        <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
+        <PassportStat label="Años vividos" value={row.livedYears.toFixed(1)} />
+        <PassportStat label="Viajes" value={row.trips.toLocaleString()} />
+        <PassportStat label="Ciudades" value={row.cities.toLocaleString()} />
+        <PassportStat label="Imprescindibles" value={row.essentialPlaces.toLocaleString()} />
+      </div>
+      <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-8">
+        <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
+        <span className="text-5xl">{flagEmoji(row.country)}</span>
+      </div>
+    </div>
+  );
+}
+
+function PassportStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-ink/15 bg-white/35 p-2">
+      <p className="text-[9px] uppercase tracking-wide text-ink/55">{label}</p>
+      <p className="font-display text-lg font-bold text-ink">{value}</p>
+    </div>
+  );
+}
+
+function flagEmoji(country: string) {
+  const code = countryCode(country);
+  return code
+    ? String.fromCodePoint(...code.toUpperCase().split("").map((char) => 127397 + char.charCodeAt(0)))
+    : "🌍";
 }

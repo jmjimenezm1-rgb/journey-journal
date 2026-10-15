@@ -42,6 +42,7 @@ export const Route = createFileRoute("/_authenticated/countries/$country/")({
   validateSearch: (s: Record<string, unknown>) => ({
     countryTab:
       s.countryTab === "cities" ? "cities" : s.countryTab === "places" ? "places" : "trips",
+    view: s.view === "table" ? "table" : "map",
   }),
   component: CountryDetail,
 });
@@ -68,11 +69,12 @@ type CountryPlace = {
 
 export function CountryDetail({ publicMode = false }: { publicMode?: boolean } = {}) {
   const { country = "" } = useParams({ strict: false }) as { country?: string };
-  const { countryTab = "trips" } = useSearch({ strict: false }) as {
+  const { countryTab = "trips", view: searchView = "map" } = useSearch({ strict: false }) as {
     countryTab?: "trips" | "cities" | "places";
+    view?: "table" | "map";
   };
   const navigate = useNavigate();
-  const [view, setView] = useState<"table" | "map">("table");
+  const view = searchView;
 
   const { data: cities } = useQuery({
     queryKey: ["country-cities", country, publicMode],
@@ -240,11 +242,19 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   });
 
   const setCountryTab = (next: "trips" | "cities" | "places") => {
-    if (next === "places") setView("table");
     navigate({
       to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
       params: { country } as any,
-      search: { countryTab: next } as any,
+      search: { countryTab: next, view } as any,
+    });
+  };
+
+  const setCountryView = (next: "table" | "map") => {
+    navigate({
+      to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
+      params: { country } as any,
+      search: { countryTab, view: next } as any,
+      replace: true,
     });
   };
 
@@ -271,7 +281,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
             labelFrom="lg"
             variant="ghost"
             active={view === "table"}
-            onClick={() => setView("table")}
+            onClick={() => setCountryView("table")}
             className={view === "table" ? "bg-secondary text-foreground" : ""}
           />
           <IconAction
@@ -280,7 +290,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
             labelFrom="lg"
             variant="ghost"
             active={view === "map"}
-            onClick={() => setView("map")}
+            onClick={() => setCountryView("map")}
             className={view === "map" ? "bg-secondary text-foreground" : ""}
           />
         </div>
