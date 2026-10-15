@@ -52,7 +52,7 @@ type CountryRow = {
   livedYears: number;
   km: number;
   days: number;
-  topEssentialPlace: string | null;
+  topEssentialPlaces: string[];
   firstVisit: string | null;
   lastVisit: string | null;
   lat: number | null;
@@ -284,16 +284,16 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     }
     const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
     const essentialByCountry = new Map<string, number>();
-    const topEssentialByCountry = new Map<string, { name: string; rating: number }>();
+    const topEssentialByCountry = new Map<string, Array<{ name: string; rating: number }>>();
     for (const place of (essentialPlaces ?? []) as any[]) {
       const country = cityCountryMap.get(place.city_id);
       if (country) {
         essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
         const rating = Number(place.rating ?? 0) || 0;
-        const current = topEssentialByCountry.get(country);
-        if (!current || rating > current.rating) {
-          topEssentialByCountry.set(country, { name: String(place.name ?? ""), rating });
-        }
+        const current = topEssentialByCountry.get(country) ?? [];
+        current.push({ name: String(place.name ?? ""), rating });
+        current.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "es"));
+        topEssentialByCountry.set(country, current.slice(0, 3));
       }
     }
     const dayMap = countryDaysMap(
@@ -308,7 +308,9 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           visits: e.visits,
           cities: e.cities,
           essentialPlaces: essentialByCountry.get(country) ?? 0,
-          topEssentialPlace: topEssentialByCountry.get(country)?.name || null,
+          topEssentialPlaces: (topEssentialByCountry.get(country) ?? [])
+            .map((place) => place.name)
+            .filter(Boolean),
           years: yearsRange(e.years),
           livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
@@ -1555,13 +1557,13 @@ function PassportCountryCard({
           className="col-span-2"
           label="Lugares imprescindibles"
           value={row.essentialPlaces.toLocaleString()}
-          detail={row.topEssentialPlace || undefined}
+          detail={row.topEssentialPlaces.length ? row.topEssentialPlaces.join(" · ") : undefined}
           onClick={() => onNavigate("places")}
         />
       </div>
       <div className="relative z-10 grid grid-cols-2 gap-2 border-t border-ink/15 pt-2 text-xs text-ink/75 sm:gap-3 sm:pt-3">
-        <PassportStat label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
-        {row.lastVisit ? <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
+        <PassportStat compact label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
+        {row.lastVisit ? <PassportStat compact label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
       </div>
       <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-4 sm:pt-6">
         <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
@@ -1575,18 +1577,20 @@ function PassportStat({
   value,
   detail,
   className = "",
+  compact = false,
   onClick,
 }: {
   label: string;
   value: string;
   detail?: string;
   className?: string;
+  compact?: boolean;
   onClick?: () => void;
 }) {
   const content = (
     <>
       <p className="text-[8px] uppercase tracking-wide text-ink/55 sm:text-[9px]">{label}</p>
-      <p className="break-words font-display text-base font-bold text-ink sm:text-lg">{value}</p>
+      <p className={`whitespace-nowrap font-display text-base text-ink sm:text-lg ${compact ? "font-normal text-[11px] sm:font-bold sm:text-lg" : "font-bold"}`}>{value}</p>
       {detail ? <p className="truncate text-[10px] font-medium text-ink/70 sm:text-xs">{detail}</p> : null}
     </>
   );
