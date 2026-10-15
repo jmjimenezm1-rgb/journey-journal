@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
+import { HeicImage } from "@/components/HeicImage";
 import {
   Table2,
   Map as MapIcon,
@@ -163,6 +164,34 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           .eq("id", user.id)
           .maybeSingle()
       ).data as ProfileLite | null;
+    },
+  });
+  const { data: profileAvatarPhoto } = useQuery({
+    queryKey: ["passport-avatar-photo", (profile as any)?.avatar_url],
+    enabled: !publicMode && Boolean((profile as any)?.avatar_url),
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const avatarUrl = (profile as any)?.avatar_url as string | undefined;
+      if (!user || !avatarUrl) return null;
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("photos")
+          .select("storage_path")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        const match = (data ?? []).find(
+          (photo) =>
+            supabase.storage.from("travel-photos").getPublicUrl(photo.storage_path).data.publicUrl ===
+            avatarUrl,
+        );
+        if (match) return match.storage_path;
+        if ((data ?? []).length < 1000) break;
+      }
+      return null;
     },
   });
   const { data: essentialPlaces } = useQuery({
@@ -351,7 +380,12 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       </header>
 
       {view === "passport" ? (
-        <PassportView rows={rows} profile={profile as any} publicMode={publicMode} />
+        <PassportView
+          rows={rows}
+          profile={profile as any}
+          profileAvatarPhoto={profileAvatarPhoto ?? null}
+          publicMode={publicMode}
+        />
       ) : view !== "table" ? (
         <MetricToggle
           metrics={metrics}
@@ -1285,10 +1319,12 @@ function CountriesData({
 function PassportView({
   rows,
   profile,
+  profileAvatarPhoto,
   publicMode,
 }: {
   rows: CountryRow[];
   profile: any;
+  profileAvatarPhoto: string | null;
   publicMode: boolean;
 }) {
   const [spread, setSpread] = useState(0);
@@ -1334,6 +1370,7 @@ function PassportView({
             <PassportIdentity
               publicMode={publicMode}
               profile={profile}
+              profileAvatarPhoto={profileAvatarPhoto}
               profileName={profileName}
               birthDate={birthDate}
               issueDate={issueDate}
@@ -1390,6 +1427,7 @@ function PassportPage({ children, className = "" }: { children: ReactNode; class
 function PassportIdentity({
   publicMode,
   profile,
+  profileAvatarPhoto,
   profileName,
   birthDate,
   issueDate,
@@ -1413,6 +1451,13 @@ function PassportIdentity({
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
           {publicMode ? (
             <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
+          ) : profileAvatarPhoto ? (
+            <HeicImage
+              storagePath={profileAvatarPhoto}
+              alt="Foto del viajero"
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
           ) : profile?.avatar_url ? (
             <img src={profile.avatar_url} alt="Foto del viajero" className="h-full w-full object-cover" />
           ) : (
