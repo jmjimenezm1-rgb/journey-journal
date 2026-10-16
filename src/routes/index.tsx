@@ -12,6 +12,7 @@ import {
   Minimize2,
   X,
   Satellite,
+  MessageCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
@@ -21,6 +22,9 @@ import bgMap from "@/assets/paises.jpg";
 import bgGallery from "@/assets/fotografias.jpg";
 import bgRoutes from "@/assets/rutas.jpg";
 import bgPlaces from "@/assets/lugares.jpg";
+import bgPassport from "@/assets/pasaporte.png";
+import bgSatellite from "@/assets/satelite.png";
+import bgComments from "@/assets/comentarios.png";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -236,7 +240,7 @@ function Index() {
           45%, 55% { background-color: var(--primary); color: var(--primary-foreground); }
         }
       `}</style>
-      <SiteHeader brand="Travesías" showComments />
+      <SiteHeader brand="Travesías" showComments showPassport />
       <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
         <img
           src={heroImg}
@@ -553,11 +557,34 @@ function Index() {
               desc: "Organiza miles de fotos por viaje, ciudad o categoría.",
               to: "/explore/gallery" as const,
             },
+            {
+              icon: Satellite,
+              bg: bgSatellite,
+              title: "Desde el satélite",
+              desc: "Tus próximos destinos vistos desde el espacio.",
+              to: "/world" as const,
+            },
+            {
+              icon: BookOpen,
+              bg: bgPassport,
+              title: "Nuestro pasaporte",
+              desc: "Accede a tu pasaporte de viajes.",
+              to: "/explore/countries" as const,
+              search: { view: "passport" } as any,
+            },
+            {
+              icon: MessageCircle,
+              bg: bgComments,
+              title: "Tus comentarios",
+              desc: "Deja tus comentarios en nuestra comunidad.",
+              to: "/comments" as const,
+            },
             // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
           ].map((f, index) => (
             <Link
               key={f.title}
               to={f.to}
+              search={(f as any).search}
               className={`group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm aspect-[16/9] lg:col-span-2 ${index === 3 ? "lg:col-start-2" : ""}`}
             >
               {/* Imagen de fondo que ocupa toda la tarjeta */}
