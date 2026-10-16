@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, MessageCircle } from "lucide-react";
+import { BookOpen, Compass, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/BackButton";
 
@@ -7,12 +7,14 @@ export function SiteHeader({
   showBack = true,
   brand = "Travesías",
   showComments = false,
+  showPassport = false,
   backClassName,
   brandClassName,
 }: {
   showBack?: boolean;
   brand?: string;
   showComments?: boolean;
+  showPassport?: boolean;
   backClassName?: string;
   brandClassName?: string;
 }) {
@@ -44,6 +46,23 @@ export function SiteHeader({
               >
                 <MessageCircle className="h-4 w-4" />
                 <span className="hidden sm:inline">Deja tus comentarios</span>
+              </Link>
+            </Button>
+          )}
+          {showPassport && (
+            <Button
+              asChild
+              variant="ghost"
+              className="text-cream hover:bg-white/10 hover:text-cream"
+            >
+              <Link
+                to="/explore/countries"
+                search={{ view: "passport" } as any}
+                aria-label="Nuestro pasaporte"
+                title="Nuestro pasaporte"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span className="hidden sm:inline">Nuestro pasaporte</span>
               </Link>
             </Button>
           )}
