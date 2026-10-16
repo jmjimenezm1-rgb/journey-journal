@@ -23,6 +23,7 @@ import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
+import publicPassportTraveler from "@/assets/public-passport-traveler.jpg";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -1390,13 +1391,13 @@ function PassportView({
   const expiryDate = issueDate
     ? new Date(new Date(issueDate).setFullYear(new Date(issueDate).getFullYear() + 10))
     : null;
-  const profileName = publicMode ? "Juan Viajero" : profile?.display_name || "Viajero";
-  const birthCity = publicMode ? "La Rambla" : profile?.birth_city || "—";
+  const profileName = publicMode ? "Chiquita de Candelaria" : profile?.display_name || "Viajero";
+  const birthCity = publicMode ? "Bogotá" : profile?.birth_city || "—";
   const residenceCity = publicMode
-    ? "La Rambla"
+    ? "Bogotá"
     : profile?.residence_city || profile?.birth_city || "—";
   const residenceCountry = publicMode
-    ? "España"
+    ? "Colombia"
     : profile?.residence_country || profile?.country || "—";
 
   return (
@@ -1499,7 +1500,12 @@ function PassportIdentity({
       <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
           {publicMode ? (
-            <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
+            <img
+              src={publicPassportTraveler}
+              alt="Chiquita de Candelaria"
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
           ) : profileAvatarPhoto ? (
             <HeicImage
               storagePath={profileAvatarPhoto}
@@ -1515,9 +1521,9 @@ function PassportIdentity({
         </div>
         <div className="grid min-w-0 content-start gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           <PassportField label="Nombre" value={profileName} wide />
-          <PassportField label="Nacionalidad" value={publicMode ? "Española" : profile?.country || "—"} />
+          <PassportField label="Nacionalidad" value={publicMode ? "Colombiana" : profile?.country || "—"} />
           <PassportField label="Fecha de nacimiento" value={formatDate(birthDate)} />
-          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? "España" : profile?.country || "—"}`} />
+          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? "Colombia" : profile?.country || "—"}`} />
           <PassportField label="Residencia" value={`${residenceCity}, ${residenceCountry}`} />
           <PassportField label="Expedición" value={formatDate(issueDate)} />
           <PassportField label="Caducidad" value={formatDate(expiryDate?.toISOString())} />
