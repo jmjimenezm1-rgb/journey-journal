@@ -673,7 +673,7 @@ function MetricToggle({
           checked={metrics.has("lived")}
           onChange={() => onToggleMetric("lived")}
         />
-        Años vivido
+        Años/días vivido
       </label>
       <label className="inline-flex items-center gap-2">
         <input type="checkbox" checked={showFlags} onChange={onToggleFlags} />
@@ -814,6 +814,12 @@ function metricValue(row: CountryRow, metric: DisplayMetric) {
 
 function metricLabel(metric: DisplayMetric) {
   return metric === "visits" ? "visitas" : "años vivido";
+}
+
+function livedValue(row: CountryRow) {
+  return row.livedYears < 1
+    ? { label: "días vividos", value: `${Math.round(row.days)} días` }
+    : { label: "años vividos", value: `${Math.round(row.livedYears)} años` };
 }
 
 function flagUrl(country: string) {
@@ -1340,7 +1346,9 @@ function CountriesData({
                 <div className="relative z-10">
                   <h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>
                   {metrics.has("lived") ? (
-                    <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p>
+                    <p className="text-xs text-ink/75">
+                      {livedValue(row).value}
+                    </p>
                   ) : null}
                   <p className="mt-1 text-[11px] text-ink/65">
                     {row.cities} ciudades · {row.trips} viajes
@@ -1576,7 +1584,7 @@ function PassportCountryCard({
       </div>
       <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 text-sm text-ink/80 sm:mt-4 sm:gap-3">
         <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
-        <PassportStat label="Años vividos" value={row.livedYears.toFixed(1)} />
+        <PassportStat label={livedValue(row).label} value={livedValue(row).value} />
         <PassportStat
           label="Viajes"
           value={row.trips.toLocaleString()}
