@@ -8,19 +8,24 @@ import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authentic
 
 export const Route = createFileRoute("/explore/profile")({
   head: () => ({ meta: [{ title: "Diario de nuestros viajeros · Travesías" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    userId: typeof search.userId === "string" ? search.userId : undefined,
+  }),
   ssr: false,
   component: PublicProfilePage,
 });
 
 const PUBLIC_PAGE_SIZE = 1000;
 
-async function fetchAllPublicRows(table: string, select: string, publicVisibility = false) {
+async function fetchAllPublicRows(table: string, select: string, publicVisibility = false, userId?: string) {
   const rows: any[] = [];
   for (let offset = 0; ; offset += PUBLIC_PAGE_SIZE) {
     let query = (supabase.from(table as any) as any)
       .select(select)
       .range(offset, offset + PUBLIC_PAGE_SIZE - 1);
     if (publicVisibility) query = query.eq("visibility", "public");
+    if (userId) query = query.eq(table === "profiles" ? "id" : "user_id", userId);
+    if (table === "profiles" && userId) query = query.eq("public_profile", true);
     const { data, error } = await query;
     if (error) return { data: null, error };
     rows.push(...(data ?? []));
@@ -44,7 +49,7 @@ async function fetchPublicTripCityLinks(tripIds: string[]) {
   return { data: rows, error: null };
 }
 
-async function loadPublicDashboard() {
+async function loadPublicDashboard(userId?: string) {
   const publicKmFields = [
     "km_tren",
     "km_autobus",
@@ -56,34 +61,38 @@ async function loadPublicDashboard() {
   ] as const;
   const [cities, trips, places, restaurants, hotels, photos, instagram, profiles] =
     await Promise.all([
-      fetchAllPublicRows("cities", "id,user_id,name,country,dias,relevance", true),
+      fetchAllPublicRows("cities", "id,user_id,name,country,dias,relevance", true, userId),
       fetchAllPublicRows(
         "trips",
         "id,user_id,name,countries,veces_visitado,km_avion,relevance",
         true,
+        userId,
       ),
-      fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at", true),
-      fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating", true),
-      fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating", true),
-      supabase
+      fetchAllPublicRows("places", "id,name,city_id,relevance,rating,created_at", true, userId),
+      fetchAllPublicRows("restaurants", "id,name,city_id,relevance,rating", true, userId),
+      fetchAllPublicRows("hotels", "id,name,city_id,relevance,rating", true, userId),
+      (userId ? supabase.from("photos").select("id", { count: "exact", head: true }).eq("user_id", userId) : supabase
         .from("photos")
-        .select("id", { count: "exact", head: true })
-        .eq("visibility", "public"),
-      supabase
+        .select("id", { count: "exact", head: true })).eq("visibility", "public"),
+      (userId ? supabase.from("instagram_embeds").select("id", { count: "exact", head: true }).eq("user_id", userId) : supabase
         .from("instagram_embeds")
-        .select("id", { count: "exact", head: true })
-        .eq("visibility", "public"),
+        .select("id", { count: "exact", head: true })).eq("visibility", "public"),
       fetchAllPublicRows(
         "profiles",
         [
           "id",
+          "display_name",
+          "avatar_url",
           "birth_date",
           "birth_city",
           "residence_city",
           "residence_country",
           "residence_records",
           ...publicKmFields,
+          "public_profile",
         ].join(","),
+        false,
+        userId,
       ),
     ]);
   const firstError = [cities, trips, places, restaurants, hotels, photos, instagram, profiles].find(
@@ -181,9 +190,10 @@ async function loadPublicDashboard() {
 }
 
 function PublicProfilePage() {
+  const { userId } = Route.useSearch();
   const { data, isLoading, error } = useQuery({
-    queryKey: ["public-profile-dashboard"],
-    queryFn: loadPublicDashboard,
+    queryKey: ["public-profile-dashboard", userId],
+    queryFn: () => loadPublicDashboard(userId),
   });
   if (isLoading)
     return (
