@@ -257,7 +257,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase.from("home_media_settings") as any)
         .select(
-          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
+          "button_pulse,icon_menu_pulse,floating_back_enabled,floating_home_enabled,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
         )
         .eq("id", true)
         .maybeSingle();
@@ -270,6 +270,8 @@ function AdminPage() {
         return {
           button_pulse: false,
           icon_menu_pulse: false,
+          floating_back_enabled: false,
+          floating_home_enabled: false,
           welcome_button_label: "Mensaje de bienvenida",
           welcome_content_type: "home_media" as WelcomeContentType,
           welcome_content_id: null,
@@ -549,6 +551,22 @@ function AdminPage() {
       );
       queryClient.invalidateQueries({ queryKey: ["admin-home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
+    }
+  };
+
+  const setFloatingHeaderSetting = async (
+    field: "floating_back_enabled" | "floating_home_enabled",
+    enabled: boolean,
+  ) => {
+    const { error } = await (supabase.from("home_media_settings") as any)
+      .update({ [field]: enabled, updated_at: new Date().toISOString() })
+      .eq("id", true);
+    if (error) toast.error(error.message);
+    else {
+      queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+        current ? { ...current, [field]: enabled } : current,
+      );
+      queryClient.invalidateQueries({ queryKey: ["floating-header-settings"] });
     }
   };
 
@@ -1272,6 +1290,28 @@ function AdminPage() {
               />
               Activar efecto cambio de color rotativo en el menú de iconos de la página de inicio
             </label>
+            <div className="mt-4 grid gap-3 rounded-xl border border-border bg-background/50 p-4 text-sm md:grid-cols-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean((homeMediaSettings as any)?.floating_back_enabled)}
+                  onChange={(event) =>
+                    void setFloatingHeaderSetting("floating_back_enabled", event.target.checked)
+                  }
+                />
+                Mostrar flecha atrás flotante al desplazarse
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean((homeMediaSettings as any)?.floating_home_enabled)}
+                  onChange={(event) =>
+                    void setFloatingHeaderSetting("floating_home_enabled", event.target.checked)
+                  }
+                />
+                Mostrar brújula y “Travesías” flotante al desplazarse
+              </label>
+            </div>
           </>
         )}
       </section>
