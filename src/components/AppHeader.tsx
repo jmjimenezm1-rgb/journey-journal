@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BackButton } from "@/components/BackButton";
 import { hasAiAccess } from "@/lib/ai-access";
-import { FloatingHeaderActions } from "@/components/FloatingHeaderActions";
 
 const NAV = [
   { to: "/countries", label: "Países" },
@@ -70,16 +69,6 @@ export function AppHeader() {
       return matching[0] ?? (items.length === 1 ? items[0] : null);
     },
   });
-  const { data: floatingSettings } = useQuery({
-    queryKey: ["floating-header-settings"],
-    queryFn: async () => {
-      const { data } = await (supabase.from("home_media_settings") as any)
-        .select("floating_back_enabled,floating_home_enabled")
-        .eq("id", true)
-        .maybeSingle();
-      return data ?? { floating_back_enabled: false, floating_home_enabled: false };
-    },
-  });
   const logout = async () => {
     await supabase.auth.signOut();
     router.invalidate();
@@ -87,11 +76,6 @@ export function AppHeader() {
     navigate({ to: "/" });
   };
   return (
-    <>
-    <FloatingHeaderActions
-      showBack={Boolean(floatingSettings?.floating_back_enabled)}
-      showHome={Boolean(floatingSettings?.floating_home_enabled)}
-    />
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-md">
       <div className="container mx-auto flex h-16 items-center justify-between px-6">
         <div className="flex items-center gap-2">
@@ -195,6 +179,5 @@ export function AppHeader() {
         </Dialog>
       )}
     </header>
-    </>
   );
 }
