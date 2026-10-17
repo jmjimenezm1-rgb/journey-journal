@@ -16,6 +16,7 @@ import {
   EyeOff,
   ChevronDown,
   ChevronRight,
+  Star,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ function AdminPage() {
     "all-users": true,
     comments: true,
     "home-content": true,
+    "home-featured": true,
     "country-data": true,
     "place-media": true,
   });
@@ -180,6 +182,36 @@ function AdminPage() {
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
+    },
+  });
+
+  const { data: featuredContent = [] } = useQuery({
+    queryKey: ["admin-home-featured"],
+      queryFn: async () => ((await (supabase as any).from("home_featured_content").select("id,slot,content_type,content_id").order("slot")).data ?? []),
+  });
+
+  const { data: featuredOptions = [] } = useQuery({
+    queryKey: ["admin-home-featured-options"],
+    queryFn: async () => {
+      const [trips, cities, places, photos, posts, profiles] = await Promise.all([
+        supabase.from("trips").select("id,name").eq("visibility", "public").order("name").limit(500),
+        supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name").limit(500),
+        supabase.from("places").select("id,name").eq("visibility", "public").order("name").limit(1000),
+        supabase.from("photos").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
+        supabase.from("instagram_embeds").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
+        supabase.from("profiles").select("id,display_name,public_passport,public_profile").or("public_passport.eq.true,public_profile.eq.true").order("display_name").limit(500),
+      ]);
+      return [
+        ...(trips.data ?? []).map((x: any) => ({ type: "trip", id: x.id, name: `Viaje · ${x.name}` })),
+        ...(cities.data ?? []).map((x: any) => ({ type: "city", id: x.id, name: `Ciudad · ${x.name}${x.country ? ` · ${x.country}` : ""}` })),
+        ...(places.data ?? []).map((x: any) => ({ type: "place", id: x.id, name: `Lugar · ${x.name}` })),
+        ...(photos.data ?? []).map((x: any) => ({ type: "photo", id: x.id, name: `Fotografía · ${x.caption || x.site_name || x.id}` })),
+        ...(posts.data ?? []).map((x: any) => ({ type: "instagram", id: x.id, name: `Instagram · ${x.caption || x.site_name || x.id}` })),
+        ...(profiles.data ?? []).flatMap((x: any) => [
+          x.public_passport ? { type: "passport", id: x.id, name: `Pasaporte digital · ${x.display_name || "Viajero"}` } : null,
+          x.public_profile ? { type: "profile", id: x.id, name: `Favoritos · ${x.display_name || "Viajero"}` } : null,
+        ].filter(Boolean)),
+      ];
     },
   });
 
@@ -357,6 +389,26 @@ function AdminPage() {
       queryClient.invalidateQueries({ queryKey: ["home-media-settings"] });
       queryClient.invalidateQueries({ queryKey: ["home-welcome-content"] });
     }
+  };
+
+  const saveFeatured = async (slot: number, value: string) => {
+    if (!value) {
+      await (supabase as any).from("home_featured_content").delete().eq("slot", slot);
+    } else {
+      const [content_type, content_id] = value.split(":");
+      const { error } = await (supabase as any).from("home_featured_content").upsert({
+        slot,
+        content_type,
+        content_id,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "slot" });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+    }
+    queryClient.invalidateQueries({ queryKey: ["admin-home-featured"] });
+    queryClient.invalidateQueries({ queryKey: ["home-featured-content"] });
   };
 
   const uploadHomeMedia = async () => {
@@ -798,6 +850,41 @@ function AdminPage() {
           )}
         </section>
       </div>
+
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Star className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-xl font-semibold">Lo destacado de la semana</h2>
+          </div>
+          <SectionToggle section="home-featured" />
+        </div>
+        {!collapsedSections["home-featured"] && (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {[1, 2, 3, 4].map((slot) => {
+              const current = (featuredContent as any[]).find((item) => item.slot === slot);
+              const currentValue = current ? `${current.content_type}:${current.content_id}` : "";
+              return (
+                <label key={slot} className="text-sm font-medium">
+                  Destacado {slot}
+                  <select
+                    value={currentValue}
+                    onChange={(event) => void saveFeatured(slot, event.target.value)}
+                    className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">Sin asignar</option>
+                    {(featuredOptions as any[]).map((option) => (
+                      <option key={`${option.type}:${option.id}`} value={`${option.type}:${option.id}`}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">

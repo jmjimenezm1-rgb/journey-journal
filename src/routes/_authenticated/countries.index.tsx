@@ -79,9 +79,11 @@ type CountriesOverviewView = "table" | "map" | "data" | "passport";
 export function CountriesPage({
   publicMode = false,
   initialView = "map",
+  publicProfileId,
 }: {
   publicMode?: boolean;
   initialView?: CountriesOverviewView;
+  publicProfileId?: string;
 }) {
   const [view, setView] = useState<CountriesOverviewView>(initialView);
   useEffect(() => setView(initialView), [initialView]);
@@ -125,7 +127,7 @@ export function CountriesPage({
   };
 
   const { data: trips } = useQuery({
-    queryKey: ["countries-trips", publicMode],
+    queryKey: ["countries-trips", publicMode, publicProfileId],
     //queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
     queryFn: async () => {
       const {
@@ -135,6 +137,7 @@ export function CountriesPage({
         .from("trips")
         .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -143,7 +146,7 @@ export function CountriesPage({
     },
   });
   const { data: cities } = useQuery({
-    queryKey: ["countries-cities", publicMode],
+    queryKey: ["countries-cities", publicMode, publicProfileId],
     //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
     queryFn: async () => {
       const {
@@ -151,6 +154,7 @@ export function CountriesPage({
       } = await supabase.auth.getUser();
       let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -170,19 +174,21 @@ export function CountriesPage({
         .data ?? [],
   });
   const { data: profile } = useQuery({
-    queryKey: ["profile-basics", publicMode],
+    queryKey: ["profile-basics", publicMode, publicProfileId],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (publicMode || !user) return null;
+      if ((!publicMode && !user) || (publicMode && !publicProfileId)) return null;
+      const profileId = publicMode ? publicProfileId : user?.id;
+      if (!profileId) return null;
       return (
         await supabase
           .from("profiles")
           .select(
             "display_name,birth_date,birth_city,residence_city,residence_country,country,avatar_url,created_at,residence_records",
           )
-          .eq("id", user.id)
+          .eq("id", profileId)
           .maybeSingle()
       ).data as ProfileLite | null;
     },
@@ -216,7 +222,7 @@ export function CountriesPage({
     },
   });
   const { data: essentialPlaces } = useQuery({
-    queryKey: ["countries-essential-places", publicMode],
+    queryKey: ["countries-essential-places", publicMode, publicProfileId],
     queryFn: async () => {
       const {
         data: { user },
@@ -226,6 +232,7 @@ export function CountriesPage({
         .select("city_id,name,rating,relevance")
         .eq("relevance", "imprescindible");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -348,7 +355,7 @@ export function CountriesPage({
         //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips)
     );
-  }, [trips, cities, profile, essentialPlaces, publicMode, publicTripIds, publicTripCities]);
+  }, [trips, cities, profile, essentialPlaces, publicMode, publicProfileId, publicTripIds, publicTripCities]);
 
   const countryRoute = publicMode ? "/explore/countries/$country" : "/countries/$country";
   const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {

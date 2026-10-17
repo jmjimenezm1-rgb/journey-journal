@@ -177,6 +177,8 @@ function ProfilePage() {
     km_barco: "0",
     km_andando: "0",
     km_bicicleta: "0",
+    public_passport: "false",
+    public_profile: "false",
   });
 
   const load = async () => {
@@ -311,10 +313,12 @@ function ProfilePage() {
         bio: form.bio || null,
         country: form.country || null,
         updated_at: new Date().toISOString(),
+        public_passport: form.public_passport === "true",
+        public_profile: form.public_profile === "true",
       };
       const { error: basicError } = await supabase
         .from("profiles")
-        .update(basicPayload)
+        .update(basicPayload as any)
         .eq("id", user.id);
       if (basicError) throw basicError;
       const orderedResidences = residenceRecords.map((record) => ({
@@ -369,6 +373,8 @@ function ProfilePage() {
         residence_records: orderedResidences,
         transport_records: materializedTransport,
         updated_at: new Date().toISOString(),
+        public_passport: form.public_passport === "true",
+        public_profile: form.public_profile === "true",
       };
       for (const f of KM_FIELDS)
         payload[f.field] =
@@ -537,6 +543,34 @@ function ProfilePage() {
             <div>
               <Label htmlFor="bio">Biografía</Label>
               <Textarea id="bio" value={form.bio} onChange={set("bio")} rows={4} maxLength={500} />
+            </div>
+            <div className="grid gap-3 rounded-xl border border-border/70 bg-secondary/20 p-4 text-sm md:grid-cols-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.public_passport === "true"}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      public_passport: String(event.target.checked),
+                    }))
+                  }
+                />
+                Hacer público mi pasaporte
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.public_profile === "true"}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      public_profile: String(event.target.checked),
+                    }))
+                  }
+                />
+                Hacer público mi perfil
+              </label>
             </div>
             <section className="space-y-3 rounded-xl border border-border/70 bg-secondary/20 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1356,7 +1390,7 @@ export function ProfileDashboard({
       <Card
         title={
           publicMode
-            ? `Tiempo vivido por todos nuestros ${Number(publicData?.userCount ?? 0).toLocaleString("es-ES")} viajeros`
+            ? `Tiempo vivido por nuestros ${Number(publicData?.userCount ?? 0).toLocaleString("es-ES")} viajeros`
             : "Tiempo vivido"
         }
         icon={Hourglass}
