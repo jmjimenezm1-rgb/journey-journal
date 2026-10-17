@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, FileText, LogOut, UserRound, Settings } from "lucide-react";
+import { BookOpen, Compass, FileText, LogOut, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -124,6 +124,15 @@ export function AppHeader() {
               <FileText className="h-4 w-4" />
             </button>
           )}
+          <Link
+            to="/countries"
+            search={{ view: "passport" } as any}
+            aria-label="Abrir pasaporte digital"
+            title="Pasaporte digital"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
+          >
+            <BookOpen className="h-4 w-4" />
+          </Link>
           {isAdmin && (
             <Link
               to="/admin"
