@@ -1406,13 +1406,13 @@ function PassportView({
   const expiryDate = issueDate
     ? new Date(new Date(issueDate).setFullYear(new Date(issueDate).getFullYear() + 10))
     : null;
-  const profileName = publicMode ? "Chiquita de Candelaria" : profile?.display_name || "Viajero";
-  const birthCity = publicMode ? "Bogotá" : profile?.birth_city || "—";
+  const profileName = publicMode ? profile?.display_name || "Chiquita de Candelaria" : profile?.display_name || "Viajero";
+  const birthCity = publicMode ? profile?.birth_city || "Bogotá" : profile?.birth_city || "—";
   const residenceCity = publicMode
-    ? "Bogotá"
+    ? profile?.residence_city || "Bogotá"
     : profile?.residence_city || profile?.birth_city || "—";
   const residenceCountry = publicMode
-    ? "Colombia"
+    ? profile?.residence_country || profile?.country || "Colombia"
     : profile?.residence_country || profile?.country || "—";
 
   return (
@@ -1514,7 +1514,7 @@ function PassportIdentity({
           <span className="text-3xl">🌍</span>
           <Link
             to={publicMode ? "/explore/profile" : "/profile"}
-            search={publicMode ? undefined : { open: false }}
+            search={(publicMode ? undefined : { open: false }) as any}
             aria-label={publicMode ? "Ver perfil público" : "Ver mi perfil"}
             title={publicMode ? "Perfil público" : "Mi perfil"}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink/25 text-ink transition hover:bg-ink/10"
@@ -1525,7 +1525,14 @@ function PassportIdentity({
       </div>
       <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
-          {publicMode ? (
+          {publicMode && profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={profileName}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          ) : publicMode ? (
             <img
               src={publicPassportTraveler}
               alt="Chiquita de Candelaria"
@@ -1547,9 +1554,9 @@ function PassportIdentity({
         </div>
         <div className="grid min-w-0 content-start gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           <PassportField label="Nombre" value={profileName} wide />
-          <PassportField label="Nacionalidad" value={publicMode ? "Colombiana" : profile?.country || "—"} />
+          <PassportField label="Nacionalidad" value={publicMode ? profile?.country || "Colombiana" : profile?.country || "—"} />
           <PassportField label="Fecha de nacimiento" value={formatDate(birthDate)} />
-          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? "Colombia" : profile?.country || "—"}`} />
+          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? profile?.country || "Colombia" : profile?.country || "—"}`} />
           <PassportField label="Residencia" value={`${residenceCity}, ${residenceCountry}`} />
           <PassportField label="Expedición" value={formatDate(issueDate)} />
           <PassportField label="Caducidad" value={formatDate(expiryDate?.toISOString())} />
