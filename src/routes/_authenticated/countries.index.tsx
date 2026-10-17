@@ -194,21 +194,23 @@ export function CountriesPage({
     },
   });
   const { data: profileAvatarPhoto } = useQuery({
-    queryKey: ["passport-avatar-photo", (profile as any)?.avatar_url],
-    enabled: !publicMode && Boolean((profile as any)?.avatar_url),
+    queryKey: ["passport-avatar-photo", publicMode, publicProfileId, (profile as any)?.avatar_url],
+    enabled: Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(publicProfileId)),
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       const avatarUrl = (profile as any)?.avatar_url as string | undefined;
-      if (!user || !avatarUrl) return null;
+      const ownerId = publicMode ? publicProfileId : user?.id;
+      if (!ownerId || !avatarUrl) return null;
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
+        let photosQuery = supabase
           .from("photos")
           .select("storage_path")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .range(from, from + 999);
+          .eq("user_id", ownerId)
+          .order("created_at", { ascending: false });
+        if (publicMode) photosQuery = photosQuery.eq("visibility", "public");
+        const { data, error } = await photosQuery.range(from, from + 999);
         if (error) throw error;
         const match = (data ?? []).find(
           (photo) =>
@@ -1525,7 +1527,14 @@ function PassportIdentity({
       </div>
       <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
-          {publicMode && profile?.avatar_url ? (
+          {profileAvatarPhoto ? (
+            <HeicImage
+              storagePath={profileAvatarPhoto}
+              alt={profileName}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          ) : publicMode && profile?.avatar_url ? (
             <img
               src={profile.avatar_url}
               alt={profileName}
