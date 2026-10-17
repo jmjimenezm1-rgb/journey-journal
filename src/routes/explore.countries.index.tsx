@@ -7,8 +7,9 @@ export const Route = createFileRoute("/explore/countries/")({
       search.view === "table" || search.view === "data" || search.view === "passport"
         ? search.view
         : "map",
+    profileId: typeof search.profileId === "string" ? search.profileId : undefined,
   }),
   head: () => ({ meta: [{ title: "Países públicos · Travesías" }] }),
   ssr: false,
-  component: () => <CountriesPage publicMode initialView={Route.useSearch().view} />,
+  component: () => <CountriesPage publicMode initialView={Route.useSearch().view} publicProfileId={Route.useSearch().profileId} />,
 });

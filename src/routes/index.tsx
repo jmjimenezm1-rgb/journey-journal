@@ -13,6 +13,7 @@ import {
   X,
   Satellite,
   MessageCircle,
+  FileText,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
@@ -48,6 +49,18 @@ type WelcomeItem = {
   storage_path?: string | null;
   caption?: string | null;
   url?: string | null;
+};
+
+type FeaturedItem = {
+  id: string;
+  slot: number;
+  content_type: "city" | "trip" | "place" | "photo" | "instagram" | "passport" | "profile";
+  content_id: string;
+  name: string;
+  image?: string | null;
+  url?: string | null;
+  storagePath?: string | null;
+  isPost?: boolean;
 };
 
 export const Route = createFileRoute("/")({
@@ -206,6 +219,47 @@ function Index() {
   const guideMediaUrl = guideMedia
     ? supabase.storage.from("home-media").getPublicUrl(guideMedia.storage_path).data.publicUrl
     : null;
+  const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
+    queryKey: ["home-featured-content"],
+    queryFn: async () => {
+      const { data: selections, error } = await (supabase as any).from("home_featured_content")
+        .select("id,slot,content_type,content_id")
+        .order("slot");
+      if (error) throw error;
+      const result = await Promise.all(
+        (selections ?? []).map(async (selection: any) => {
+          const type = selection.content_type;
+          let item: any = null;
+          if (type === "trip") item = (await supabase.from("trips").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "city") item = (await supabase.from("cities").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "place") item = (await supabase.from("places").select("id,name,city_id").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "passport" || type === "profile") item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
+          if (!item) return null;
+          const storagePath = item.storage_path ?? null;
+          const image = item.cover_url ?? item.avatar_url ?? null;
+          return {
+            id: selection.id,
+            slot: selection.slot,
+            content_type: type,
+            content_id: selection.content_id,
+            name:
+              type === "passport"
+                ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
+                : type === "profile"
+                  ? `Favoritos de ${item.display_name ?? "viajero"}`
+                  : item.name ?? item.caption ?? "Contenido destacado",
+            image,
+            url: item.url ?? null,
+            storagePath,
+            isPost: type === "instagram",
+          } as FeaturedItem;
+        }),
+      );
+      return result.filter(Boolean) as FeaturedItem[];
+    },
+  });
   const quickAccessItems = [
     { icon: Globe2, label: "Países y mapa", to: "/explore/countries" as const },
     { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
@@ -300,7 +354,7 @@ function Index() {
               onClick={() => setGuideOpen(true)}
               className="w-full border-cream/40 bg-white/5 text-cream hover:bg-white/15 hover:text-cream md:w-auto"
             >
-              <BookOpen className="h-4 w-4" /> Qu&#xE9; te espera aqu&#xED;
+              <FileText className="h-4 w-4" /> Qu&#xE9; te espera aqu&#xED;
             </Button>
             <Button
               type="button"
@@ -567,7 +621,7 @@ function Index() {
             {
               icon: BookOpen,
               bg: bgPassport,
-              title: "Nuestro pasaporte",
+              title: "Pasaporte digital",
               desc: "Accede a tu pasaporte de viajes.",
               to: "/explore/countries" as const,
               search: { view: "passport" } as any,
@@ -614,6 +668,22 @@ function Index() {
             </Link>
           ))}
         </div>
+        {featuredItems.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-5 text-center font-display text-2xl font-semibold text-foreground">
+              Lo destacado de la semana
+            </h2>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {featuredItems.slice(0, 4).map((item, index) => {
+                const target = item.content_type === "city" ? "/explore/cities/$id" : item.content_type === "trip" ? "/explore/trips/$id" : item.content_type === "place" ? "/explore/essential-places" : item.content_type === "passport" ? "/explore/countries" : item.content_type === "profile" ? "/explore/profile" : null;
+                const targetProps = item.content_type === "city" || item.content_type === "trip" ? { params: { id: item.content_id } } : item.content_type === "place" ? { search: { placeId: item.content_id } } : item.content_type === "passport" ? { search: { view: "passport", profileId: item.content_id } } : item.content_type === "profile" ? { search: { userId: item.content_id } } : undefined;
+                const inner = item.isPost && item.url ? <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.name} className="h-full w-full scale-[1.02] object-cover" /> : item.storagePath ? <HeicImage storagePath={item.storagePath} alt={item.name} className="h-full w-full object-cover" /> : item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-secondary text-4xl">✦</div>;
+                const card = <div className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}><div className={item.isPost ? "h-full w-full -translate-y-[13mm]" : "h-full w-full"}>{inner}</div><div className="absolute inset-x-0 bottom-0 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">{item.name}</div></div>;
+                return target ? <Link key={item.id} to={target as any} {...(targetProps as any)}>{card}</Link> : <div key={item.id}>{card}</div>;
+              })}
+            </div>
+          </section>
+        )}
       </section>
 
       <section className="border-t border-border bg-secondary/40">
