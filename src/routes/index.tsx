@@ -232,8 +232,38 @@ function Index() {
         (selections ?? []).map(async (selection: any) => {
           const type = selection.content_type;
           let item: any = null;
-          if (type === "trip") item = (await supabase.from("trips").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
-          if (type === "city") item = (await supabase.from("cities").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "trip") {
+            item = (await supabase.from("trips").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            if (item && !item.cover_url) {
+              const { data: cover } = await supabase
+                .from("photos")
+                .select("storage_path")
+                .eq("trip_id", selection.content_id)
+                .eq("visibility", "public")
+                .order("is_cover", { ascending: false })
+                .order("is_favorite", { ascending: false })
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              if (cover?.storage_path) item = { ...item, storage_path: cover.storage_path };
+            }
+          }
+          if (type === "city") {
+            item = (await supabase.from("cities").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            if (item && !item.cover_url) {
+              const { data: cover } = await supabase
+                .from("photos")
+                .select("storage_path")
+                .eq("city_id", selection.content_id)
+                .eq("visibility", "public")
+                .order("is_cover", { ascending: false })
+                .order("is_favorite", { ascending: false })
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              if (cover?.storage_path) item = { ...item, storage_path: cover.storage_path };
+            }
+          }
           if (type === "place") {
             item = (await supabase.from("places").select("id,name,city_id,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
             if (item) {
@@ -269,7 +299,21 @@ function Index() {
           }
           if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
-          if (type === "passport" || type === "profile") item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
+          if (type === "passport" || type === "profile") {
+            item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
+            if (item && !item.avatar_url) {
+              const { data: avatar } = await supabase
+                .from("photos")
+                .select("storage_path")
+                .eq("user_id", selection.content_id)
+                .eq("visibility", "public")
+                .order("is_favorite", { ascending: false })
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+              if (avatar?.storage_path) item = { ...item, storage_path: avatar.storage_path };
+            }
+          }
           if (!item) return null;
           const storagePath = item.storage_path ?? null;
           let image = storagePath
