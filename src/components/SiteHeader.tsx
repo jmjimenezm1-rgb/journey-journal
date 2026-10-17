@@ -32,12 +32,12 @@ export function SiteHeader({
             <span className="font-display text-xl font-semibold tracking-tight">{brand}</span>
           </Link>
         </div>
-        <nav className="flex items-center gap-0.5 sm:gap-2">
+        <nav className="ml-auto -mr-2 flex items-center gap-0 sm:gap-2">
           {showComments && (
             <Button
               asChild
               variant="ghost"
-              className="text-cream hover:bg-white/10 hover:text-cream"
+              className="px-1 text-cream hover:bg-white/10 hover:text-cream sm:px-3"
             >
               <Link
                 to="/comments"
@@ -53,7 +53,7 @@ export function SiteHeader({
             <Button
               asChild
               variant="ghost"
-              className="text-cream hover:bg-white/10 hover:text-cream"
+              className="px-1 text-cream hover:bg-white/10 hover:text-cream sm:px-3"
             >
               <Link
                 to="/explore/countries"

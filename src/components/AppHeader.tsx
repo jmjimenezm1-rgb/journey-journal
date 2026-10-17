@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Compass, BookOpen, LogOut, UserRound, Settings } from "lucide-react";
+import { Compass, FileText, LogOut, UserRound, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -121,7 +121,7 @@ export function AppHeader() {
               title="Abrir guía"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input text-primary transition hover:bg-secondary"
             >
-              <BookOpen className="h-4 w-4" />
+              <FileText className="h-4 w-4" />
             </button>
           )}
           {isAdmin && (
