@@ -233,7 +233,38 @@ function Index() {
           let item: any = null;
           if (type === "trip") item = (await supabase.from("trips").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "city") item = (await supabase.from("cities").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
-          if (type === "place") item = (await supabase.from("places").select("id,name,city_id").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "place") {
+            item = (await supabase.from("places").select("id,name,city_id").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            if (item) {
+              const [photos, posts] = await Promise.all([
+                supabase
+                  .from("photos")
+                  .select("id,storage_path,caption,is_favorite,created_at")
+                  .eq("site_type", "place")
+                  .eq("site_id", selection.content_id)
+                  .eq("visibility", "public")
+                  .order("is_favorite", { ascending: false })
+                  .order("created_at", { ascending: false })
+                  .limit(1),
+                supabase
+                  .from("instagram_embeds")
+                  .select("id,url,caption,is_favorite,created_at")
+                  .eq("site_type", "place")
+                  .eq("site_id", selection.content_id)
+                  .eq("visibility", "public")
+                  .order("is_favorite", { ascending: false })
+                  .order("created_at", { ascending: false })
+                  .limit(1),
+              ]);
+              const photo = photos.data?.[0];
+              const post = posts.data?.[0];
+              if (photo?.storage_path) {
+                item = { ...item, storage_path: photo.storage_path, caption: photo.caption };
+              } else if (post?.url) {
+                item = { ...item, url: post.url, caption: post.caption, isPost: true };
+              }
+            }
+          }
           if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "passport" || type === "profile") item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
@@ -257,7 +288,7 @@ function Index() {
             image,
             url: item.url ?? null,
             storagePath,
-            isPost: type === "instagram",
+            isPost: type === "instagram" || Boolean(item.isPost),
           } as FeaturedItem;
         }),
       );
@@ -679,8 +710,8 @@ function Index() {
             </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {featuredItems.slice(0, 4).map((item, index) => {
-                const target = item.content_type === "city" ? "/explore/cities/$id" : item.content_type === "trip" ? "/explore/trips/$id" : item.content_type === "place" ? "/explore/essential-places" : item.content_type === "passport" ? "/explore/countries" : item.content_type === "profile" ? "/explore/profile" : null;
-                const targetProps = item.content_type === "city" || item.content_type === "trip" ? { params: { id: item.content_id } } : item.content_type === "place" ? { search: { placeId: item.content_id } } : item.content_type === "passport" ? { search: { view: "passport", profileId: item.content_id } } : item.content_type === "profile" ? { search: { userId: item.content_id } } : undefined;
+                const target = item.content_type === "city" ? "/explore/cities/$id" : item.content_type === "trip" ? "/explore/trips/$id" : item.content_type === "place" ? "/explore/essential-places" : item.content_type === "passport" ? "/countries" : item.content_type === "profile" ? "/profile" : null;
+                const targetProps = item.content_type === "city" || item.content_type === "trip" ? { params: { id: item.content_id } } : item.content_type === "place" ? { search: { placeId: item.content_id } } : item.content_type === "passport" ? { search: { view: "passport" } } : item.content_type === "profile" ? { search: { open: false } } : undefined;
                 const inner = item.isPost && item.url ? <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.name} className="h-full w-full scale-[1.02] object-cover" /> : item.content_type === "photo" && item.image ? <HeicImage src={item.image} alt={item.name} className="h-full w-full object-cover" loading="eager" /> : item.storagePath ? <HeicImage storagePath={item.storagePath} alt={item.name} className="h-full w-full object-cover" /> : item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-secondary text-4xl">✦</div>;
                 const card = <div className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}><div className={item.isPost ? "h-full w-full -translate-y-[13mm]" : "h-full w-full"}>{inner}</div><div className="absolute inset-x-0 bottom-0 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">{item.name}</div></div>;
                 return target ? <Link key={item.id} to={target as any} {...(targetProps as any)}>{card}</Link> : <div key={item.id}>{card}</div>;
