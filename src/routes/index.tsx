@@ -301,16 +301,20 @@ function Index() {
           if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "passport" || type === "profile") {
             item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
-            if (item && !item.avatar_url) {
-              const { data: avatar } = await supabase
+            if (item) {
+              const { data: avatarPhotos } = await supabase
                 .from("photos")
                 .select("storage_path")
                 .eq("user_id", selection.content_id)
                 .eq("visibility", "public")
-                .order("is_favorite", { ascending: false })
                 .order("created_at", { ascending: false })
-                .limit(1)
-                .maybeSingle();
+                .limit(1000);
+              const avatar = (avatarPhotos ?? []).find(
+                (photo: any) =>
+                  item.avatar_url &&
+                  supabase.storage.from("travel-photos").getPublicUrl(photo.storage_path).data
+                    .publicUrl === item.avatar_url,
+              );
               if (avatar?.storage_path) item = { ...item, storage_path: avatar.storage_path };
             }
           }
