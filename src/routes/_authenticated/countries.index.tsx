@@ -1510,7 +1510,18 @@ function PassportIdentity({
           <p className="text-[10px] uppercase tracking-[0.3em] text-ink/60">Pasaporte</p>
           <h2 className="font-display text-2xl font-bold">Travesías</h2>
         </div>
-        <span className="text-3xl">🌍</span>
+        <div className="flex items-center gap-2">
+          <span className="text-3xl">🌍</span>
+          <Link
+            to={publicMode ? "/explore/profile" : "/profile"}
+            search={publicMode ? undefined : { open: false }}
+            aria-label={publicMode ? "Ver perfil público" : "Ver mi perfil"}
+            title={publicMode ? "Perfil público" : "Mi perfil"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink/25 text-ink transition hover:bg-ink/10"
+          >
+            <UserRound className="h-5 w-5" />
+          </Link>
+        </div>
       </div>
       <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
