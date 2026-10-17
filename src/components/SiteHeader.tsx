@@ -2,6 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, Compass, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/BackButton";
+import { FloatingHeaderActions } from "@/components/FloatingHeaderActions";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export function SiteHeader({
   showBack = true,
@@ -18,7 +21,22 @@ export function SiteHeader({
   backClassName?: string;
   brandClassName?: string;
 }) {
+  const { data: floatingSettings } = useQuery({
+    queryKey: ["floating-header-settings"],
+    queryFn: async () => {
+      const { data } = await (supabase.from("home_media_settings") as any)
+        .select("floating_back_enabled,floating_home_enabled")
+        .eq("id", true)
+        .maybeSingle();
+      return data ?? { floating_back_enabled: false, floating_home_enabled: false };
+    },
+  });
   return (
+    <>
+      <FloatingHeaderActions
+        showBack={Boolean(floatingSettings?.floating_back_enabled)}
+        showHome={Boolean(floatingSettings?.floating_home_enabled)}
+      />
     <header className="absolute top-0 left-0 right-0 z-20">
       <div className="container mx-auto flex items-center justify-between px-6 py-5">
         <div className="flex items-center gap-2 text-cream">
@@ -74,5 +92,6 @@ export function SiteHeader({
         </nav>
       </div>
     </header>
+    </>
   );
 }
