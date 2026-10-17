@@ -1299,7 +1299,7 @@ function AdminPage() {
                     void setFloatingHeaderSetting("floating_back_enabled", event.target.checked)
                   }
                 />
-                Mostrar flecha atrás flotante al desplazarse
+                Mostrar flecha atrás flotante al desplazarse en la versión pública
               </label>
               <label className="flex items-center gap-2">
                 <input
@@ -1309,7 +1309,7 @@ function AdminPage() {
                     void setFloatingHeaderSetting("floating_home_enabled", event.target.checked)
                   }
                 />
-                Mostrar brújula y “Travesías” flotante al desplazarse
+                Mostrar brújula y “Travesías” flotante al desplazarse en la versión pública
               </label>
             </div>
           </>
