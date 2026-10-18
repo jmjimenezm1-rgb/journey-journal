@@ -144,7 +144,8 @@ export function AppHeader() {
             </Link>
           )}
           <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut className="h-4 w-4" /> Salir
+            <LogOut className="h-4 w-4" />
+            <span className="hidden md:inline">Salir</span>
           </Button>
         </div>
       </div>
