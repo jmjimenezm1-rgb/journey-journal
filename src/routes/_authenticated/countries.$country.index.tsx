@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { transportEmoji, midpoint, DASHED_POLYLINE } from "@/lib/countries";
-import { cityDaysMap, daysLived, pct, type ProfileLite } from "@/lib/profile-stats";
+import { cityDaysMap, type ProfileLite } from "@/lib/profile-stats";
 import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
 import { Dialog } from "@/components/ui/dialog";
 import { PlaceDetail, type PlaceCard } from "@/components/essential-places/EssentialPlacesPage";
@@ -499,7 +499,6 @@ function CitiesTable({
   publicMode?: boolean;
 }) {
   if (!cities.length) return <Empty text="No hay ciudades registradas en este país." />;
-  const lived = daysLived(profile);
   const dayMap = cityDaysMap(
     allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
     profile,
@@ -512,6 +511,7 @@ function CitiesTable({
     }
     return a.name.localeCompare(b.name);
   });
+  const totalDays = sortedCities.reduce((sum, city) => sum + (dayMap.get(city.id) ?? 0), 0);
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
@@ -531,7 +531,7 @@ function CitiesTable({
               country={country}
               city={c}
               days={dayMap.get(c.id) ?? 0}
-              lived={lived}
+              percentage={totalDays > 0 ? ((dayMap.get(c.id) ?? 0) / totalDays) * 100 : null}
               view={view}
               publicMode={publicMode}
             />
@@ -546,14 +546,14 @@ function CityRow({
   country,
   city: c,
   days,
-  lived,
+  percentage,
   view,
   publicMode = false,
 }: {
   country: string;
   city: City;
   days: number;
-  lived: number | null;
+  percentage: number | null;
   view: "table" | "map";
   publicMode?: boolean;
 }) {
@@ -609,7 +609,9 @@ function CityRow({
       </td>
 
       <td className="w-20 px-2 py-2 text-right tabular-nums text-muted-foreground">
-        {days ? pct(days, lived) : "—"}
+        {percentage == null || !days
+          ? "-"
+          : `${percentage.toLocaleString("es-ES", { maximumFractionDigits: 1 })}%`}
       </td>
 
       <td className="w-24 px-2 py-2 text-right">
