@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/countries/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { view: CountriesOverviewView } => ({
     view:
       search.view === "table" || search.view === "data" || search.view === "passport"
         ? search.view
@@ -74,7 +74,7 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-type CountriesOverviewView = "table" | "map" | "data" | "passport";
+export type CountriesOverviewView = "table" | "map" | "data" | "passport";
 
 export function CountriesPage({
   publicMode = false,

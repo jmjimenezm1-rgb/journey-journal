@@ -243,17 +243,17 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
 
   const setCountryTab = (next: "trips" | "cities" | "places") => {
     navigate({
-      to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
-      params: { country } as any,
-      search: { countryTab: next, view } as any,
+      to: (publicMode ? "/explore/countries/$country" : "/countries/$country"),
+      params: { country },
+      search: { countryTab: next, view },
     });
   };
 
   const setCountryView = (next: "table" | "map") => {
     navigate({
-      to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
-      params: { country } as any,
-      search: { countryTab, view: next } as any,
+      to: (publicMode ? "/explore/countries/$country" : "/countries/$country"),
+      params: { country },
+      search: { countryTab, view: next },
       replace: true,
     });
   };
@@ -261,8 +261,8 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   return (
     <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
       <Link
-        to={(publicMode ? "/explore/countries" : "/countries") as any}
-        search={{ view } as any}
+        to={(publicMode ? "/explore/countries" : "/countries")}
+        search={{ view }}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> {publicMode ? "Países públicos" : "Países visitados"}
@@ -456,7 +456,7 @@ function TripsTable({
             <tr key={t.id} className="border-t border-border/60 hover:bg-secondary/40">
               <td className="p-3 font-medium">
                 <Link
-                  to={(publicMode ? "/explore/trips/$id" : "/trips/$id") as any}
+                  to={(publicMode ? "/explore/trips/$id" : "/trips/$id")}
                   params={{ id: t.id }}
                   className="inline-flex items-center gap-2 hover:text-primary"
                 >
@@ -585,9 +585,9 @@ function CityRow({
         navigate({
           to: (publicMode
             ? "/explore/countries/$country/cities/$cityId"
-            : "/countries/$country/cities/$cityId") as any,
+            : "/countries/$country/cities/$cityId"),
           params: { country, cityId },
-          search: { tab: "sites", view } as any,
+          search: { tab: "sites", view },
         });
       }}
     >
@@ -623,15 +623,15 @@ function CityRow({
               navigate({
                 to: (publicMode
                   ? "/explore/countries/$country/cities/$cityId"
-                  : "/countries/$country/cities/$cityId") as any,
+                  : "/countries/$country/cities/$cityId"),
                 params: { country, cityId },
-                search: { tab: "sites", view } as any,
+                search: { tab: "sites", view },
               });
             }}
             to={
               (publicMode
                 ? "/explore/countries/$country/cities/$cityId"
-                : "/countries/$country/cities/$cityId") as any
+                : "/countries/$country/cities/$cityId")
             }
             params={{
               country,
@@ -660,11 +660,11 @@ function CityRow({
               event.preventDefault();
               event.stopPropagation();
               navigate({
-                to: (publicMode ? "/explore/gallery" : "/gallery") as any,
+                to: (publicMode ? "/explore/gallery" : "/gallery"),
                 search: { city: cityId, cityName, ts: Date.now() } as any,
               });
             }}
-            to={(publicMode ? "/explore/gallery" : "/gallery") as any}
+            to={(publicMode ? "/explore/gallery" : "/gallery")}
             search={
               {
                 city: cityId,
@@ -686,11 +686,11 @@ function CityRow({
               event.preventDefault();
               event.stopPropagation();
               navigate({
-                to: (publicMode ? "/explore/map" : "/map") as any,
+                to: (publicMode ? "/explore/map" : "/map"),
                 search: { city: cityId, cityName, ts: Date.now() } as any,
               });
             }}
-            to={(publicMode ? "/explore/map" : "/map") as any}
+            to={(publicMode ? "/explore/map" : "/map")}
             search={
               {
                 city: cityId,
@@ -1028,9 +1028,9 @@ function CitiesMap({
             navigate({
               to: (publicMode
                 ? "/explore/countries/$country/cities/$cityId"
-                : "/countries/$country/cities/$cityId") as any,
+                : "/countries/$country/cities/$cityId"),
               params: { country, cityId: c.id },
-              search: { tab: "sites", view } as any,
+              search: { tab: "sites", view },
             }),
           );
           bounds.extend(pos);

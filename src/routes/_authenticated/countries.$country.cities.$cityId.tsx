@@ -144,7 +144,7 @@ export function CountryCityDetail({
     navigate({
       to: (publicMode
         ? "/explore/countries/$country/cities/$cityId"
-        : "/countries/$country/cities/$cityId") as any,
+        : "/countries/$country/cities/$cityId"),
       params: { country, cityId },
       search: { tab: next, view },
     });
@@ -153,7 +153,7 @@ export function CountryCityDetail({
     navigate({
       to: (publicMode
         ? "/explore/countries/$country/cities/$cityId"
-        : "/countries/$country/cities/$cityId") as any,
+        : "/countries/$country/cities/$cityId"),
       params: { country, cityId },
       search: { tab, view: next },
       replace: true,
@@ -213,9 +213,9 @@ export function CountryCityDetail({
   return (
     <div className="container mx-auto space-y-6 px-6 pb-8 pt-0">
       <Link
-        to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
+        to={(publicMode ? "/explore/countries/$country" : "/countries/$country")}
         params={{ country }}
-        search={{ countryTab: "cities", view } as any}
+        search={{ countryTab: "cities", view }}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> {country}
@@ -396,7 +396,7 @@ function SitesTable({
                       ? void navigate({
                           to: (publicMode
                             ? "/explore/essential-places"
-                            : "/essential-places") as any,
+                            : "/essential-places"),
                           search: { placeId: s.id, cityId },
                         })
                       : onOpenSite(s)
