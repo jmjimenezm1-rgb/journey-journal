@@ -35,6 +35,7 @@ import {
   countryDaysMap,
   daysLived,
   hoursFor,
+  norm,
   TRANSPORT_ICON,
   TRANSPORT_LABEL,
   type ProfileLite,
@@ -1211,10 +1212,27 @@ export function ProfileDashboard({
   const data = publicMode ? publicData : privateData;
   const visitingDays = publicMode
     ? Math.max(0, Number(publicData?.visitingDays ?? 0) || 0)
-    : ((data?.cities ?? []) as any[]).reduce(
-        (sum, city) => sum + Math.max(0, Number(city.dias ?? 0) || 0),
-        0,
-      );
+    : (() => {
+        const cities = (data?.cities ?? []) as any[];
+        const daysByCity = cityDaysMap(
+          cities.map((city) => ({
+            id: city.id,
+            name: city.name,
+            country: city.country,
+            dias: city.dias,
+          })),
+          profile,
+        );
+        const residenceCity = profile?.residence_city || profile?.birth_city;
+        const residenceCountry = profile?.residence_country;
+        const total = cities.reduce((sum, city) => sum + (daysByCity.get(city.id) ?? 0), 0);
+        const residence = cities.reduce((sum, city) => {
+          const sameCity = residenceCity && norm(city.name) === norm(residenceCity);
+          const sameCountry = !residenceCountry || norm(city.country) === norm(residenceCountry);
+          return sameCity && sameCountry ? sum + (daysByCity.get(city.id) ?? 0) : sum;
+        }, 0);
+        return Math.max(0, total - residence);
+      })();
 
   const favSet = useMemo(
     () => new Set((data?.favs ?? []).map((f: any) => `${f.target_type}:${f.target_id}`)),
@@ -1469,7 +1487,7 @@ export function ProfileDashboard({
                   años)
                 </span>
               </p>
-              <p className="text-sm text-muted-foreground">días viajando</p>
+              <p className="text-sm text-muted-foreground">días a bordo</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {fmt(movementDays.travellingKm)} km
               </p>

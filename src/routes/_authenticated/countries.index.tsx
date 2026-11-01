@@ -20,7 +20,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
-import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
+import { cityDaysMap, countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
 import publicPassportTraveler from "@/assets/public-passport-traveler.jpg";
@@ -60,6 +60,7 @@ type CountryRow = {
   km: number;
   days: number;
   topEssentialPlaces: string[];
+  topCities: Array<{ name: string; days: number }>;
   firstVisit: string | null;
   lastVisit: string | null;
   lat: number | null;
@@ -329,6 +330,24 @@ export function CountriesPage({
       ((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })),
       profile ?? undefined,
     );
+    const cityDayMap = cityDaysMap(
+      ((cities ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
+      profile ?? undefined,
+    );
+    const topCitiesByCountry = new Map<string, Array<{ name: string; days: number }>>();
+    for (const city of (cities ?? []) as any[]) {
+      const days = publicMode
+        ? Math.max(0, Number(city.dias ?? 0) || 0)
+        : Math.max(0, Number(cityDayMap.get(city.id) ?? 0));
+      if (!city.country || !city.name || days <= 0) continue;
+      const key = normCountry(city.country);
+      const current = topCitiesByCountry.get(key) ?? [];
+      const existing = current.find((item) => normCountry(item.name) === normCountry(city.name));
+      if (existing) existing.days += days;
+      else current.push({ name: String(city.name), days });
+      current.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "es"));
+      topCitiesByCountry.set(key, current.slice(0, 3));
+    }
     return (
       [...map.entries()]
         .map(([country, e]) => ({
@@ -340,6 +359,7 @@ export function CountriesPage({
           topEssentialPlaces: (topEssentialByCountry.get(country) ?? [])
             .map((place) => place.name)
             .filter(Boolean),
+          topCities: topCitiesByCountry.get(normCountry(country)) ?? [],
           years: yearsRange(e.years),
           livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
@@ -1620,14 +1640,15 @@ function PassportCountryCard({
         <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
         <PassportStat label={livedValue(row).label} value={livedValue(row).value} />
         <PassportStat
-          label="Viajes"
-          value={row.trips.toLocaleString()}
-          onClick={() => onNavigate("trips")}
-        />
-        <PassportStat
+          className="col-span-2"
           label="Ciudades"
           value={row.cities.toLocaleString()}
           onClick={() => onNavigate("cities")}
+          detail={row.topCities.length
+            ? row.topCities
+                .map((city) => `${city.name} (${city.days.toLocaleString("es-ES")} d)`)
+                .join(" · ")
+            : undefined}
         />
         <PassportStat
           className="col-span-2"
