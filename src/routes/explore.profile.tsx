@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BackButton } from "@/components/BackButton";
 import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authenticated/profile";
+import { cityDaysMap, norm } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/explore/profile")({
   head: () => ({ meta: [{ title: "Diario de nuestros viajeros · Travesías" }] }),
@@ -113,9 +114,24 @@ async function loadPublicDashboard(userId?: string) {
       .filter((link: any) => publicTripIds.has(link.trip_id))
       .map((link: any) => link.city_id),
   );
-  const visitingDays = publicCitiesWithUserStats
-    .filter((city: any) => publicCityIdsFromTrips.has(city.id))
-    .reduce((sum: number, city: any) => sum + Math.max(0, Number(city.dias ?? 0) || 0), 0);
+  const publicCitiesInTrips = publicCitiesWithUserStats.filter((city: any) =>
+    publicCityIdsFromTrips.has(city.id),
+  );
+  const visitingDays = (profiles.data ?? []).reduce((sum: number, profile: any) => {
+    const userCities = publicCitiesInTrips.filter((city: any) => city.user_id === profile.id);
+    if (!userCities.length) return sum;
+    const daysByCity = cityDaysMap(userCities, profile);
+    const total = userCities.reduce((citySum: number, city: any) =>
+      citySum + (daysByCity.get(city.id) ?? 0), 0);
+    const residenceCity = profile.residence_city || profile.birth_city;
+    const residenceCountry = profile.residence_country;
+    const residence = userCities.reduce((citySum: number, city: any) => {
+      const sameCity = residenceCity && norm(city.name) === norm(residenceCity);
+      const sameCountry = !residenceCountry || norm(city.country) === norm(residenceCountry);
+      return sameCity && sameCountry ? citySum + (daysByCity.get(city.id) ?? 0) : citySum;
+    }, 0);
+    return sum + Math.max(0, total - residence);
+  }, 0);
 
   const dayMs = 86_400_000;
   const livedDays = (profiles.data ?? []).reduce((sum: number, profile: any) => {
