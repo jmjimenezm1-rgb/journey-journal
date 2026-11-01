@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CountriesPage } from "@/routes/_authenticated/countries.index";
+import { CountriesPage, type CountriesOverviewView } from "@/routes/_authenticated/countries.index";
 
 export const Route = createFileRoute("/explore/countries/")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { view: CountriesOverviewView; profileId?: string } => ({
     view:
       search.view === "table" || search.view === "data" || search.view === "passport"
         ? search.view
