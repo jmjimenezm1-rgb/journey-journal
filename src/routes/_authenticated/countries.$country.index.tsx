@@ -503,15 +503,25 @@ function CitiesTable({
     allCities.map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
     profile,
   );
-  const sortedCities = [...cities].sort((a, b) => {
-    const daysA = dayMap.get(a.id) ?? 0;
-    const daysB = dayMap.get(b.id) ?? 0;
-    if (daysB !== daysA) {
-      return daysB - daysA;
-    }
-    return a.name.localeCompare(b.name);
-  });
-  const totalDays = sortedCities.reduce((sum, city) => sum + (dayMap.get(city.id) ?? 0), 0);
+  const cityRows = publicMode
+    ? [...
+        cities.reduce((grouped, city) => {
+          const key = city.name
+            .trim()
+            .toLocaleLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+          const current = grouped.get(key);
+          const days = dayMap.get(city.id) ?? 0;
+          if (current) current.days += days;
+          else grouped.set(key, { city, days });
+          return grouped;
+        }, new Map<string, { city: City; days: number }>())
+      ].sort((a, b) => b.days - a.days || a.city.name.localeCompare(b.city.name, "es"))
+    : cities
+        .map((city) => ({ city, days: dayMap.get(city.id) ?? 0 }))
+        .sort((a, b) => b.days - a.days || a.city.name.localeCompare(b.city.name, "es"));
+  const totalDays = cityRows.reduce((sum, row) => sum + row.days, 0);
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full text-sm">
@@ -525,13 +535,13 @@ function CitiesTable({
         </thead>
 
         <tbody>
-          {sortedCities.map((c) => (
+          {cityRows.map(({ city: c, days }) => (
             <CityRow
               key={c.id}
               country={country}
               city={c}
-              days={dayMap.get(c.id) ?? 0}
-              percentage={totalDays > 0 ? ((dayMap.get(c.id) ?? 0) / totalDays) * 100 : null}
+              days={days}
+              percentage={totalDays > 0 ? (days / totalDays) * 100 : null}
               view={view}
               publicMode={publicMode}
             />
