@@ -387,6 +387,8 @@ export type Database = {
           is_public: boolean
           parent_id: string | null
           place_id: string | null
+          target_id: string | null
+          target_type: string | null
           trip_id: string | null
           updated_at: string
         }
@@ -399,6 +401,8 @@ export type Database = {
           is_public?: boolean
           parent_id?: string | null
           place_id?: string | null
+          target_id?: string | null
+          target_type?: string | null
           trip_id?: string | null
           updated_at?: string
         }
@@ -411,6 +415,8 @@ export type Database = {
           is_public?: boolean
           parent_id?: string | null
           place_id?: string | null
+          target_id?: string | null
+          target_type?: string | null
           trip_id?: string | null
           updated_at?: string
         }
@@ -444,6 +450,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      content_likes: {
+        Row: {
+          created_at: string
+          id: string
+          session_key: string
+          target_id: string
+          target_type: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          session_key: string
+          target_id: string
+          target_type: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          session_key?: string
+          target_id?: string
+          target_type?: string
+        }
+        Relationships: []
+      }
+      home_featured_content: {
+        Row: {
+          content_id: string
+          content_type: string
+          created_at: string
+          id: string
+          slot: number
+          updated_at: string
+        }
+        Insert: {
+          content_id: string
+          content_type: string
+          created_at?: string
+          id?: string
+          slot: number
+          updated_at?: string
+        }
+        Update: {
+          content_id?: string
+          content_type?: string
+          created_at?: string
+          id?: string
+          slot?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       home_media: {
         Row: {
@@ -487,7 +544,12 @@ export type Database = {
       home_media_settings: {
         Row: {
           button_pulse: boolean
+          comments_hide_comments: boolean
+          comments_likes_rows: number
           country_figure_icons: Json
+          floating_back_enabled: boolean
+          floating_home_enabled: boolean
+          hide_country_data: boolean
           icon_menu_pulse: boolean
           id: boolean
           show_country_figures_mobile: boolean
@@ -501,7 +563,12 @@ export type Database = {
         }
         Insert: {
           button_pulse?: boolean
+          comments_hide_comments?: boolean
+          comments_likes_rows?: number
           country_figure_icons?: Json
+          floating_back_enabled?: boolean
+          floating_home_enabled?: boolean
+          hide_country_data?: boolean
           icon_menu_pulse?: boolean
           id?: boolean
           show_country_figures_mobile?: boolean
@@ -515,7 +582,12 @@ export type Database = {
         }
         Update: {
           button_pulse?: boolean
+          comments_hide_comments?: boolean
+          comments_likes_rows?: number
           country_figure_icons?: Json
+          floating_back_enabled?: boolean
+          floating_home_enabled?: boolean
+          hide_country_data?: boolean
           icon_menu_pulse?: boolean
           id?: boolean
           show_country_figures_mobile?: boolean
@@ -934,6 +1006,8 @@ export type Database = {
           km_coche: number
           km_metro: number
           km_tren: number
+          public_passport: boolean
+          public_profile: boolean
           residence_city: string | null
           residence_country: string | null
           residence_records: Json
@@ -957,6 +1031,8 @@ export type Database = {
           km_coche?: number
           km_metro?: number
           km_tren?: number
+          public_passport?: boolean
+          public_profile?: boolean
           residence_city?: string | null
           residence_country?: string | null
           residence_records?: Json
@@ -980,6 +1056,8 @@ export type Database = {
           km_coche?: number
           km_metro?: number
           km_tren?: number
+          public_passport?: boolean
+          public_profile?: boolean
           residence_city?: string | null
           residence_country?: string | null
           residence_records?: Json
