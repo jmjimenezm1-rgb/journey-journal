@@ -516,7 +516,7 @@ function CitiesTable({
           if (current) current.days += days;
           else grouped.set(key, { city, days });
           return grouped;
-        }, new Map<string, { city: City; days: number }>())
+        }, new Map<string, { city: City; days: number }>()).values()
       ].sort((a, b) => b.days - a.days || a.city.name.localeCompare(b.city.name, "es"))
     : cities
         .map((city) => ({ city, days: dayMap.get(city.id) ?? 0 }))
