@@ -1,3 +1,4 @@
+import { NotificationSettings } from "@/components/admin/NotificationSettings";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1315,6 +1316,8 @@ function AdminPage() {
           </>
         )}
       </section>
+
+      <NotificationSettings />
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div className="flex items-center justify-between gap-3">

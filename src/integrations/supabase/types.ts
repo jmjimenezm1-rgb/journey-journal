@@ -53,6 +53,30 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_notification_settings: {
+        Row: {
+          id: boolean
+          notify_comments: boolean
+          notify_signups: boolean
+          recipient_email: string
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          notify_comments?: boolean
+          notify_signups?: boolean
+          recipient_email?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          notify_comments?: boolean
+          notify_signups?: boolean
+          recipient_email?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_connections: {
         Row: {
           account: string
