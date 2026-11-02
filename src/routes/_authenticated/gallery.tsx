@@ -186,6 +186,7 @@ type Item = {
   site_id: string | null;
   site_name: string | null;
   storage_path?: string;
+  file_name?: string | null;
   category?: PhotoCategory | null;
   url?: string;
 };
@@ -573,7 +574,9 @@ function GalleryPage() {
     site_type: r.site_type ?? null,
     site_id: r.site_id ?? null,
     site_name: r.site_name ?? sites?.find((s) => s.id === r.site_id)?.name ?? null,
-    ...(kind === "photo" ? { storage_path: r.storage_path, category: r.category } : { url: r.url }),
+    ...(kind === "photo"
+      ? { storage_path: r.storage_path, category: r.category, file_name: r.file_name ?? null }
+      : { url: r.url }),
   });
 
   const items: Item[] = useMemo(
@@ -865,7 +868,7 @@ function GalleryPage() {
         const objectUrl = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         const baseName =
-          (item.caption?.trim() || item.storage_path!.split("/").pop() || `imagen-${index + 1}`)
+          (item.file_name?.trim() || item.caption?.trim() || `imagen-${index + 1}`)
             .replace(/\.[^/.]+$/, "")
             .replace(/[^a-z0-9áéíóúüñ_-]+/gi, "-")
             .replace(/^-+|-+$/g, "") || `imagen-${index + 1}`;

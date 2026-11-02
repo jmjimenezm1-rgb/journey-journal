@@ -792,6 +792,7 @@ export type Database = {
           city_name: string | null
           country: string | null
           created_at: string
+          file_name: string | null
           id: string
           is_cover: boolean
           is_favorite: boolean
@@ -814,6 +815,7 @@ export type Database = {
           city_name?: string | null
           country?: string | null
           created_at?: string
+          file_name?: string | null
           id?: string
           is_cover?: boolean
           is_favorite?: boolean
@@ -836,6 +838,7 @@ export type Database = {
           city_name?: string | null
           country?: string | null
           created_at?: string
+          file_name?: string | null
           id?: string
           is_cover?: boolean
           is_favorite?: boolean
@@ -1640,6 +1643,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      photo_name_part: { Args: { _v: string }; Returns: string }
       public_gallery_favorite_ids: {
         Args: never
         Returns: {
