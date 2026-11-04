@@ -1122,7 +1122,7 @@ function GalleryPage() {
       }
       const normUrl = (u: string) => u.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
       const byUrl = new Map<string, (typeof payload)[number]>();
-      for (const p of payload) byUrl.set(normUrl(p.url), p);
+      for (const p of payload) byUrl.set(normUrl(String(p.url)), p);
       const existing = await fetchAllInstagramEmbeds(user.id);
       const existingByUrl = new Map<string, string>();
       for (const e of existing as { id: string; url: string }[])
