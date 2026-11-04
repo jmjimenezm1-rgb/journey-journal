@@ -1121,13 +1121,13 @@ function GalleryPage() {
         return;
       }
       const normUrl = (u: string) => u.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
-      const byUrl = new Map<string, (typeof payload)[number]>();
+      const byUrl = new Map<string, any>();
       for (const p of payload) byUrl.set(normUrl(String(p.url)), p);
       const existing = await fetchAllInstagramEmbeds(user.id);
       const existingByUrl = new Map<string, string>();
       for (const e of existing as { id: string; url: string }[])
         if (e.url) existingByUrl.set(normUrl(e.url), e.id);
-      const toInsert: typeof payload = [];
+      const toInsert: any[] = [];
       let updated = 0;
       for (const [key, p] of byUrl) {
         const existingId = existingByUrl.get(key);
@@ -1141,7 +1141,7 @@ function GalleryPage() {
           updated++;
         } else toPush(p);
       }
-      function toPush(p: (typeof payload)[number]) {
+      function toPush(p: any) {
         toInsert.push(p);
       }
       if (toInsert.length) {
