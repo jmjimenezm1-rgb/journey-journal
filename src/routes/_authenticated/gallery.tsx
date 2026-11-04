@@ -1120,9 +1120,35 @@ function GalleryPage() {
         toast.error("No se encontraron filas válidas en el Excel");
         return;
       }
-      const { error } = await supabase.from("instagram_embeds").insert(payload as never);
-      if (error) return toast.error(error.message);
-      toast.success(`${payload.length} publicaciones importadas`);
+      const normUrl = (u: string) => u.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+      const byUrl = new Map<string, any>();
+      for (const p of payload) byUrl.set(normUrl(String(p.url)), p);
+      const existing = await fetchAllInstagramEmbeds(user.id);
+      const existingByUrl = new Map<string, string>();
+      for (const e of existing as { id: string; url: string }[])
+        if (e.url) existingByUrl.set(normUrl(e.url), e.id);
+      const toInsert: any[] = [];
+      let updated = 0;
+      for (const [key, p] of byUrl) {
+        const existingId = existingByUrl.get(key);
+        if (existingId) {
+          const { user_id: _u, url: _url, ...changes } = p;
+          const { error } = await supabase
+            .from("instagram_embeds")
+            .update(changes as never)
+            .eq("id", existingId);
+          if (error) return toast.error(error.message);
+          updated++;
+        } else toPush(p);
+      }
+      function toPush(p: any) {
+        toInsert.push(p);
+      }
+      if (toInsert.length) {
+        const { error } = await supabase.from("instagram_embeds").insert(toInsert as never);
+        if (error) return toast.error(error.message);
+      }
+      toast.success(`${toInsert.length} publicaciones nuevas, ${updated} actualizadas`);
       if (excelRef.current) excelRef.current.value = "";
       qc.invalidateQueries({ queryKey: ["embeds-all"] });
     } catch (err) {
@@ -1151,6 +1177,10 @@ function GalleryPage() {
 
       const rows = exportItems.map((it) => ({
         tipo: it.kind === "photo" ? "foto" : "instagram",
+        nombre_archivo:
+          it.kind === "photo" && it.file_name
+            ? `${it.file_name}.${it.storage_path?.split(".").pop()?.toLowerCase() || "jpg"}`
+            : "",
         url: it.kind === "instagram" ? (it.url ?? "") : (it.storage_path ?? ""),
         fecha: (it.taken_at ?? it.created_at).slice(0, 10),
         comentario: it.caption ?? "",
