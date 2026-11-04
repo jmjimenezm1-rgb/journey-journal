@@ -15,6 +15,13 @@
       "when": 1793662409631,
       "tag": "0001_admin_notification_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793830879263,
+      "tag": "0002_photo_file_name_from_site",
+      "breakpoints": true
     }
   ]
 }
