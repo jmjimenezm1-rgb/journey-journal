@@ -733,7 +733,7 @@ function JourneyView({
     if (!playing || sequence.length < 2) return;
     const timer = window.setInterval(() => {
       setIndex((current) => (current + 1) % sequence.length);
-    }, 1500);
+    }, 2500);
     return () => window.clearInterval(timer);
   }, [playing, sequence.length]);
 
