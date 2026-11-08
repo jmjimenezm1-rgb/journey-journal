@@ -18,6 +18,9 @@ import {
   Landmark,
   Maximize2,
   Minimize2,
+  Navigation,
+  Play,
+  Pause,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { cityDaysMap, countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
@@ -41,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/countries/")({
   }),
   validateSearch: (search: Record<string, unknown>): { view: CountriesOverviewView } => ({
     view:
-      search.view === "table" || search.view === "data" || search.view === "passport"
+      search.view === "table" || search.view === "data" || search.view === "passport" || search.view === "journey"
         ? search.view
         : "map",
   }),
@@ -75,7 +78,7 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-export type CountriesOverviewView = "table" | "map" | "data" | "passport";
+export type CountriesOverviewView = "table" | "map" | "data" | "passport" | "journey";
 
 export function CountriesPage({
   publicMode = false,
@@ -173,6 +176,43 @@ export function CountriesPage({
     queryFn: async () =>
       (await supabase.from("trip_cities").select("trip_id,city_id").in("trip_id", publicTripIds))
         .data ?? [],
+  });
+  const journeyTripIds = useMemo(
+    () => (trips ?? []).map((trip: any) => trip.id).filter(Boolean),
+    [trips],
+  );
+  const { data: journeyLinks } = useQuery({
+    queryKey: ["countries-journey-links", publicMode, publicProfileId, journeyTripIds],
+    enabled: journeyTripIds.length > 0,
+    queryFn: async () =>
+      (await supabase
+        .from("trip_cities")
+        .select("trip_id,city_id,fecha_llegada,position")
+        .in("trip_id", journeyTripIds)
+        .order("fecha_llegada", { ascending: true, nullsFirst: false })
+        .order("position", { ascending: true })).data ?? [],
+  });
+  const journeyCityIds = useMemo(
+    () => [...new Set((journeyLinks ?? []).map((link: any) => link.city_id).filter(Boolean))],
+    [journeyLinks],
+  );
+  const { data: journeyCovers } = useQuery({
+    queryKey: ["countries-journey-covers", publicMode, journeyCityIds],
+    enabled: journeyCityIds.length > 0,
+    queryFn: async () => {
+      let query = supabase
+        .from("photos")
+        .select("city_id,storage_path,created_at,is_cover")
+        .in("city_id", journeyCityIds)
+        .eq("is_cover", true)
+        .order("created_at", { ascending: false });
+      if (publicMode) query = query.eq("visibility", "public");
+      const { data, error } = await query;
+      if (error) throw error;
+      const result: Record<string, string> = {};
+      for (const photo of data ?? []) if (!result[photo.city_id]) result[photo.city_id] = photo.storage_path;
+      return result;
+    },
   });
   const { data: profile } = useQuery({
     queryKey: ["profile-basics", publicMode, publicProfileId],
@@ -439,6 +479,15 @@ export function CountriesPage({
             onClick={() => setView("passport")}
             className={view === "passport" ? "bg-secondary text-foreground" : ""}
           />
+          <IconAction
+            icon={Navigation}
+            label="Mi travesía"
+            labelFrom="lg"
+            variant="ghost"
+            active={view === "journey"}
+            onClick={() => setView("journey")}
+            className={view === "journey" ? "bg-secondary text-foreground" : ""}
+          />
         </div>
       </header>
 
@@ -449,6 +498,14 @@ export function CountriesPage({
           profileAvatarPhoto={profileAvatarPhoto ?? null}
           countryRoute={countryRoute}
           figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
+          publicMode={publicMode}
+        />
+      ) : view === "journey" ? (
+        <JourneyView
+          cities={(cities ?? []) as JourneyCity[]}
+          trips={(trips ?? []) as any[]}
+          links={(journeyLinks ?? []) as JourneyLink[]}
+          covers={journeyCovers ?? {}}
           publicMode={publicMode}
         />
       ) : view !== "table" ? (
@@ -595,6 +652,144 @@ export function CountriesPage({
         />
       ) : null}
     </div>
+  );
+}
+
+type JourneyCity = {
+  id: string;
+  name: string;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+type JourneyLink = {
+  trip_id: string;
+  city_id: string;
+  fecha_llegada?: string | null;
+  position?: number | null;
+};
+
+function JourneyView({
+  cities,
+  trips,
+  links,
+  covers,
+  publicMode,
+}: {
+  cities: JourneyCity[];
+  trips: any[];
+  links: JourneyLink[];
+  covers: Record<string, string>;
+  publicMode: boolean;
+}) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<any>(null);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cityById = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
+  const tripById = useMemo(() => new Map(trips.map((trip) => [trip.id, trip])), [trips]);
+  const sequence = useMemo(() => {
+    const seen = new Set<string>();
+    return [...links]
+      .sort((a, b) => {
+        const ad = a.fecha_llegada || tripById.get(a.trip_id)?.start_date || "9999-12-31";
+        const bd = b.fecha_llegada || tripById.get(b.trip_id)?.start_date || "9999-12-31";
+        return String(ad).localeCompare(String(bd)) || (a.position ?? 0) - (b.position ?? 0);
+      })
+      .filter((link) => {
+        if (!cityById.has(link.city_id) || seen.has(link.city_id)) return false;
+        seen.add(link.city_id);
+        return true;
+      })
+      .map((link) => cityById.get(link.city_id)!)
+      .filter((city) => city.lat != null && city.lng != null);
+  }, [links, cityById, tripById]);
+
+  useEffect(() => {
+    if (!playing || sequence.length < 2) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % sequence.length);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [playing, sequence.length]);
+
+  useEffect(() => {
+    if (index >= sequence.length && sequence.length) setIndex(sequence.length - 1);
+  }, [index, sequence.length]);
+
+  useEffect(() => {
+    if (!mapRef.current || !sequence.length || !hasMapsKey) return;
+    let cancelled = false;
+    loadMaps()
+      .then(() => {
+        if (cancelled || !mapRef.current) return;
+        const g = (window as any).google;
+        const current = sequence[index];
+        const map = new g.maps.Map(mapRef.current, {
+          center: { lat: Number(current.lat), lng: Number(current.lng) },
+          zoom: 3,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true,
+        });
+        const path = sequence.slice(0, index + 1).map((city) => ({ lat: Number(city.lat), lng: Number(city.lng) }));
+        if (path.length > 1) {
+          new g.maps.Polyline({ path, map, geodesic: true, strokeColor: "#8b5e3c", strokeOpacity: 0.8, strokeWeight: 2, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, scale: 3 }, offset: "0", repeat: "12px" }] });
+        }
+        const position = { lat: Number(current.lat), lng: Number(current.lng) };
+        new g.maps.Marker({ map, position, title: `${current.name}, ${current.country ?? ""}` });
+        if (overlayRef.current) overlayRef.current.setMap(null);
+        if (covers[current.id]) {
+          const OverlayView = g.maps.OverlayView;
+          class CoverOverlay extends OverlayView {
+            div: HTMLDivElement | null = null;
+            onAdd() {
+              this.div = document.createElement("div");
+              this.div.className = "pointer-events-none overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl";
+              this.div.style.width = "110px";
+              this.div.style.height = "78px";
+              const image = document.createElement("img");
+              image.src = supabase.storage.from("travel-photos").getPublicUrl(covers[current.id]).data.publicUrl;
+              image.alt = current.name;
+              image.style.cssText = "width:100%;height:100%;object-fit:cover";
+              this.div.appendChild(image);
+              this.getPanes().floatPane.appendChild(this.div);
+            }
+            draw() {
+              if (!this.div) return;
+              const projection = this.getProjection();
+              const point = projection.fromLatLngToDivPixel(new g.maps.LatLng(position.lat, position.lng));
+              if (point) { this.div.style.left = `${point.x - 55}px`; this.div.style.top = `${point.y - 96}px`; this.div.style.position = "absolute"; }
+            }
+            onRemove() { this.div?.remove(); this.div = null; }
+          }
+          overlayRef.current = new CoverOverlay();
+          overlayRef.current.setMap(map);
+        }
+      })
+      .catch(() => setError("No se pudo cargar el mapa."));
+    return () => { cancelled = true; if (overlayRef.current) { overlayRef.current.setMap(null); overlayRef.current = null; } };
+  }, [sequence, index, covers]);
+
+  if (!sequence.length) return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-muted-foreground">No hay ciudades con fecha y ubicación para mostrar la travesía.</div>;
+  const current = sequence[index];
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3">
+        <div><p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Mi travesía</p><h2 className="font-display text-xl font-semibold">{current.name}{current.country ? ` · ${current.country}` : ""}</h2></div>
+        <button type="button" onClick={() => setPlaying((value) => !value)} className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-secondary"><>{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</> {playing ? "Pausar" : "Mi travesía"}</button>
+      </div>
+      <div className="relative h-[55vh] min-h-[360px]">
+        <div ref={mapRef} className="h-full w-full" />
+        {!hasMapsKey && <div className="absolute inset-0 grid place-items-center bg-secondary/80 text-sm text-muted-foreground">Falta la clave de Google Maps.</div>}
+        {error && <div className="absolute left-3 top-3 rounded-md bg-destructive px-3 py-2 text-sm text-destructive-foreground">{error}</div>}
+        <button type="button" aria-label="Ciudad anterior" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value - 1 + sequence.length) % sequence.length); }} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" aria-label="Ciudad siguiente" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value + 1) % sequence.length); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronRight className="h-5 w-5" /></button>
+      </div>
+      <p className="p-3 text-center text-xs text-muted-foreground">{index + 1} de {sequence.length} ciudades · ordenadas de la más antigua a la más reciente</p>
+    </section>
   );
 }
 
