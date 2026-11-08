@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, LocateFixed, MapPin, Moon, Navigation, Search, Sun, X } from "lucide-react";
+import { ArrowRight, LocateFixed, MapPin, Moon, Navigation, Pause, Play, Search, Sun, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { WorldCityDialog } from "@/components/world/WorldCityDialog";
+import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { hasMapsKey, loadMaps } from "@/lib/gmaps";
 import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
@@ -28,7 +30,7 @@ type LocationPoint = {
   googleMapsUrl?: string;
 };
 
-type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string };
+type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string; cover_url?: string | null };
 type CityQueryRow = Omit<CityRow, "city"> & { name: string };
 type GoogleLocationSuggestion = { description: string; placeId: string };
 type GooglePrediction = { description: string; place_id: string };
@@ -292,6 +294,8 @@ function WorldGlobe({
   centerLng,
   frameIndex,
   spotlights,
+  routeFrom,
+  routeTo,
   onOpenCity,
 }: {
   origin: LocationPoint | null;
@@ -299,6 +303,8 @@ function WorldGlobe({
   centerLng: number;
   frameIndex?: number;
   spotlights: LocationPoint[];
+  routeFrom?: LocationPoint | null;
+  routeTo?: LocationPoint | null;
   onOpenCity: (point: LocationPoint) => void;
 }) {
   const globeFrames = [globe1, globe2, globe3, globe4, globe5, globe6, globe7, globe8];
@@ -315,7 +321,9 @@ function WorldGlobe({
         position: NonNullable<ReturnType<typeof markerPosition>>;
       } => Boolean(item.position && !item.position.hidden),
     );
-  const distance = distanceInKm(origin, destination);
+  const lineFrom = routeFrom !== undefined ? routeFrom : origin;
+  const lineTo = routeTo !== undefined ? routeTo : destination;
+  const distance = distanceInKm(lineFrom, lineTo);
   return (
     <div className="relative mx-auto aspect-square w-[min(82vw,440px)] min-w-[260px] max-w-[440px] lg:w-[min(48vw,560px)] lg:max-w-[560px]">
       <div className="absolute -inset-5 rounded-full bg-cyan-200/10 blur-3xl" />
@@ -330,7 +338,11 @@ function WorldGlobe({
             style={{ opacity: index === frame.index ? 1 : 0, transform: "scale(1.08)" }}
           />
         ))}
-        {originPosition && destinationPosition && (
+        {lineFrom && lineTo && (() => {
+          const fromPosition = markerPosition(lineFrom, frame);
+          const toPosition = markerPosition(lineTo, frame);
+          if (!fromPosition || !toPosition || fromPosition.hidden || toPosition.hidden) return null;
+          return (
           <svg
             className="pointer-events-none absolute inset-0 z-[5] h-full w-full overflow-visible"
             viewBox="0 0 100 100"
@@ -338,10 +350,10 @@ function WorldGlobe({
             aria-hidden="true"
           >
             <line
-              x1={originPosition.x}
-              y1={originPosition.y}
-              x2={destinationPosition.x}
-              y2={destinationPosition.y}
+              x1={fromPosition.x}
+              y1={fromPosition.y}
+              x2={toPosition.x}
+              y2={toPosition.y}
               stroke="rgba(255,255,255,.9)"
               strokeDasharray="1.4 1.4"
               strokeWidth=".55"
@@ -349,7 +361,7 @@ function WorldGlobe({
             />
             {distance !== null && (
               <g
-                transform={`translate(${(originPosition.x + destinationPosition.x) / 2} ${(originPosition.y + destinationPosition.y) / 2})`}
+                transform={`translate(${(fromPosition.x + toPosition.x) / 2} ${(fromPosition.y + toPosition.y) / 2})`}
               >
                 <text x="0" y=".8" fill="white" fontSize="2.5" textAnchor="middle">
                   {distance.toLocaleString("es-ES")} km
@@ -357,7 +369,8 @@ function WorldGlobe({
               </g>
             )}
           </svg>
-        )}
+          );
+        })()}
         {originPosition && !originPosition.hidden && (
           <button
             type="button"
@@ -451,6 +464,10 @@ export function WorldScreen() {
   const googleSearchRequest = useRef(0);
   const [autoFrame, setAutoFrame] = useState(0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [journeyStarted, setJourneyStarted] = useState(false);
+  const [journeyPlaying, setJourneyPlaying] = useState(false);
+  const [journeyIndex, setJourneyIndex] = useState(0);
+  const [coverViewerOpen, setCoverViewerOpen] = useState(false);
   const [cityDialogId, setCityDialogId] = useState<string | null>(null);
   const [externalCityDialog, setExternalCityDialog] = useState<LocationPoint | null>(null);
 
@@ -464,7 +481,7 @@ export function WorldScreen() {
       for (let from = 0; ; from += 1000) {
         let q = supabase
           .from("cities")
-          .select("id,name,country,lat,lng,user_id,visibility")
+          .select("id,name,country,lat,lng,user_id,visibility,cover_url")
           .not("lat", "is", null)
           .not("lng", "is", null);
         if (userId) q = q.eq("user_id", userId);
@@ -481,6 +498,56 @@ export function WorldScreen() {
     () => [...cities].sort((a, b) => normalize(a.city).localeCompare(normalize(b.city), "es")),
     [cities],
   );
+  const { data: cityCovers = {} } = useQuery<Record<string, string>>({
+    queryKey: ["world-city-covers", cities.map((city) => city.id).join(",")],
+    enabled: cities.length > 0,
+    queryFn: async () => {
+      const result: Record<string, string> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("photos")
+          .select("city_id,storage_path,created_at")
+          .in("city_id", cities.map((city) => city.id))
+          .eq("is_cover", true)
+          .not("storage_path", "is", null)
+          .order("created_at", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw error;
+        for (const photo of data ?? []) {
+          if (photo.city_id && photo.storage_path && !result[photo.city_id]) {
+            result[photo.city_id] = photo.storage_path;
+          }
+        }
+        if (!data || data.length < 1000) break;
+      }
+      return result;
+    },
+  });
+  const journeyCity = journeyStarted ? sortedCities[journeyIndex] ?? null : null;
+  const previousJourneyCity = journeyStarted && journeyIndex > 0 ? sortedCities[journeyIndex - 1] ?? null : null;
+  const journeyCover = journeyCity ? cityCovers[journeyCity.id] ?? journeyCity.cover_url ?? null : null;
+  useEffect(() => {
+    if (!sortedCities.length) {
+      setJourneyIndex(0);
+      setJourneyStarted(false);
+      setJourneyPlaying(false);
+      return;
+    }
+    setJourneyIndex((current) => Math.min(current, sortedCities.length - 1));
+  }, [sortedCities.length]);
+  useEffect(() => {
+    if (!journeyPlaying || sortedCities.length < 2) return;
+    const timer = window.setInterval(() => {
+      setJourneyIndex((current) => {
+        if (current >= sortedCities.length - 1) {
+          setJourneyPlaying(false);
+          return current;
+        }
+        return current + 1;
+      });
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [journeyPlaying, sortedCities.length]);
   const hasManualLocation = Boolean(origin || destination);
   useEffect(() => {
     if (hasManualLocation) return;
@@ -528,13 +595,18 @@ export function WorldScreen() {
     },
   });
   const autoFrameDetails = globeFrameFromIndex(autoFrame);
-  const sky = hasManualLocation
+  const journeyFrame = journeyCity ? globeFrame(journeyCity.lng) : null;
+  const sky = journeyCity
+    ? skyMode(journeyCity.lng)
+    : hasManualLocation
     ? skyMode(destination?.lng ?? origin?.lng ?? 0)
     : (["day", "sunset", "night", "sunrise"] as const)[autoFrame % 4];
-  const centerLng = hasManualLocation
+  const centerLng = journeyCity
+    ? journeyCity.lng
+    : hasManualLocation
     ? (destination?.lng ?? origin?.lng ?? 0)
     : autoFrameDetails.centerLng;
-  const activeFrame = hasManualLocation ? globeFrame(centerLng) : globeFrameFromIndex(autoFrame);
+  const activeFrame = journeyFrame ?? (hasManualLocation ? globeFrame(centerLng) : globeFrameFromIndex(autoFrame));
   const eligibleSpotlightCities = useMemo(
     () =>
       sortedCities.filter((city) => {
@@ -546,7 +618,7 @@ export function WorldScreen() {
           isFarEnoughFromSelected(city, destination)
         );
       }),
-    [sortedCities, activeFrame, origin, destination],
+    [sortedCities, activeFrame, origin, destination, journeyCity],
   );
   useEffect(() => {
     if (!eligibleSpotlightCities.length) {
@@ -561,6 +633,7 @@ export function WorldScreen() {
     return () => window.clearInterval(timer);
   }, [eligibleSpotlightCities.length]);
   const spotlights = useMemo(() => {
+    if (journeyCity) return [journeyCity];
     if (!eligibleSpotlightCities.length) return [];
     const selected: CityRow[] = [];
     for (let offset = 0; offset < eligibleSpotlightCities.length; offset += 1) {
@@ -572,7 +645,7 @@ export function WorldScreen() {
       }
     }
     return selected;
-  }, [eligibleSpotlightCities, spotlightIndex]);
+  }, [eligibleSpotlightCities, spotlightIndex, journeyCity]);
   const skyImage =
     sky === "day" ? skyDay : sky === "night" ? skyNight : sky === "sunset" ? skySunset : skySunrise;
   const applyText = (
@@ -786,8 +859,10 @@ export function WorldScreen() {
               origin={origin}
               destination={destination}
               centerLng={centerLng}
-              frameIndex={hasManualLocation ? undefined : autoFrame}
+              frameIndex={journeyFrame ? journeyFrame.index : hasManualLocation ? undefined : autoFrame}
               spotlights={spotlights}
+              routeFrom={journeyStarted ? previousJourneyCity : undefined}
+              routeTo={journeyStarted ? journeyCity : undefined}
               onOpenCity={openCity}
             />
             <div className="mt-9 text-center text-xs text-white/65">
@@ -795,6 +870,56 @@ export function WorldScreen() {
             </div>
           </div>
           <aside className="order-1 space-y-2.5 lg:order-2">
+            <button
+              type="button"
+              disabled={!sortedCities.length}
+              onClick={() => {
+                if (!journeyStarted) {
+                  setJourneyIndex(0);
+                  setJourneyStarted(true);
+                  setJourneyPlaying(true);
+                } else {
+                  setJourneyPlaying((playing) => !playing);
+                }
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white shadow-lg backdrop-blur transition hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {journeyPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {journeyPlaying ? "Pausar mi travesía" : journeyStarted ? "Continuar mi travesía" : "Mi travesía"}
+            </button>
+            {journeyCity && (
+              <div className="overflow-hidden rounded-3xl border border-white/20 bg-black/15 p-2 backdrop-blur-md">
+                <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
+                  {journeyCity.city} · {journeyCity.country}
+                </div>
+                {journeyCover ? (
+                  <button
+                    type="button"
+                    onClick={() => cityCovers[journeyCity.id] && setCoverViewerOpen(true)}
+                    className="block aspect-[16/9] w-full overflow-hidden rounded-2xl bg-black/20 text-left"
+                    aria-label={`Ampliar portada de ${journeyCity.city}`}
+                  >
+                    {cityCovers[journeyCity.id] ? (
+                      <HeicImage
+                        storagePath={cityCovers[journeyCity.id]}
+                        alt={`Portada de ${journeyCity.city}`}
+                        className="h-full w-full object-cover transition hover:scale-[1.02]"
+                      />
+                    ) : (
+                      <img
+                        src={journeyCover}
+                        alt={`Portada de ${journeyCity.city}`}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </button>
+                ) : (
+                  <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-white/5 text-xs text-white/45">
+                    Esta ciudad no tiene portada
+                  </div>
+                )}
+              </div>
+            )}
             <label className="flex items-center gap-2 px-1 text-xs text-white/75">
               <input
                 type="checkbox"
@@ -954,6 +1079,19 @@ export function WorldScreen() {
         }}
         onOpenTrip={openTrip}
       />
+      {journeyCity && cityCovers[journeyCity.id] && (
+        <MediaViewerDialog
+          items={[{
+            id: journeyCity.id,
+            kind: "photo",
+            storage_path: cityCovers[journeyCity.id],
+            caption: journeyCity.city,
+          }]}
+          selectedId={journeyCity.id}
+          open={coverViewerOpen}
+          onOpenChange={setCoverViewerOpen}
+        />
+      )}
     </main>
   );
 }
