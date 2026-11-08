@@ -8,7 +8,7 @@ import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { CityRoutesSection } from "@/components/city-routes/CityRoutesSection";
 import { fetchCityRoutes } from "@/lib/city-routes";
 import { AIManagerProvider } from "@/lib/ai-manager/store";
-import { ArrowLeft, MapPin, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
+import { ArrowLeft, ExternalLink, Link as LinkIcon, MapPin, Phone, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 
@@ -42,18 +42,20 @@ function PublicCityDetail() {
     queryKey: ["public-city-places", id],
     queryFn: async () => (await supabase.from("places").select("*").eq("city_id", id)).data ?? [],
   });
-  const { data: placePhotoIds = new Set<string>() } = useQuery({
-    queryKey: ["public-place-photo-ids", id],
+  const { data: siteMediaIds = new Set<string>() } = useQuery({
+    queryKey: ["public-city-site-media-ids", id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("photos")
-        .select("site_id")
-        .eq("site_type", "place")
-        .eq("city_id", id)
-        .eq("visibility", "public")
-        .not("site_id", "is", null);
-      if (error) throw error;
-      return new Set((data ?? []).map((photo) => photo.site_id).filter((siteId): siteId is string => Boolean(siteId)));
+      const [photosResult, postsResult] = await Promise.all([
+        supabase.from("photos").select("site_id").eq("city_id", id).eq("visibility", "public").not("site_id", "is", null),
+        supabase.from("instagram_embeds").select("site_id").eq("city_id", id).eq("visibility", "public").not("site_id", "is", null),
+      ]);
+      if (photosResult.error) throw photosResult.error;
+      if (postsResult.error) throw postsResult.error;
+      return new Set(
+        [...(photosResult.data ?? []), ...(postsResult.data ?? [])]
+          .map((media) => media.site_id)
+          .filter((siteId): siteId is string => Boolean(siteId)),
+      );
     },
   });
   const { data: restaurants } = useQuery({
@@ -116,26 +118,29 @@ function PublicCityDetail() {
           </Link>
         </div>
 
-          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={placePhotoIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id, cityId: id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
+          <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={siteMediaIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id, cityId: id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
             {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
+            <GoogleMeta item={p} />
           </>
         )} />
 
-        <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} mediaPreview={{ siteType: "restaurant", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(r: any) => (
+        <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} photoIds={siteMediaIds} mediaPreview={{ siteType: "restaurant", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(r: any) => (
           <>
             <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
             {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
             {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
+            <GoogleMeta item={r} />
           </>
         )} />
 
-        <Section title="Hoteles" icon={<HotelIcon className="h-5 w-5" />} items={hotels ?? []} mediaPreview={{ siteType: "hotel", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(h: any) => (
+        <Section title="Hoteles" icon={<HotelIcon className="h-5 w-5" />} items={hotels ?? []} photoIds={siteMediaIds} mediaPreview={{ siteType: "hotel", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(h: any) => (
           <>
             {h.address && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{h.address}</p>}
             {h.notes && <p className="mt-2 text-sm text-foreground/80">{h.notes}</p>}
+            <GoogleMeta item={h} />
           </>
         )} />
 
@@ -157,6 +162,32 @@ function PublicCityDetail() {
           </AIManagerProvider>
         </section>}
       </main>
+    </div>
+  );
+}
+
+function GoogleMeta({ item }: { item: any }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {item.google_rating != null && Number.isFinite(Number(item.google_rating)) && (
+        <span className="text-amber-accent">★ {Number(item.google_rating).toFixed(1)} Google</span>
+      )}
+      {item.phone && (
+        <span className="inline-flex items-center gap-1">
+          <Phone className="h-3 w-3" />
+          {item.phone}
+        </span>
+      )}
+      {item.website && (
+        <a href={item.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <LinkIcon className="h-3 w-3" /> Web
+        </a>
+      )}
+      {item.google_maps_url && (
+        <a href={item.google_maps_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <ExternalLink className="h-3 w-3" /> Google Maps
+        </a>
+      )}
     </div>
   );
 }
