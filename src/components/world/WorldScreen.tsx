@@ -30,7 +30,13 @@ type LocationPoint = {
   googleMapsUrl?: string;
 };
 
-type CityRow = LocationPoint & { id: string; user_id?: string; visibility?: string; cover_url?: string | null };
+type CityRow = LocationPoint & {
+  id: string;
+  user_id?: string;
+  visibility?: string;
+  cover_url?: string | null;
+  created_at?: string | null;
+};
 type CityQueryRow = Omit<CityRow, "city"> & { name: string };
 type GoogleLocationSuggestion = { description: string; placeId: string };
 type GooglePrediction = { description: string; place_id: string };
@@ -481,7 +487,7 @@ export function WorldScreen() {
       for (let from = 0; ; from += 1000) {
         let q = supabase
           .from("cities")
-          .select("id,name,country,lat,lng,user_id,visibility,cover_url")
+          .select("id,name,country,lat,lng,user_id,visibility,cover_url,created_at")
           .not("lat", "is", null)
           .not("lng", "is", null);
         if (userId) q = q.eq("user_id", userId);
@@ -495,7 +501,12 @@ export function WorldScreen() {
     },
   });
   const sortedCities = useMemo(
-    () => [...cities].sort((a, b) => normalize(a.city).localeCompare(normalize(b.city), "es")),
+    () =>
+      [...cities].sort((a, b) => {
+        const aDate = a.created_at ?? "9999-12-31T23:59:59";
+        const bDate = b.created_at ?? "9999-12-31T23:59:59";
+        return aDate.localeCompare(bDate) || normalize(a.city).localeCompare(normalize(b.city), "es");
+      }),
     [cities],
   );
   const { data: cityCovers = {} } = useQuery<Record<string, string>>({
@@ -545,7 +556,7 @@ export function WorldScreen() {
         }
         return current + 1;
       });
-    }, 1500);
+    }, 2000);
     return () => window.clearInterval(timer);
   }, [journeyPlaying, sortedCities.length]);
   const hasManualLocation = Boolean(origin || destination);
@@ -797,6 +808,12 @@ export function WorldScreen() {
       to: userId ? "/essential-places" : "/explore/essential-places",
       ...(userId ? {} : { search: { cityId: destinationCity?.id, placeId: undefined } }),
     } as never);
+  const stopJourneyForManualLocation = () => {
+    if (!journeyStarted) return;
+    setJourneyStarted(false);
+    setJourneyPlaying(false);
+    setJourneyIndex(0);
+  };
   const destinationResults = destinationCity ? (
     <div className="space-y-2.5">
       <p className="px-1 text-[11px] uppercase tracking-[.16em] text-white/55">
@@ -875,6 +892,13 @@ export function WorldScreen() {
               disabled={!sortedCities.length}
               onClick={() => {
                 if (!journeyStarted) {
+                  setOrigin(null);
+                  setDestination(null);
+                  setOriginText("");
+                  setDestinationText("");
+                  setGoogleSuggestions([]);
+                  setActiveLocationField(null);
+                  setLocationStatus("");
                   setJourneyIndex(0);
                   setJourneyStarted(true);
                   setJourneyPlaying(true);
@@ -945,6 +969,7 @@ export function WorldScreen() {
                   onFocus={() => setActiveLocationField("origin")}
                   onChange={(e) => {
                     const value = e.target.value;
+                    stopJourneyForManualLocation();
                     if (registeredCitiesOnly) applyText(value, setOriginText, setOrigin);
                     else {
                       setOriginText(value);
@@ -1004,6 +1029,7 @@ export function WorldScreen() {
                   onFocus={() => setActiveLocationField("destination")}
                   onChange={(e) => {
                     const value = e.target.value;
+                    stopJourneyForManualLocation();
                     if (registeredCitiesOnly) applyText(value, setDestinationText, setDestination);
                     else {
                       setDestinationText(value);
