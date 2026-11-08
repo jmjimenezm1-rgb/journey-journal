@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import {
   Table2,
   Map as MapIcon,
@@ -684,10 +685,11 @@ function JourneyView({
   publicMode: boolean;
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<any>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [showAllRoutes, setShowAllRoutes] = useState(false);
   const cityById = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.id, trip])), [trips]);
   const sequence = useMemo(() => {
@@ -706,6 +708,22 @@ function JourneyView({
       .map((link) => cityById.get(link.city_id)!)
       .filter((city) => city.lat != null && city.lng != null);
   }, [links, cityById, tripById]);
+  const visitDateByCityId = useMemo(() => {
+    const result = new Map<string, string>();
+    [...links]
+      .sort((a, b) => {
+        const ad = a.fecha_llegada || tripById.get(a.trip_id)?.start_date || "9999-12-31";
+        const bd = b.fecha_llegada || tripById.get(b.trip_id)?.start_date || "9999-12-31";
+        return String(ad).localeCompare(String(bd));
+      })
+      .forEach((link) => {
+        if (!result.has(link.city_id)) {
+          const date = link.fecha_llegada || tripById.get(link.trip_id)?.start_date;
+          if (date) result.set(link.city_id, String(date));
+        }
+      });
+    return result;
+  }, [links, tripById]);
 
   useEffect(() => {
     if (!playing || sequence.length < 2) return;
@@ -734,61 +752,68 @@ function JourneyView({
           streetViewControl: false,
           fullscreenControl: true,
         });
-        const path = sequence.slice(0, index + 1).map((city) => ({ lat: Number(city.lat), lng: Number(city.lng) }));
+        const pathStart = showAllRoutes ? 0 : Math.max(0, index - 4);
+        const path = sequence.slice(pathStart, index + 1).map((city) => ({ lat: Number(city.lat), lng: Number(city.lng) }));
         if (path.length > 1) {
           new g.maps.Polyline({ path, map, geodesic: true, strokeColor: "#8b5e3c", strokeOpacity: 0.8, strokeWeight: 2, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, scale: 3 }, offset: "0", repeat: "12px" }] });
         }
         const position = { lat: Number(current.lat), lng: Number(current.lng) };
         new g.maps.Marker({ map, position, title: `${current.name}, ${current.country ?? ""}` });
-        if (overlayRef.current) overlayRef.current.setMap(null);
-        if (covers[current.id]) {
-          const OverlayView = g.maps.OverlayView;
-          class CoverOverlay extends OverlayView {
-            div: HTMLDivElement | null = null;
-            onAdd() {
-              this.div = document.createElement("div");
-              this.div.className = "pointer-events-none overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl";
-              this.div.style.width = "110px";
-              this.div.style.height = "78px";
-              const image = document.createElement("img");
-              image.src = supabase.storage.from("travel-photos").getPublicUrl(covers[current.id]).data.publicUrl;
-              image.alt = current.name;
-              image.style.cssText = "width:100%;height:100%;object-fit:cover";
-              this.div.appendChild(image);
-              this.getPanes().floatPane.appendChild(this.div);
-            }
-            draw() {
-              if (!this.div) return;
-              const projection = this.getProjection();
-              const point = projection.fromLatLngToDivPixel(new g.maps.LatLng(position.lat, position.lng));
-              if (point) { this.div.style.left = `${point.x - 55}px`; this.div.style.top = `${point.y - 96}px`; this.div.style.position = "absolute"; }
-            }
-            onRemove() { this.div?.remove(); this.div = null; }
-          }
-          overlayRef.current = new CoverOverlay();
-          overlayRef.current.setMap(map);
-        }
       })
       .catch(() => setError("No se pudo cargar el mapa."));
-    return () => { cancelled = true; if (overlayRef.current) { overlayRef.current.setMap(null); overlayRef.current = null; } };
-  }, [sequence, index, covers]);
+    return () => { cancelled = true; };
+  }, [sequence, index, covers, showAllRoutes]);
 
   if (!sequence.length) return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-muted-foreground">No hay ciudades con fecha y ubicación para mostrar la travesía.</div>;
   const current = sequence[index];
+  const currentVisitDate = visitDateByCityId.get(current.id);
+  const currentVisitLabel = currentVisitDate
+    ? new Date(`${currentVisitDate.slice(0, 10)}T00:00:00`).toLocaleDateString("es-ES", {
+        month: "long",
+        year: "numeric",
+      })
+    : null;
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3">
-        <div><p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Mi travesía</p><h2 className="font-display text-xl font-semibold">{current.name}{current.country ? ` · ${current.country}` : ""}</h2></div>
-        <button type="button" onClick={() => setPlaying((value) => !value)} className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-secondary"><>{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</> {playing ? "Pausar" : "Mi travesía"}</button>
+        <div><p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Mi travesía</p><h2 className="font-display text-xl font-semibold">{current.name}{current.country ? ` · ${current.country}` : ""}</h2>{currentVisitLabel && <p className="text-sm capitalize text-muted-foreground">{currentVisitLabel}</p>}</div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={showAllRoutes} onChange={(event) => setShowAllRoutes(event.target.checked)} />
+            Mostrar toda la ruta
+          </label>
+          <button type="button" onClick={() => setPlaying((value) => !value)} className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-secondary"><>{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</> {playing ? "Pausar" : "Mi travesía"}</button>
+        </div>
       </div>
       <div className="relative h-[55vh] min-h-[360px]">
         <div ref={mapRef} className="h-full w-full" />
         {!hasMapsKey && <div className="absolute inset-0 grid place-items-center bg-secondary/80 text-sm text-muted-foreground">Falta la clave de Google Maps.</div>}
         {error && <div className="absolute left-3 top-3 rounded-md bg-destructive px-3 py-2 text-sm text-destructive-foreground">{error}</div>}
+        {covers[current.id] && (
+          <button
+            type="button"
+            aria-label={`Ampliar portada de ${current.name}`}
+            onClick={() => setMediaOpen(true)}
+            className="absolute left-1/2 top-1/2 z-10 h-[78px] w-[110px] -translate-x-1/2 -translate-y-[120px] overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105"
+          >
+            <HeicImage
+              storagePath={covers[current.id]}
+              alt={`Portada de ${current.name}`}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          </button>
+        )}
         <button type="button" aria-label="Ciudad anterior" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value - 1 + sequence.length) % sequence.length); }} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronLeft className="h-5 w-5" /></button>
         <button type="button" aria-label="Ciudad siguiente" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value + 1) % sequence.length); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronRight className="h-5 w-5" /></button>
       </div>
       <p className="p-3 text-center text-xs text-muted-foreground">{index + 1} de {sequence.length} ciudades · ordenadas de la más antigua a la más reciente</p>
+      <MediaViewerDialog
+        items={covers[current.id] ? [{ id: current.id, kind: "photo", storage_path: covers[current.id], caption: current.name }] : []}
+        selectedId={current.id}
+        open={mediaOpen}
+        onOpenChange={setMediaOpen}
+      />
     </section>
   );
 }
