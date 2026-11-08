@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { WorldCityDialog } from "@/components/world/WorldCityDialog";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
+import { getHeicPreview, isHeicSource } from "@/lib/heic";
+import { getPhotoUrl } from "@/lib/photo-url";
 import { hasMapsKey, loadMaps } from "@/lib/gmaps";
 import globe1 from "@/assets/world/world-1.png";
 import globe2 from "@/assets/world/world-2.png";
@@ -559,6 +561,28 @@ export function WorldScreen() {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [journeyPlaying, sortedCities.length]);
+  useEffect(() => {
+    const nextCity = sortedCities[journeyIndex + 1];
+    const nextStoragePath = nextCity ? cityCovers[nextCity.id] : null;
+    if (!nextStoragePath) return;
+    let cancelled = false;
+    void getPhotoUrl(nextStoragePath)
+      .then((url) => {
+        if (cancelled) return;
+        if (isHeicSource(nextStoragePath) || isHeicSource(url)) {
+          return getHeicPreview(url, nextStoragePath);
+        }
+        const image = new Image();
+        image.src = url;
+        return undefined;
+      })
+      .catch((error) => {
+        if (!cancelled) console.warn("No se pudo precargar la portada siguiente", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cityCovers, journeyIndex, sortedCities]);
   const hasManualLocation = Boolean(origin || destination);
   useEffect(() => {
     if (hasManualLocation) return;
