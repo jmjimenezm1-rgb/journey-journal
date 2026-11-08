@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import {
   Table2,
   Map as MapIcon,
@@ -18,11 +19,15 @@ import {
   Landmark,
   Maximize2,
   Minimize2,
+  Navigation,
+  Play,
+  Pause,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
-import { countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
+import { cityDaysMap, countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
+import publicPassportTraveler from "@/assets/public-passport-traveler.jpg";
 
 export const Route = createFileRoute("/_authenticated/countries/")({
   head: () => ({
@@ -38,8 +43,14 @@ export const Route = createFileRoute("/_authenticated/countries/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { view: CountriesOverviewView } => ({
+    view:
+      search.view === "table" || search.view === "data" || search.view === "passport" || search.view === "journey"
+        ? search.view
+        : "map",
+  }),
   ssr: false,
-  component: CountriesPage,
+  component: () => <CountriesPage initialView={Route.useSearch().view} />,
 });
 
 type CountryRow = {
@@ -52,6 +63,8 @@ type CountryRow = {
   livedYears: number;
   km: number;
   days: number;
+  topEssentialPlaces: string[];
+  topCities: Array<{ name: string; days: number }>;
   firstVisit: string | null;
   lastVisit: string | null;
   lat: number | null;
@@ -66,8 +79,19 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) {
-  const [view, setView] = useState<"table" | "map" | "data" | "passport">("map");
+export type CountriesOverviewView = "table" | "map" | "data" | "passport" | "journey";
+
+export function CountriesPage({
+  publicMode = false,
+  initialView = "map",
+  publicProfileId,
+}: {
+  publicMode?: boolean;
+  initialView?: CountriesOverviewView;
+  publicProfileId?: string;
+}) {
+  const [view, setView] = useState<CountriesOverviewView>(initialView);
+  useEffect(() => setView(initialView), [initialView]);
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const navigate = useNavigate();
@@ -85,7 +109,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     queryFn: async () =>
       (
         await (supabase.from("home_media_settings") as any)
-          .select("show_country_figures_web,show_country_figures_mobile,country_figure_icons")
+          .select("show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data")
           .eq("id", true)
           .maybeSingle()
       ).data,
@@ -93,6 +117,10 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
   const showCountryFigures = isMobile
     ? countryDataSettings?.show_country_figures_mobile !== false
     : countryDataSettings?.show_country_figures_web !== false;
+  const hideCountryData = countryDataSettings?.hide_country_data === true;
+  useEffect(() => {
+    if (hideCountryData && view === "data") setView("map");
+  }, [hideCountryData, view]);
 
   const toggleMetric = (metric: DisplayMetric) => {
     setMetrics((current) => {
@@ -104,7 +132,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
   };
 
   const { data: trips } = useQuery({
-    queryKey: ["countries-trips", publicMode],
+    queryKey: ["countries-trips", publicMode, publicProfileId],
     //queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
     queryFn: async () => {
       const {
@@ -114,6 +142,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         .from("trips")
         .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -122,7 +151,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     },
   });
   const { data: cities } = useQuery({
-    queryKey: ["countries-cities", publicMode],
+    queryKey: ["countries-cities", publicMode, publicProfileId],
     //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
     queryFn: async () => {
       const {
@@ -130,6 +159,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       } = await supabase.auth.getUser();
       let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -148,40 +178,85 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
       (await supabase.from("trip_cities").select("trip_id,city_id").in("trip_id", publicTripIds))
         .data ?? [],
   });
+  const journeyTripIds = useMemo(
+    () => (trips ?? []).map((trip: any) => trip.id).filter(Boolean),
+    [trips],
+  );
+  const { data: journeyLinks } = useQuery({
+    queryKey: ["countries-journey-links", publicMode, publicProfileId, journeyTripIds],
+    enabled: journeyTripIds.length > 0,
+    queryFn: async () =>
+      (await supabase
+        .from("trip_cities")
+        .select("trip_id,city_id,fecha_llegada,position")
+        .in("trip_id", journeyTripIds)
+        .order("fecha_llegada", { ascending: true, nullsFirst: false })
+        .order("position", { ascending: true })).data ?? [],
+  });
+  const journeyCityIds = useMemo(
+    () => [...new Set((journeyLinks ?? []).map((link: any) => link.city_id).filter(Boolean))],
+    [journeyLinks],
+  );
+  const { data: journeyCovers } = useQuery({
+    queryKey: ["countries-journey-covers", publicMode, journeyCityIds],
+    enabled: journeyCityIds.length > 0,
+    queryFn: async () => {
+      let query = supabase
+        .from("photos")
+        .select("city_id,storage_path,created_at,is_cover")
+        .in("city_id", journeyCityIds)
+        .eq("is_cover", true)
+        .order("created_at", { ascending: false });
+      if (publicMode) query = query.eq("visibility", "public");
+      const { data, error } = await query;
+      if (error) throw error;
+      const result: Record<string, string> = {};
+      for (const photo of data ?? []) {
+        if (photo.city_id && photo.storage_path && !result[photo.city_id]) {
+          result[photo.city_id] = photo.storage_path;
+        }
+      }
+      return result;
+    },
+  });
   const { data: profile } = useQuery({
-    queryKey: ["profile-basics", publicMode],
+    queryKey: ["profile-basics", publicMode, publicProfileId],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (publicMode || !user) return null;
+      if ((!publicMode && !user) || (publicMode && !publicProfileId)) return null;
+      const profileId = publicMode ? publicProfileId : user?.id;
+      if (!profileId) return null;
       return (
         await supabase
           .from("profiles")
           .select(
             "display_name,birth_date,birth_city,residence_city,residence_country,country,avatar_url,created_at,residence_records",
           )
-          .eq("id", user.id)
+          .eq("id", profileId)
           .maybeSingle()
       ).data as ProfileLite | null;
     },
   });
   const { data: profileAvatarPhoto } = useQuery({
-    queryKey: ["passport-avatar-photo", (profile as any)?.avatar_url],
-    enabled: !publicMode && Boolean((profile as any)?.avatar_url),
+    queryKey: ["passport-avatar-photo", publicMode, publicProfileId, (profile as any)?.avatar_url],
+    enabled: Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(publicProfileId)),
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       const avatarUrl = (profile as any)?.avatar_url as string | undefined;
-      if (!user || !avatarUrl) return null;
+      const ownerId = publicMode ? publicProfileId : user?.id;
+      if (!ownerId || !avatarUrl) return null;
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
+        let photosQuery = supabase
           .from("photos")
           .select("storage_path")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .range(from, from + 999);
+          .eq("user_id", ownerId)
+          .order("created_at", { ascending: false });
+        if (publicMode) photosQuery = photosQuery.eq("visibility", "public");
+        const { data, error } = await photosQuery.range(from, from + 999);
         if (error) throw error;
         const match = (data ?? []).find(
           (photo) =>
@@ -195,16 +270,17 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     },
   });
   const { data: essentialPlaces } = useQuery({
-    queryKey: ["countries-essential-places", publicMode],
+    queryKey: ["countries-essential-places", publicMode, publicProfileId],
     queryFn: async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       let query = supabase
         .from("places")
-        .select("city_id,relevance")
+        .select("city_id,name,rating,relevance")
         .eq("relevance", "imprescindible");
       if (publicMode) query = query.eq("visibility", "public");
+      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!user) return [];
         query = query.eq("user_id", user.id);
@@ -283,14 +359,40 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
     }
     const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
     const essentialByCountry = new Map<string, number>();
+    const topEssentialByCountry = new Map<string, Array<{ name: string; rating: number }>>();
     for (const place of (essentialPlaces ?? []) as any[]) {
       const country = cityCountryMap.get(place.city_id);
-      if (country) essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+      if (country) {
+        essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+        const rating = Number(place.rating ?? 0) || 0;
+        const current = topEssentialByCountry.get(country) ?? [];
+        current.push({ name: String(place.name ?? ""), rating });
+        current.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "es"));
+        topEssentialByCountry.set(country, current.slice(0, 3));
+      }
     }
     const dayMap = countryDaysMap(
       ((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })),
       profile ?? undefined,
     );
+    const cityDayMap = cityDaysMap(
+      ((cities ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
+      profile ?? undefined,
+    );
+    const topCitiesByCountry = new Map<string, Array<{ name: string; days: number }>>();
+    for (const city of (cities ?? []) as any[]) {
+      const days = publicMode
+        ? Math.max(0, Number(city.dias ?? 0) || 0)
+        : Math.max(0, Number(cityDayMap.get(city.id) ?? 0));
+      if (!city.country || !city.name || days <= 0) continue;
+      const key = normCountry(city.country);
+      const current = topCitiesByCountry.get(key) ?? [];
+      const existing = current.find((item) => normCountry(item.name) === normCountry(city.name));
+      if (existing) existing.days += days;
+      else current.push({ name: String(city.name), days });
+      current.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "es"));
+      topCitiesByCountry.set(key, current.slice(0, 3));
+    }
     return (
       [...map.entries()]
         .map(([country, e]) => ({
@@ -299,6 +401,10 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           visits: e.visits,
           cities: e.cities,
           essentialPlaces: essentialByCountry.get(country) ?? 0,
+          topEssentialPlaces: (topEssentialByCountry.get(country) ?? [])
+            .map((place) => place.name)
+            .filter(Boolean),
+          topCities: topCitiesByCountry.get(normCountry(country)) ?? [],
           years: yearsRange(e.years),
           livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
           km: e.km,
@@ -316,14 +422,14 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         //.sort((a, b) => a.country.localeCompare(b.country));
         .sort((a, b) => b.trips - a.trips)
     );
-  }, [trips, cities, profile, essentialPlaces, publicMode, publicTripIds, publicTripCities]);
+  }, [trips, cities, profile, essentialPlaces, publicMode, publicProfileId, publicTripIds, publicTripCities]);
 
   const countryRoute = publicMode ? "/explore/countries/$country" : "/countries/$country";
   const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {
     navigate({
       to: countryRoute as any,
       params: { country } as any,
-      search: { countryTab } as any,
+      search: { countryTab, view: view === "table" ? "table" : "map" } as any,
     });
   };
 
@@ -358,15 +464,17 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
             onClick={() => setView("map")}
             className={view === "map" ? "bg-secondary text-foreground" : ""}
           />
-          <IconAction
-            icon={LayoutDashboard}
-            label="Datos"
-            labelFrom="lg"
-            variant="ghost"
-            active={view === "data"}
-            onClick={() => setView("data")}
-            className={view === "data" ? "bg-secondary text-foreground" : ""}
-          />
+          {!hideCountryData && (
+            <IconAction
+              icon={LayoutDashboard}
+              label="Datos"
+              labelFrom="lg"
+              variant="ghost"
+              active={view === "data"}
+              onClick={() => setView("data")}
+              className={view === "data" ? "bg-secondary text-foreground" : ""}
+            />
+          )}
           <IconAction
             icon={BookOpen}
             label="Pasaporte"
@@ -376,6 +484,15 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
             onClick={() => setView("passport")}
             className={view === "passport" ? "bg-secondary text-foreground" : ""}
           />
+          <IconAction
+            icon={Navigation}
+            label="Mi travesía"
+            labelFrom="lg"
+            variant="ghost"
+            active={view === "journey"}
+            onClick={() => setView("journey")}
+            className={view === "journey" ? "bg-secondary text-foreground" : ""}
+          />
         </div>
       </header>
 
@@ -384,6 +501,16 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           rows={rows}
           profile={profile as any}
           profileAvatarPhoto={profileAvatarPhoto ?? null}
+          countryRoute={countryRoute}
+          figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
+          publicMode={publicMode}
+        />
+      ) : view === "journey" ? (
+        <JourneyView
+          cities={(cities ?? []) as JourneyCity[]}
+          trips={(trips ?? []) as any[]}
+          links={(journeyLinks ?? []) as JourneyLink[]}
+          covers={journeyCovers ?? {}}
           publicMode={publicMode}
         />
       ) : view !== "table" ? (
@@ -427,7 +554,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                     <Link
                       to={countryRoute as any}
                       params={{ country: r.country } as any}
-                      search={{ countryTab: "trips" } as any}
+                      search={{ countryTab: "trips", view } as any}
                       onClick={(event) => {
                         if (publicMode) {
                           event.preventDefault();
@@ -453,7 +580,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "trips" } as any}
+                        search={{ countryTab: "trips", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -469,7 +596,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "cities" } as any}
+                        search={{ countryTab: "cities", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -485,7 +612,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
                       <Link
                         to={countryRoute as any}
                         params={{ country: r.country } as any}
-                        search={{ countryTab: "places" } as any}
+                        search={{ countryTab: "places", view } as any}
                         onClick={(event) => {
                           if (publicMode) {
                             event.preventDefault();
@@ -518,7 +645,7 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
           </table>
         </div>
       ) : view === "map" ? (
-        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} publicMode={publicMode} />
+        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} view={view} publicMode={publicMode} />
       ) : view === "data" ? (
         <CountriesData
           rows={rows}
@@ -530,6 +657,168 @@ export function CountriesPage({ publicMode = false }: { publicMode?: boolean }) 
         />
       ) : null}
     </div>
+  );
+}
+
+type JourneyCity = {
+  id: string;
+  name: string;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+type JourneyLink = {
+  trip_id: string;
+  city_id: string;
+  fecha_llegada?: string | null;
+  position?: number | null;
+};
+
+function JourneyView({
+  cities,
+  trips,
+  links,
+  covers,
+  publicMode,
+}: {
+  cities: JourneyCity[];
+  trips: any[];
+  links: JourneyLink[];
+  covers: Record<string, string>;
+  publicMode: boolean;
+}) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [showAllRoutes, setShowAllRoutes] = useState(false);
+  const cityById = useMemo(() => new Map(cities.map((city) => [city.id, city])), [cities]);
+  const tripById = useMemo(() => new Map(trips.map((trip) => [trip.id, trip])), [trips]);
+  const sequence = useMemo(() => {
+    const seen = new Set<string>();
+    return [...links]
+      .sort((a, b) => {
+        const ad = a.fecha_llegada || tripById.get(a.trip_id)?.start_date || "9999-12-31";
+        const bd = b.fecha_llegada || tripById.get(b.trip_id)?.start_date || "9999-12-31";
+        return String(ad).localeCompare(String(bd)) || (a.position ?? 0) - (b.position ?? 0);
+      })
+      .filter((link) => {
+        if (!cityById.has(link.city_id) || seen.has(link.city_id)) return false;
+        seen.add(link.city_id);
+        return true;
+      })
+      .map((link) => cityById.get(link.city_id)!)
+      .filter((city) => city.lat != null && city.lng != null);
+  }, [links, cityById, tripById]);
+  const visitDateByCityId = useMemo(() => {
+    const result = new Map<string, string>();
+    [...links]
+      .sort((a, b) => {
+        const ad = a.fecha_llegada || tripById.get(a.trip_id)?.start_date || "9999-12-31";
+        const bd = b.fecha_llegada || tripById.get(b.trip_id)?.start_date || "9999-12-31";
+        return String(ad).localeCompare(String(bd));
+      })
+      .forEach((link) => {
+        if (!result.has(link.city_id)) {
+          const date = link.fecha_llegada || tripById.get(link.trip_id)?.start_date;
+          if (date) result.set(link.city_id, String(date));
+        }
+      });
+    return result;
+  }, [links, tripById]);
+
+  useEffect(() => {
+    if (!playing || sequence.length < 2) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % sequence.length);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [playing, sequence.length]);
+
+  useEffect(() => {
+    if (index >= sequence.length && sequence.length) setIndex(sequence.length - 1);
+  }, [index, sequence.length]);
+
+  useEffect(() => {
+    if (!mapRef.current || !sequence.length || !hasMapsKey) return;
+    let cancelled = false;
+    loadMaps()
+      .then(() => {
+        if (cancelled || !mapRef.current) return;
+        const g = (window as any).google;
+        const current = sequence[index];
+        const map = new g.maps.Map(mapRef.current, {
+          center: { lat: Number(current.lat), lng: Number(current.lng) },
+          zoom: 3,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true,
+        });
+        const pathStart = showAllRoutes ? 0 : Math.max(0, index - 4);
+        const path = sequence.slice(pathStart, index + 1).map((city) => ({ lat: Number(city.lat), lng: Number(city.lng) }));
+        if (path.length > 1) {
+          new g.maps.Polyline({ path, map, geodesic: true, strokeColor: "#8b5e3c", strokeOpacity: 0.8, strokeWeight: 2, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, scale: 3 }, offset: "0", repeat: "12px" }] });
+        }
+        const position = { lat: Number(current.lat), lng: Number(current.lng) };
+        new g.maps.Marker({ map, position, title: `${current.name}, ${current.country ?? ""}` });
+      })
+      .catch(() => setError("No se pudo cargar el mapa."));
+    return () => { cancelled = true; };
+  }, [sequence, index, covers, showAllRoutes]);
+
+  if (!sequence.length) return <div className="rounded-2xl border border-dashed border-border p-12 text-center text-muted-foreground">No hay ciudades con fecha y ubicación para mostrar la travesía.</div>;
+  const current = sequence[index];
+  const currentVisitDate = visitDateByCityId.get(current.id);
+  const currentVisitLabel = currentVisitDate
+    ? new Date(`${currentVisitDate.slice(0, 10)}T00:00:00`).toLocaleDateString("es-ES", {
+        month: "long",
+        year: "numeric",
+      })
+    : null;
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-3">
+        <div><p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Mi travesía</p><h2 className="font-display text-xl font-semibold">{current.name}{current.country ? ` · ${current.country}` : ""}</h2>{currentVisitLabel && <p className="text-sm capitalize text-muted-foreground">{currentVisitLabel}</p>}</div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={showAllRoutes} onChange={(event) => setShowAllRoutes(event.target.checked)} />
+            Mostrar toda la ruta
+          </label>
+          <button type="button" onClick={() => setPlaying((value) => !value)} className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-secondary"><>{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</> {playing ? "Pausar" : "Mi travesía"}</button>
+        </div>
+      </div>
+      <div className="relative h-[55vh] min-h-[360px]">
+        <div ref={mapRef} className="h-full w-full" />
+        {!hasMapsKey && <div className="absolute inset-0 grid place-items-center bg-secondary/80 text-sm text-muted-foreground">Falta la clave de Google Maps.</div>}
+        {error && <div className="absolute left-3 top-3 rounded-md bg-destructive px-3 py-2 text-sm text-destructive-foreground">{error}</div>}
+        {covers[current.id] && (
+          <button
+            type="button"
+            aria-label={`Ampliar portada de ${current.name}`}
+            onClick={() => setMediaOpen(true)}
+            className="absolute left-1/2 top-1/2 z-10 h-[78px] w-[110px] -translate-x-1/2 -translate-y-[120px] overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105"
+          >
+            <HeicImage
+              storagePath={covers[current.id]}
+              alt={`Portada de ${current.name}`}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          </button>
+        )}
+        <button type="button" aria-label="Ciudad anterior" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value - 1 + sequence.length) % sequence.length); }} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" aria-label="Ciudad siguiente" disabled={sequence.length < 2} onClick={() => { setPlaying(false); setIndex((value) => (value + 1) % sequence.length); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-3 shadow-lg hover:bg-background"><ChevronRight className="h-5 w-5" /></button>
+      </div>
+      <p className="p-3 text-center text-xs text-muted-foreground">{index + 1} de {sequence.length} ciudades · ordenadas de la más antigua a la más reciente</p>
+      <MediaViewerDialog
+        items={covers[current.id] ? [{ id: current.id, kind: "photo", storage_path: covers[current.id], caption: current.name }] : []}
+        selectedId={current.id}
+        open={mediaOpen}
+        onOpenChange={setMediaOpen}
+      />
+    </section>
   );
 }
 
@@ -637,7 +926,7 @@ function MetricToggle({
           checked={metrics.has("lived")}
           onChange={() => onToggleMetric("lived")}
         />
-        Años vivido
+        Años/días vivido
       </label>
       <label className="inline-flex items-center gap-2">
         <input type="checkbox" checked={showFlags} onChange={onToggleFlags} />
@@ -778,6 +1067,12 @@ function metricValue(row: CountryRow, metric: DisplayMetric) {
 
 function metricLabel(metric: DisplayMetric) {
   return metric === "visits" ? "visitas" : "años vivido";
+}
+
+function livedValue(row: CountryRow) {
+  return row.livedYears < 1
+    ? { label: "días vividos", value: `${Math.round(row.days)} días` }
+    : { label: "años vividos", value: `${Math.round(row.livedYears)} años` };
 }
 
 function flagUrl(country: string) {
@@ -1087,11 +1382,13 @@ function CountriesMap({
   rows,
   metrics,
   showFlags,
+  view,
   publicMode,
 }: {
   rows: CountryRow[];
   metrics: Set<DisplayMetric>;
   showFlags: boolean;
+  view: "table" | "map" | "data" | "passport";
   publicMode: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1150,13 +1447,13 @@ function CountriesMap({
           const row = byCountry.get(key);
           if (row && publicMode) {
             window.location.assign(
-              `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+              `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips&view=${view}`,
             );
           } else if (row)
             navigate({
               to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
               params: { country: row.country } as any,
-              search: { countryTab: "trips" } as any,
+              search: { countryTab: "trips", view } as any,
             });
         });
         if (showFlags) {
@@ -1169,12 +1466,12 @@ function CountriesMap({
           flagsOverlay = createCountryFlagOverlays(g, map, flagRows, metrics, (row) =>
             publicMode
               ? window.location.assign(
-                  `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips`,
+                  `/explore/countries/${encodeURIComponent(row.country)}?countryTab=trips&view=${view}`,
                 )
               : navigate({
                   to: (publicMode ? "/explore/countries/$country" : "/countries/$country") as any,
                   params: { country: row.country } as any,
-                  search: { countryTab: "trips" } as any,
+                  search: { countryTab: "trips", view } as any,
                 }),
           );
         }
@@ -1186,7 +1483,7 @@ function CountriesMap({
       cancelled = true;
       flagsOverlay?.setMap(null);
     };
-  }, [rows, navigate, metrics, showFlags, publicMode]);
+  }, [rows, navigate, metrics, showFlags, publicMode, view]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1270,7 +1567,7 @@ function CountriesData({
               <Link
                 to={(publicMode ? "/explore/countries/$country" : "/countries/$country") as any}
                 params={{ country: row.country } as any}
-                search={{ countryTab: "trips" } as any}
+                search={{ countryTab: "trips", view: "table" } as any}
                 className="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/70 p-5 text-center shadow-lg transition hover:-translate-y-1 hover:shadow-xl"
                 style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}
               >
@@ -1302,7 +1599,9 @@ function CountriesData({
                 <div className="relative z-10">
                   <h3 className="font-display text-lg font-bold text-ink">{row.country}</h3>
                   {metrics.has("lived") ? (
-                    <p className="text-xs text-ink/75">{row.livedYears.toFixed(1)} años vivido</p>
+                    <p className="text-xs text-ink/75">
+                      {livedValue(row).value}
+                    </p>
                   ) : null}
                   <p className="mt-1 text-[11px] text-ink/65">
                     {row.cities} ciudades · {row.trips} viajes
@@ -1320,14 +1619,26 @@ function PassportView({
   rows,
   profile,
   profileAvatarPhoto,
+  countryRoute,
+  figureSettings,
   publicMode,
 }: {
   rows: CountryRow[];
   profile: any;
   profileAvatarPhoto: string | null;
+  countryRoute: string;
+  figureSettings: CountryFigureSettings | null;
   publicMode: boolean;
 }) {
   const [spread, setSpread] = useState(0);
+  const navigate = useNavigate();
+  const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {
+    navigate({
+      to: countryRoute as any,
+      params: { country } as any,
+      search: { countryTab, view: "table" } as any,
+    });
+  };
   const orderedRows = useMemo(
     () => [...rows].sort((a, b) => b.visits - a.visits || a.country.localeCompare(b.country)),
     [rows],
@@ -1341,19 +1652,19 @@ function PassportView({
   const expiryDate = issueDate
     ? new Date(new Date(issueDate).setFullYear(new Date(issueDate).getFullYear() + 10))
     : null;
-  const profileName = publicMode ? "Juan Viajero" : profile?.display_name || "Viajero";
-  const birthCity = publicMode ? "La Rambla" : profile?.birth_city || "—";
+  const profileName = publicMode ? profile?.display_name || "Chiquita de Candelaria" : profile?.display_name || "Viajero";
+  const birthCity = publicMode ? profile?.birth_city || "Bogotá" : profile?.birth_city || "—";
   const residenceCity = publicMode
-    ? "La Rambla"
+    ? profile?.residence_city || "Bogotá"
     : profile?.residence_city || profile?.birth_city || "—";
   const residenceCountry = publicMode
-    ? "España"
+    ? profile?.residence_country || profile?.country || "Colombia"
     : profile?.residence_country || profile?.country || "—";
 
   return (
     <section className="relative mx-auto w-full max-w-7xl overflow-hidden rounded-[2rem] bg-[#201811] p-2 shadow-2xl sm:p-4">
       <div
-        className="relative grid min-h-[min(70vh,720px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-5"
+        className="relative grid min-h-[min(60vh,620px)] grid-cols-1 gap-2 overflow-hidden rounded-[1.5rem] bg-[#f4ecd8] p-3 sm:grid-cols-2 sm:gap-3 sm:p-4"
       >
         <div className="pointer-events-none absolute bottom-3 left-1/2 top-3 z-20 hidden -translate-x-1/2 sm:block">
           <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 rounded-full bg-[#704728]" />
@@ -1380,14 +1691,14 @@ function PassportView({
               residenceCountry={residenceCountry}
             />
           ) : (
-            <PassportCountryCard row={orderedRows[leftIndex - 1]} />
+            <PassportCountryCard row={orderedRows[leftIndex - 1]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[leftIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <PassportPage className="relative z-10">
           {rightIndex === 1 ? (
-            <PassportCountryCard row={orderedRows[0]} />
+            <PassportCountryCard row={orderedRows[0]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[0]?.country ?? "", tab)} />
           ) : (
-            <PassportCountryCard row={orderedRows[rightIndex - 1]} />
+            <PassportCountryCard row={orderedRows[rightIndex - 1]} figureSettings={figureSettings} onNavigate={(tab) => openCountry(orderedRows[rightIndex - 1]?.country ?? "", tab)} />
           )}
         </PassportPage>
         <button
@@ -1418,7 +1729,7 @@ function PassportView({
 
 function PassportPage({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`min-h-[310px] overflow-hidden rounded-xl border border-[#c6b58e]/70 bg-[#fffaf0]/75 p-4 shadow-inner sm:min-h-[min(62vh,650px)] sm:p-7 ${className}`}>
+    <div className={`min-h-[310px] overflow-hidden rounded-xl border border-[#c6b58e]/70 bg-[#fffaf0]/75 p-4 shadow-inner sm:min-h-[min(54vh,560px)] sm:p-5 ${className}`}>
       {children}
     </div>
   );
@@ -1439,18 +1750,48 @@ function PassportIdentity({
   const formatDate = (value: string | null | undefined) =>
     value ? new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : "—";
   return (
-    <div className="flex h-full flex-col gap-4 text-ink">
-      <div className="flex items-center justify-between border-b border-ink/20 pb-3">
+    <div className="flex h-full flex-col gap-3 text-ink sm:gap-3">
+      <div className="flex items-center justify-between border-b border-ink/20 pb-2 sm:pb-3">
         <div>
           <p className="text-[10px] uppercase tracking-[0.3em] text-ink/60">Pasaporte</p>
           <h2 className="font-display text-2xl font-bold">Travesías</h2>
         </div>
-        <span className="text-3xl">🌍</span>
+        <div className="flex items-center gap-2">
+          <span className="text-3xl">🌍</span>
+          <Link
+            to={publicMode ? "/explore/profile" : "/profile"}
+            search={(publicMode ? undefined : { open: false }) as any}
+            aria-label={publicMode ? "Ver perfil público" : "Ver mi perfil"}
+            title={publicMode ? "Perfil público" : "Mi perfil"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink/25 text-ink transition hover:bg-ink/10"
+          >
+            <UserRound className="h-5 w-5" />
+          </Link>
+        </div>
       </div>
-      <div className="grid flex-1 gap-5 sm:grid-cols-[150px_1fr]">
+      <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
-          {publicMode ? (
-            <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
+          {profileAvatarPhoto ? (
+            <HeicImage
+              storagePath={profileAvatarPhoto}
+              alt={profileName}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          ) : publicMode && profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={profileName}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          ) : publicMode ? (
+            <img
+              src={publicPassportTraveler}
+              alt="Chiquita de Candelaria"
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
           ) : profileAvatarPhoto ? (
             <HeicImage
               storagePath={profileAvatarPhoto}
@@ -1464,11 +1805,11 @@ function PassportIdentity({
             <UserRound className="h-24 w-24 stroke-[1.2] text-ink/60" />
           )}
         </div>
-        <div className="grid content-start gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           <PassportField label="Nombre" value={profileName} wide />
-          <PassportField label="Nacionalidad" value={publicMode ? "Española" : profile?.country || "—"} />
+          <PassportField label="Nacionalidad" value={publicMode ? profile?.country || "Colombiana" : profile?.country || "—"} />
           <PassportField label="Fecha de nacimiento" value={formatDate(birthDate)} />
-          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? "España" : profile?.country || "—"}`} />
+          <PassportField label="Lugar de nacimiento" value={`${birthCity}, ${publicMode ? profile?.country || "Colombia" : profile?.country || "—"}`} />
           <PassportField label="Residencia" value={`${residenceCity}, ${residenceCountry}`} />
           <PassportField label="Expedición" value={formatDate(issueDate)} />
           <PassportField label="Caducidad" value={formatDate(expiryDate?.toISOString())} />
@@ -1481,19 +1822,27 @@ function PassportIdentity({
 
 function PassportField({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
       <p className="text-[9px] uppercase tracking-[0.14em] text-ink/50">{label}</p>
-      <p className="border-b border-ink/15 pb-1 font-medium">{value}</p>
+      <p className="break-words border-b border-ink/15 pb-1 text-[13px] font-medium leading-tight sm:text-sm">{value}</p>
     </div>
   );
 }
 
-function PassportCountryCard({ row }: { row?: CountryRow }) {
+function PassportCountryCard({
+  row,
+  figureSettings,
+  onNavigate,
+}: {
+  row?: CountryRow;
+  figureSettings: CountryFigureSettings | null;
+  onNavigate: (countryTab: "trips" | "cities" | "places") => void;
+}) {
   if (!row) return <div className="h-full" />;
   const image = flagUrl(row.country);
-  const figure = countryFigure(row.country, null);
+  const figure = countryFigure(row.country, figureSettings);
   return (
-    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-5 shadow-lg" style={{ transform: "rotate(-1deg)" }}>
+    <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/70 p-4 shadow-lg sm:p-5" style={{ transform: "rotate(-1deg)" }}>
       {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" /> : null}
       <span className="absolute inset-0 bg-white/45" />
       <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
@@ -1511,30 +1860,67 @@ function PassportCountryCard({ row }: { row?: CountryRow }) {
           )}
         </div>
       </div>
-      <div className="relative z-10 mt-5 grid grid-cols-2 gap-3 text-sm text-ink/80">
+      <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 text-sm text-ink/80 sm:mt-4 sm:gap-3">
         <PassportStat label="Visitas" value={row.visits.toLocaleString()} />
-        <PassportStat label="Años vividos" value={row.livedYears.toFixed(1)} />
-        <PassportStat label="Viajes" value={row.trips.toLocaleString()} />
-        <PassportStat label="Ciudades" value={row.cities.toLocaleString()} />
-        <PassportStat label="Imprescindibles" value={row.essentialPlaces.toLocaleString()} />
+        <PassportStat label={livedValue(row).label} value={livedValue(row).value} />
+        <PassportStat
+          className="col-span-2"
+          label="Ciudades"
+          value={row.cities.toLocaleString()}
+          onClick={() => onNavigate("cities")}
+          detail={row.topCities.length
+            ? row.topCities
+                .map((city) => `${city.name} (${city.days.toLocaleString("es-ES")} d)`)
+                .join(" · ")
+            : undefined}
+        />
+        <PassportStat
+          className="col-span-2"
+          label="Lugares imprescindibles"
+          value={row.essentialPlaces.toLocaleString()}
+          detail={row.topEssentialPlaces.length ? row.topEssentialPlaces.join(" · ") : undefined}
+          onClick={() => onNavigate("places")}
+        />
       </div>
-      <div className="relative z-10 grid grid-cols-2 gap-3 border-t border-ink/15 pt-3 text-xs text-ink/75">
-        <PassportStat label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
-        {row.lastVisit ? <PassportStat label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
+      <div className="relative z-10 grid grid-cols-2 gap-2 border-t border-ink/15 pt-2 text-xs text-ink/75 sm:gap-3 sm:pt-3">
+        <PassportStat compact label="Fecha desde" value={formatPassportDate(row.firstVisit)} />
+        {row.lastVisit ? <PassportStat compact label="Fecha hasta" value={formatPassportDate(row.lastVisit)} /> : null}
       </div>
-      <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-8">
+      <div className="relative z-10 mt-auto flex items-end justify-between gap-3 pt-4 sm:pt-6">
         <span className="text-6xl drop-shadow-md" role="img" aria-label={`Imagen de ${row.country}`}>{figure || "🌍"}</span>
       </div>
     </div>
   );
 }
 
-function PassportStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-ink/15 bg-white/35 p-2">
-      <p className="text-[9px] uppercase tracking-wide text-ink/55">{label}</p>
-      <p className="font-display text-lg font-bold text-ink">{value}</p>
-    </div>
+function PassportStat({
+  label,
+  value,
+  detail,
+  className = "",
+  compact = false,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  className?: string;
+  compact?: boolean;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <p className="text-[8px] uppercase tracking-wide text-ink/55 sm:text-[9px]">{label}</p>
+      <p className={`whitespace-nowrap font-display text-base text-ink sm:text-lg ${compact ? "font-normal text-[11px] sm:font-bold sm:text-lg" : "font-bold"}`}>{value}</p>
+      {detail ? <p className="truncate text-[10px] font-medium text-ink/70 sm:text-xs">{detail}</p> : null}
+    </>
+  );
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`rounded-lg border border-ink/15 bg-white/35 p-1.5 text-left transition hover:bg-white/60 sm:p-2 ${className}`}>
+      {content}
+    </button>
+  ) : (
+    <div className={`rounded-lg border border-ink/15 bg-white/35 p-1.5 sm:p-2 ${className}`}>{content}</div>
   );
 }
 
