@@ -911,39 +911,6 @@ export function WorldScreen() {
               {journeyPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {journeyPlaying ? "Pausar mi travesía" : journeyStarted ? "Continuar mi travesía" : "Mi travesía"}
             </button>
-            {journeyCity && (
-              <div className="overflow-hidden rounded-3xl border border-white/20 bg-black/15 p-2 backdrop-blur-md">
-                <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
-                  {journeyCity.city} · {journeyCity.country}
-                </div>
-                {journeyCover ? (
-                  <button
-                    type="button"
-                    onClick={() => cityCovers[journeyCity.id] && setCoverViewerOpen(true)}
-                    className="block aspect-[16/9] w-full overflow-hidden rounded-2xl bg-black/20 text-left"
-                    aria-label={`Ampliar portada de ${journeyCity.city}`}
-                  >
-                    {cityCovers[journeyCity.id] ? (
-                      <HeicImage
-                        storagePath={cityCovers[journeyCity.id]}
-                        alt={`Portada de ${journeyCity.city}`}
-                        className="h-full w-full object-cover transition hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <img
-                        src={journeyCover}
-                        alt={`Portada de ${journeyCity.city}`}
-                        className="h-full w-full object-cover"
-                      />
-                    )}
-                  </button>
-                ) : (
-                  <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-white/5 text-xs text-white/45">
-                    Esta ciudad no tiene portada
-                  </div>
-                )}
-              </div>
-            )}
             <label className="flex items-center gap-2 px-1 text-xs text-white/75">
               <input
                 type="checkbox"
@@ -1083,6 +1050,39 @@ export function WorldScreen() {
                 ))}
               </datalist>
             </div>
+            {journeyCity && (
+              <div className="overflow-hidden rounded-3xl border border-white/20 bg-black/15 p-2 backdrop-blur-md">
+                <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
+                  {journeyCity.city} · {journeyCity.country}
+                </div>
+                {journeyCover ? (
+                  <button
+                    type="button"
+                    onClick={() => cityCovers[journeyCity.id] && setCoverViewerOpen(true)}
+                    className="block aspect-[16/9] w-full overflow-hidden rounded-2xl bg-black/20 text-left"
+                    aria-label={`Ampliar portada de ${journeyCity.city}`}
+                  >
+                    {cityCovers[journeyCity.id] ? (
+                      <HeicImage
+                        storagePath={cityCovers[journeyCity.id]}
+                        alt={`Portada de ${journeyCity.city}`}
+                        className="h-full w-full object-cover transition hover:scale-[1.02]"
+                      />
+                    ) : (
+                      <img
+                        src={journeyCover}
+                        alt={`Portada de ${journeyCity.city}`}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </button>
+                ) : (
+                  <div className="flex aspect-[16/9] items-center justify-center rounded-2xl bg-white/5 text-xs text-white/45">
+                    Esta ciudad no tiene portada
+                  </div>
+                )}
+              </div>
+            )}
             <div className="hidden lg:block">{destinationResults}</div>
           </aside>
         </section>
