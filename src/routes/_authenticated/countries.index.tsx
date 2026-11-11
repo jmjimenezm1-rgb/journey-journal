@@ -823,7 +823,7 @@ function JourneyView({
             type="button"
             aria-label={`Ampliar portada de ${current.name}`}
             onClick={() => setMediaOpen(true)}
-            className="absolute left-1/2 top-1/2 z-10 h-[156px] w-[220px] -translate-x-1/2 -translate-y-[150px] overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105"
+            className="absolute right-4 top-4 z-10 h-[156px] w-[220px] translate-x-0 translate-y-0 overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105 md:right-6 md:top-6"
           >
             <HeicImage
               storagePath={covers[current.id]}
