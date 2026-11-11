@@ -40,7 +40,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
 
-type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
+type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
 
 type WelcomeItem = {
   id: string;
@@ -52,6 +52,12 @@ type WelcomeItem = {
   caption?: string | null;
   url?: string | null;
 };
+
+function isPublicWelcomeRoute(value: string, format: string | null | undefined) {
+  const route = value.trim();
+  if (format === "url") return /^https?:\/\//i.test(route);
+  return /^\/(?!\/|admin(?:\/|$)|login(?:\/|$)|_authenticated(?:\/|$)|api(?:\/|$))/.test(route);
+}
 
 type FeaturedItem = {
   id: string;
@@ -127,7 +133,7 @@ function Index() {
       const { data, error } = await supabase
         .from("home_media_settings")
         .select(
-          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id",
+          "button_pulse,icon_menu_pulse,welcome_button_label,welcome_content_type,welcome_content_id,welcome_route,welcome_route_format",
         )
         .eq("id", true)
         .maybeSingle();
@@ -199,6 +205,14 @@ function Index() {
   const welcomeAvailable =
     welcomeType === "home_media"
       ? Boolean(homeMedia && homeMediaUrl)
+      : welcomeType === "route"
+        ? Boolean(
+            homeMediaSettings?.welcome_route &&
+              isPublicWelcomeRoute(
+                homeMediaSettings.welcome_route,
+                homeMediaSettings.welcome_route_format,
+              ),
+          )
       : Boolean(selectedWelcomeItem);
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide-public", displayTarget],
@@ -459,6 +473,16 @@ function Index() {
                 size="lg"
                 onClick={() => {
                   setMediaButtonRipple((current) => current + 1);
+                  if (welcomeType === "route" && homeMediaSettings?.welcome_route) {
+                    const route = homeMediaSettings.welcome_route.trim();
+                    if (!isPublicWelcomeRoute(route, homeMediaSettings.welcome_route_format)) return;
+                    if (homeMediaSettings.welcome_route_format === "url") {
+                      window.location.assign(route);
+                    } else {
+                      void navigate({ to: route as never });
+                    }
+                    return;
+                  }
                   if (welcomeType === "trip" && selectedWelcomeItem)
                     return void navigate({
                       to: "/explore/trips/$id",
