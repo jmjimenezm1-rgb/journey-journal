@@ -30,7 +30,7 @@ import {
 } from "@/lib/country-figures";
 import type { Tables } from "@/integrations/supabase/types";
 
-type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram";
+type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
 type AdminComment = Tables<"comments">;
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -258,7 +258,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase.from("home_media_settings") as any)
         .select(
-          "button_pulse,icon_menu_pulse,floating_back_enabled,floating_home_enabled,welcome_button_label,welcome_content_type,welcome_content_id,show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
+          "button_pulse,icon_menu_pulse,floating_back_enabled,floating_home_enabled,welcome_button_label,welcome_content_type,welcome_content_id,welcome_route,welcome_route_format,show_country_figures_web,show_country_figures_mobile,country_figure_icons,hide_country_data,show_place_photos,show_place_posts,comments_likes_rows,comments_hide_comments",
         )
         .eq("id", true)
         .maybeSingle();
@@ -276,6 +276,8 @@ function AdminPage() {
           welcome_button_label: "Mensaje de bienvenida",
           welcome_content_type: "home_media" as WelcomeContentType,
           welcome_content_id: null,
+          welcome_route: null,
+          welcome_route_format: "internal",
           show_country_figures_web: true,
           show_country_figures_mobile: true,
           country_figure_icons: {},
@@ -323,7 +325,7 @@ function AdminPage() {
     error: welcomeTargetsError,
   } = useQuery({
     queryKey: ["admin-welcome-targets", welcomeType],
-    enabled: welcomeType !== "home_media",
+    enabled: welcomeType !== "home_media" && welcomeType !== "route",
     queryFn: async () => {
       if (welcomeType === "trip") {
         const { data, error } = await supabase
@@ -379,6 +381,8 @@ function AdminPage() {
     welcome_button_label?: string;
     welcome_content_type?: WelcomeContentType;
     welcome_content_id?: string | null;
+    welcome_route?: string | null;
+    welcome_route_format?: "internal" | "url";
   }) => {
     const { error } = await (supabase.from("home_media_settings") as any)
       .update({ ...update, updated_at: new Date().toISOString() })
@@ -1109,6 +1113,7 @@ function AdminPage() {
                   className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="home_media">Contenido almacenado</option>
+                  <option value="route">Ruta de pantalla p�blica</option>
                   <option value="trip">Viaje público</option>
                   <option value="city">Ciudad pública</option>
                   <option value="place">Lugar imprescindible</option>
@@ -1116,7 +1121,53 @@ function AdminPage() {
                   <option value="instagram">Post de Instagram público</option>
                 </select>
               </label>
-              {welcomeType !== "home_media" && (
+              {welcomeType === "route" ? (
+                <>
+                  <label className="text-sm font-medium">
+                    Ruta p�blica
+                    <input
+                      value={homeMediaSettings?.welcome_route ?? ""}
+                      onChange={(event) =>
+                        queryClient.setQueryData(["admin-home-media-settings"], (current: any) =>
+                          current ? { ...current, welcome_route: event.target.value } : current,
+                        )
+                      }
+                      onBlur={(event) => {
+                        const route = event.target.value.trim();
+                        const format = homeMediaSettings?.welcome_route_format ?? "internal";
+                        const valid = format === "internal"
+                          ? /^\/(?!\/|admin(?:\/|$)|login(?:\/|$)|_authenticated(?:\/|$)|api(?:\/|$))/.test(route)
+                          : /^https?:\/\//i.test(route);
+                        if (route && !valid) {
+                          toast.error(format === "internal" ? "Introduce una ruta p�blica que empiece por / y no sea privada." : "Introduce una URL p�blica v�lida.");
+                          return;
+                        }
+                        void setWelcomeContent({ welcome_route: route || null });
+                      }}
+                      placeholder="/explore/countries"
+                      className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    />
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      Debe apuntar a una pantalla p�blica, por ejemplo /explore/countries.
+                    </span>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Formato de ruta
+                    <select
+                      value={homeMediaSettings?.welcome_route_format ?? "internal"}
+                      onChange={(event) =>
+                        void setWelcomeContent({
+                          welcome_route_format: event.target.value as "internal" | "url",
+                        })
+                      }
+                      className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="internal">Ruta interna p�blica</option>
+                      <option value="url">URL p�blica</option>
+                    </select>
+                  </label>
+                </>
+              ) : welcomeType !== "home_media" && (
                 <label className="text-sm font-medium">
                   Elemento
                   <select

@@ -24,6 +24,8 @@ import {
   Pause,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
+import { getHeicPreview, isHeicSource } from "@/lib/heic";
+import { getPhotoUrl } from "@/lib/photo-url";
 import { cityDaysMap, countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
 import visitedStamp from "@/assets/visitado.jpg";
@@ -742,6 +744,29 @@ function JourneyView({
   }, [index, sequence.length]);
 
   useEffect(() => {
+    const nextCity = sequence[index + 1];
+    const nextStoragePath = nextCity ? covers[nextCity.id] : null;
+    if (!nextStoragePath) return;
+    let cancelled = false;
+    void getPhotoUrl(nextStoragePath)
+      .then((url) => {
+        if (cancelled) return;
+        if (isHeicSource(nextStoragePath) || isHeicSource(url)) {
+          return getHeicPreview(url, nextStoragePath);
+        }
+        const image = new Image();
+        image.src = url;
+        return undefined;
+      })
+      .catch((error) => {
+        if (!cancelled) console.warn("No se pudo precargar la portada siguiente", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [covers, index, sequence]);
+
+  useEffect(() => {
     if (!mapRef.current || !sequence.length || !hasMapsKey) return;
     let cancelled = false;
     loadMaps()
@@ -798,7 +823,7 @@ function JourneyView({
             type="button"
             aria-label={`Ampliar portada de ${current.name}`}
             onClick={() => setMediaOpen(true)}
-            className="absolute left-1/2 top-1/2 z-10 h-[78px] w-[110px] -translate-x-1/2 -translate-y-[120px] overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105"
+            className="absolute left-1/2 top-1/2 z-10 h-[156px] w-[220px] -translate-x-1/2 -translate-y-[150px] overflow-hidden rounded-lg border-4 border-white bg-white p-1 shadow-xl transition hover:scale-105"
           >
             <HeicImage
               storagePath={covers[current.id]}
