@@ -87,6 +87,9 @@ export function fallbackPromptFor(q: CityQuery) {
 /** Instrucción añadida a cada consulta para obtener datos de mapa en segundo plano. */
 export const MAP_JSON_INSTRUCTION = `Al final de la respuesta añade un bloque de código \`\`\`json con la forma {"places":[{"name":"...","description":"...","address":"...","google_maps_url":"https://www.google.com/maps/...","google_rating":4.5,"phone":"...","lat":0,"lng":0}]} con los lugares citados y sus datos reales. Incluye descripción, dirección física, enlace de Google Maps, valoración de Google y teléfono cuando estén disponibles; si no conoces un dato, usa null. Ese bloque es de uso interno: no lo menciones ni lo describas en el texto.`;
 
+/** Instrucciones adicionales para evitar marcadores desplazados en las consultas de lugares. */
+export const PRECISE_LOCATION_INSTRUCTION = `Para cada lugar incluido en el bloque JSON, verifica primero que pertenece a la ciudad y pais consultados. Las coordenadas lat y lng deben ser coordenadas geograficas WGS84 en grados decimales, con latitud entre -90 y 90 y longitud entre -180 y 180, tomadas del punto exacto del lugar (entrada, monumento o establecimiento), nunca del centro de la ciudad, del barrio, de otro lugar con nombre parecido ni de una estimacion. Comprueba que la direccion, el nombre y las coordenadas corresponden al mismo sitio. Incluye el enlace directo de Google Maps o el identificador del lugar cuando este disponible. Si no puedes confirmar con precision la ubicacion, conserva el lugar en el texto pero usa null para lat y lng y no lo incluyas como punto geolocalizado.`;
+
 export interface HiddenJsonResult {
   /** Texto visible, sin los bloques JSON internos. */
   visible: string;
@@ -131,7 +134,15 @@ export function placesFromJson(data: any[]): ExtractedPlace[] {
     const lat = Number(p?.lat ?? p?.latitude);
     const lng = Number(p?.lng ?? p?.lon ?? p?.longitude);
     const name = typeof p?.name === "string" ? p.name : typeof p?.title === "string" ? p.title : null;
-    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (
+      !name ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) return;
     const description = [p?.description, p?.descripcion]
       .find((value) => typeof value === "string" && value.trim());
     const address = [p?.address, p?.direccion]
