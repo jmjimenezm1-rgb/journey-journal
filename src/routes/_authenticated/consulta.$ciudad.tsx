@@ -12,6 +12,7 @@ import {
   placesFromJson,
   zonesFromResponse,
   MAP_JSON_INSTRUCTION,
+  PRECISE_LOCATION_INSTRUCTION,
   ZONES_MODULE,
   CUISINE_OPTIONS,
   type CityQuery,
@@ -226,6 +227,7 @@ function ConsultaPage() {
         q.id === "que-ver" && extra.trim()
           ? "Si los detalles adicionales contienen una relacion o lista de lugares, comprueba cada nombre para esta ciudad y conserva TODOS los lugares que puedas verificar. No omitas elementos de la lista por limitar la respuesta. Incluye cada lugar verificado en la respuesta visible y en el bloque JSON interno de places con todos los datos disponibles. Si un nombre no pertenece realmente a esta ciudad o no puedes verificarlo, indicalo expresamente y no inventes su ubicacion."
           : null,
+        q.id === "que-ver" ? PRECISE_LOCATION_INSTRUCTION : null,
         "",
         "Responde en español, de forma estructurada y práctica para un viajero.",
         MAP_JSON_INSTRUCTION,
