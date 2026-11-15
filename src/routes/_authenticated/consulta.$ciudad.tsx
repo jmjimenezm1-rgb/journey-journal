@@ -20,7 +20,7 @@ import {
 import { ConsultaMap, type ConsultaPlace } from "@/components/ConsultaMap";
 import { ConsultaAnswer } from "@/components/ConsultaAnswer";
 import { GooglePlacePicker } from "@/components/GooglePlacePicker";
-import { getPlaceDetails, type PlaceSuggestion } from "@/lib/places.functions";
+import { getPlaceDetails, searchPlaces, type PlaceSuggestion } from "@/lib/places.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -73,6 +73,7 @@ type RegistrationCandidate = {
   kind: RegistrationKind;
   matches: { name: string; kind: RegistrationKind }[];
   register: boolean;
+  googlePlace?: PlaceSuggestion | null;
 };
 
 function normalizePlaceName(value: unknown) {
@@ -107,6 +108,36 @@ function arePossibleSamePlaceName(first: unknown, second: unknown) {
   return Array.from(placeNameWords(left)).some((word) => rightWords.has(word));
 }
 
+function registrationKindFromGoogle(place: PlaceSuggestion | null | undefined, fallback: RegistrationKind): RegistrationKind {
+  if (!place) return fallback;
+  const typeText = normalizePlaceName(`${place.primaryType ?? ""} ${(place.types ?? []).join(" ")}`);
+  if (/(hotel|lodging|resort|hostel|guest house|motel)/.test(typeText)) return "hotel";
+  if (/(restaurant|cafe|bar|food|meal|bakery|coffee)/.test(typeText)) return "restaurant";
+  return fallback;
+}
+
+function bestGooglePlace(results: PlaceSuggestion[], place: ConsultaPlace, city: string, country: string) {
+  const wanted = normalizePlaceName(place.name);
+  const cityKey = normalizePlaceName(city);
+  const countryKey = normalizePlaceName(country);
+  return results
+    .map((candidate) => {
+      const name = normalizePlaceName(candidate.name);
+      const address = normalizePlaceName(candidate.address ?? "");
+      const words = Array.from(placeNameWords(wanted));
+      const matchingWords = words.filter((word) => name.includes(word)).length;
+      const cityMatches = cityKey && address.includes(cityKey) ? 4 : 0;
+      const countryMatches = countryKey && address.includes(countryKey) ? 2 : 0;
+      const exactName = name === wanted ? 10 : name.includes(wanted) || wanted.includes(name) ? 6 : 0;
+      return { candidate, score: exactName + matchingWords * 2 + cityMatches + countryMatches };
+    })
+    .filter(({ candidate }) => {
+      const address = normalizePlaceName(candidate.address ?? "");
+      return !cityKey || address.includes(cityKey) || normalizePlaceName(candidate.name).includes(wanted);
+    })
+    .sort((a, b) => b.score - a.score)[0]?.candidate ?? null;
+}
+
 function ConsultaPage() {
   const { ciudad } = Route.useParams();
   const cityName = decodeURIComponent(ciudad);
@@ -115,6 +146,7 @@ function ConsultaPage() {
   const { runModule } = useAIManager();
   const qc = useQueryClient();
   const doPlaceDetails = useServerFn(getPlaceDetails);
+  const doSearchPlaces = useServerFn(searchPlaces);
   const { data: cityContext } = useQuery({
     queryKey: ["consulta-city-context", cityName],
     queryFn: async () => {
@@ -348,11 +380,43 @@ function ConsultaPage() {
         ...(restaurantsResult.data ?? []).map((item: any) => ({ name: item.name, kind: "restaurant" as const })),
         ...(hotelsResult.data ?? []).map((item: any) => ({ name: item.name, kind: "hotel" as const })),
       ];
-      const candidates = places.map((place) => {
+      const resolved = await Promise.all(places.map(async (place) => {
+        let googlePlace: PlaceSuggestion | null = null;
+        try {
+          const searchQuery = [place.name, cityName, countryName].filter(Boolean).join(", ");
+          const searchResult = await doSearchPlaces({
+            data: { query: searchQuery },
+          });
+          const match = bestGooglePlace(searchResult.results, place, cityOnlyName, countryName);
+          if (match?.id) {
+            googlePlace = (await doPlaceDetails({ data: { placeId: match.id } })).place;
+          }
+        } catch {
+          // Si Google no devuelve un resultado inequ�voco, se conserva el dato de la IA.
+        }
+        const canonical = googlePlace
+          ? {
+              ...place,
+              name: googlePlace.name || place.name,
+              address: googlePlace.address ?? place.address,
+              google_maps_url: googlePlace.googleMapsUri ?? place.google_maps_url,
+              google_rating: googlePlace.rating ?? place.google_rating,
+              phone: googlePlace.phone ?? place.phone,
+              lat: googlePlace.lat ?? place.lat,
+              lng: googlePlace.lng ?? place.lng,
+            }
+          : place;
+        return {
+          place: canonical,
+          googlePlace,
+          kind: registrationKindFromGoogle(googlePlace, kind),
+        };
+      }));
+      const candidates = resolved.map(({ place, googlePlace, kind: resolvedKind }) => {
         const matches = existing.filter((item) => {
           return arePossibleSamePlaceName(place.name, item.name);
         });
-        return { place, kind, matches, register: matches.length === 0 };
+        return { place, kind: resolvedKind, matches, register: matches.length === 0, googlePlace };
       });
       setRegistrationCandidates(candidates);
       setRegistrationOpen(true);
@@ -378,6 +442,7 @@ function ConsultaPage() {
           name: candidate.place.name,
           address: candidate.place.address ?? null,
           google_maps_url: candidate.place.google_maps_url ?? null,
+          google_place_id: candidate.googlePlace?.id ?? null,
           google_rating: candidate.place.google_rating ?? null,
           phone: candidate.place.phone ?? null,
           lat: candidate.place.lat,
