@@ -223,6 +223,9 @@ function ConsultaPage() {
         route ? `Destino: ${route.destination}` : null,
         route ? "Indica las mejores opciones de transporte público entre ese origen y ese destino: líneas, paradas, transbordos, duración estimada, frecuencia y coste del billete." : null,
         extra.trim() ? `Detalles adicionales: ${extra.trim()}` : null,
+        q.id === "que-ver" && extra.trim()
+          ? "Si los detalles adicionales contienen una relacion o lista de lugares, comprueba cada nombre para esta ciudad y conserva TODOS los lugares que puedas verificar. No omitas elementos de la lista por limitar la respuesta. Incluye cada lugar verificado en la respuesta visible y en el bloque JSON interno de places con todos los datos disponibles. Si un nombre no pertenece realmente a esta ciudad o no puedes verificarlo, indicalo expresamente y no inventes su ubicacion."
+          : null,
         "",
         "Responde en español, de forma estructurada y práctica para un viajero.",
         MAP_JSON_INSTRUCTION,
