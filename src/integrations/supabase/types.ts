@@ -1693,6 +1693,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      search_profile_names: {
+        Args: { _q: string }
+        Returns: {
+          display_name: string
+          id: string
+        }[]
+      }
       set_ai_permission: {
         Args: { _enabled: boolean; _user_id: string }
         Returns: undefined

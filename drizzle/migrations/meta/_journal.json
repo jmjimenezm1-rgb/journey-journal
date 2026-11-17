@@ -22,6 +22,13 @@
       "when": 1793830879263,
       "tag": "0002_photo_file_name_from_site",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794936494434,
+      "tag": "0003_tighten_profiles_ai_storage_policies",
+      "breakpoints": true
     }
   ]
 }
