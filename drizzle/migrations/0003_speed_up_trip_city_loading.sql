@@ -1,0 +1,12 @@
+CREATE INDEX IF NOT EXISTS idx_instagram_embeds_city ON public.instagram_embeds (city_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_instagram_embeds_trip ON public.instagram_embeds (trip_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_places_user ON public.places (user_id);
+CREATE INDEX IF NOT EXISTS idx_places_trip ON public.places (trip_id);
+CREATE INDEX IF NOT EXISTS idx_restaurants_user ON public.restaurants (user_id);
+CREATE INDEX IF NOT EXISTS idx_restaurants_trip ON public.restaurants (trip_id);
+CREATE INDEX IF NOT EXISTS idx_hotels_user ON public.hotels (user_id);
+CREATE INDEX IF NOT EXISTS idx_hotels_trip ON public.hotels (trip_id);
+CREATE INDEX IF NOT EXISTS idx_transports_trip ON public.transports (trip_id, orden);
+CREATE INDEX IF NOT EXISTS idx_city_routes_trip ON public.city_routes (trip_id);
+CREATE INDEX IF NOT EXISTS idx_photos_trip_created ON public.photos (trip_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_photos_city_created ON public.photos (city_id, created_at DESC);
