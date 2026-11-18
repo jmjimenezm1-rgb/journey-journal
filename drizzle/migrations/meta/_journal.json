@@ -22,27 +22,6 @@
       "when": 1793830879263,
       "tag": "0002_photo_file_name_from_site",
       "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1794936494434,
-      "tag": "0003_tighten_profiles_ai_storage_policies",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1794977181486,
-      "tag": "0004_tighten_home_and_likes_policies",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1794977814573,
-      "tag": "0005_index_storage_paths",
-      "breakpoints": true
     }
   ]
 }

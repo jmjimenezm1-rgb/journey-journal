@@ -63,7 +63,12 @@ export function ShareDialog({
       return;
     }
     const t = setTimeout(async () => {
-      const { data } = await (supabase.rpc as any)("search_profile_names", { _q: q });
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, display_name")
+        .ilike("display_name", `%${q}%`)
+        .neq("id", ownerUserId)
+        .limit(8);
       setResults((data ?? []) as { id: string; display_name: string | null }[]);
     }, 250);
     return () => clearTimeout(t);
