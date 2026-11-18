@@ -618,14 +618,12 @@ function PopularCommentsStrip({ rows }: { rows: number }) {
     enabled: rows !== 0,
     queryFn: async () => {
       const { data: likes, error } = await (supabase as any)
-        .from("content_likes")
-        .select("target_type,target_id")
-        .limit(10000);
+        .rpc("popular_like_counts");
       if (error) throw error;
       const counts = new Map<string, number>();
       for (const like of likes ?? []) {
         const key = `${like.target_type}:${like.target_id}`;
-        counts.set(key, (counts.get(key) ?? 0) + 1);
+        counts.set(key, (counts.get(key) ?? 0) + Number(like.likes ?? 1));
       }
       const grouped = new Map<string, any[]>();
       const [trips, cities, places, photos, instagram] = await Promise.all([

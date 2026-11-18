@@ -1666,6 +1666,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_like_state: {
+        Args: { _session_key: string; _target_id: string; _target_type: string }
+        Returns: {
+          liked: boolean
+          likes: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1674,6 +1681,14 @@ export type Database = {
         Returns: boolean
       }
       photo_name_part: { Args: { _v: string }; Returns: string }
+      popular_like_counts: {
+        Args: never
+        Returns: {
+          likes: number
+          target_id: string
+          target_type: string
+        }[]
+      }
       public_gallery_favorite_ids: {
         Args: never
         Returns: {
@@ -1703,6 +1718,10 @@ export type Database = {
       set_ai_permission: {
         Args: { _enabled: boolean; _user_id: string }
         Returns: undefined
+      }
+      toggle_like: {
+        Args: { _session_key: string; _target_id: string; _target_type: string }
+        Returns: boolean
       }
     }
     Enums: {

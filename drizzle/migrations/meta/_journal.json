@@ -29,6 +29,13 @@
       "when": 1794936494434,
       "tag": "0003_tighten_profiles_ai_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794977181486,
+      "tag": "0004_tighten_home_and_likes_policies",
+      "breakpoints": true
     }
   ]
 }
