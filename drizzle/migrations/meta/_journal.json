@@ -36,6 +36,13 @@
       "when": 1794977181486,
       "tag": "0004_tighten_home_and_likes_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794977814573,
+      "tag": "0005_index_storage_paths",
+      "breakpoints": true
     }
   ]
 }
