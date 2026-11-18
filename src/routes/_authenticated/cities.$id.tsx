@@ -234,8 +234,7 @@ function CityDetail() {
   });
 
   const { data: photos } = useQuery({
-    queryKey: ["city-photos", id, (city as any)?.copied_from_city_id],
-    enabled: Boolean(city),
+    queryKey: ["city-photos", id],
     queryFn: async () => {
       const cityIds = await resolveCopiedIds("cities", id, "copied_from_city_id");
       return (
