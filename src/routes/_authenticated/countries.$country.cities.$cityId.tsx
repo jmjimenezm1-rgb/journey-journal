@@ -80,13 +80,6 @@ export function CountryCityDetail({
   const tab = tabProp;
   const view = viewProp;
 
-  console.log("CITY DETAIL", {
-    country,
-    cityId,
-    tab,
-    url: window.location.href,
-  });
-
   const navigate = useNavigate();
   const [selectedMedia, setSelectedMedia] = useState<any | null>(null);
   const [selectedSite, setSelectedSite] = useState<Site | null>(null);
@@ -100,15 +93,16 @@ export function CountryCityDetail({
     },
   });
 
-  console.log("CITY ID =", cityId);
 
   const { data: sites } = useQuery({
     queryKey: ["cc-sites", cityId, publicMode],
+    enabled: tab === "sites",
     queryFn: () => fetchSites([cityId], undefined, publicMode),
   });
 
   const { data: media } = useQuery({
     queryKey: ["cc-media", cityId, publicMode],
+    enabled: tab === "media",
     queryFn: async () => {
       let photosQuery = supabase
         .from("photos")
@@ -137,6 +131,7 @@ export function CountryCityDetail({
 
   const { data: routes } = useQuery({
     queryKey: ["cc-routes", cityId],
+    enabled: tab === "routes",
     queryFn: () => fetchCityRoutes(cityId, publicMode),
   });
 

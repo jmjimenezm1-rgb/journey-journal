@@ -94,6 +94,11 @@ export function CountriesPage({
 }) {
   const [view, setView] = useState<CountriesOverviewView>(initialView);
   useEffect(() => setView(initialView), [initialView]);
+  const { data: currentUserId } = useQuery({
+    queryKey: ["countries-current-user"],
+    queryFn: async () => (await supabase.auth.getSession()).data.session?.user.id ?? null,
+    staleTime: 5 * 60 * 1000,
+  });
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const navigate = useNavigate();
@@ -108,6 +113,7 @@ export function CountriesPage({
 
   const { data: countryDataSettings } = useQuery({
     queryKey: ["country-data-settings"],
+    enabled: view === "data" || view === "passport",
     queryFn: async () =>
       (
         await (supabase.from("home_media_settings") as any)
@@ -135,36 +141,32 @@ export function CountriesPage({
 
   const { data: trips } = useQuery({
     queryKey: ["countries-trips", publicMode, publicProfileId],
+    enabled: publicMode || Boolean(currentUserId),
     //queryFn: async () => (await supabase.from("trips").select("id,name,countries,start_date,veces_visitado,km_avion")).data ?? [],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
       let query = supabase
         .from("trips")
         .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
       if (publicMode) query = query.eq("visibility", "public");
       if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
-        if (!user) return [];
-        query = query.eq("user_id", user.id);
+        if (!currentUserId) return [];
+        query = query.eq("user_id", currentUserId);
       }
       return (await query).data ?? [];
     },
   });
   const { data: cities } = useQuery({
     queryKey: ["countries-cities", publicMode, publicProfileId],
+    enabled: publicMode || Boolean(currentUserId),
     //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
       let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
       if (publicMode) query = query.eq("visibility", "public");
       if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
-        if (!user) return [];
-        query = query.eq("user_id", user.id);
+        if (!currentUserId) return [];
+        query = query.eq("user_id", currentUserId);
       }
       return (await query).data ?? [];
     },
@@ -186,7 +188,7 @@ export function CountriesPage({
   );
   const { data: journeyLinks } = useQuery({
     queryKey: ["countries-journey-links", publicMode, publicProfileId, journeyTripIds],
-    enabled: journeyTripIds.length > 0,
+    enabled: view === "journey" && journeyTripIds.length > 0,
     queryFn: async () =>
       (await supabase
         .from("trip_cities")
@@ -201,7 +203,7 @@ export function CountriesPage({
   );
   const { data: journeyCovers } = useQuery({
     queryKey: ["countries-journey-covers", publicMode, journeyCityIds],
-    enabled: journeyCityIds.length > 0,
+    enabled: view === "journey" && journeyCityIds.length > 0,
     queryFn: async () => {
       let query = supabase
         .from("photos")
@@ -223,12 +225,10 @@ export function CountriesPage({
   });
   const { data: profile } = useQuery({
     queryKey: ["profile-basics", publicMode, publicProfileId],
+    enabled: (!publicMode && Boolean(currentUserId)) || (publicMode && view === "passport" && Boolean(publicProfileId)),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if ((!publicMode && !user) || (publicMode && !publicProfileId)) return null;
-      const profileId = publicMode ? publicProfileId : user?.id;
+      if ((!publicMode && !currentUserId) || (publicMode && !publicProfileId)) return null;
+      const profileId = publicMode ? publicProfileId : currentUserId;
       if (!profileId) return null;
       return (
         await supabase
@@ -243,13 +243,10 @@ export function CountriesPage({
   });
   const { data: profileAvatarPhoto } = useQuery({
     queryKey: ["passport-avatar-photo", publicMode, publicProfileId, (profile as any)?.avatar_url],
-    enabled: Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(publicProfileId)),
+    enabled: view === "passport" && Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(publicProfileId)),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
       const avatarUrl = (profile as any)?.avatar_url as string | undefined;
-      const ownerId = publicMode ? publicProfileId : user?.id;
+      const ownerId = publicMode ? publicProfileId : currentUserId;
       if (!ownerId || !avatarUrl) return null;
       for (let from = 0; ; from += 1000) {
         let photosQuery = supabase
@@ -273,10 +270,8 @@ export function CountriesPage({
   });
   const { data: essentialPlaces } = useQuery({
     queryKey: ["countries-essential-places", publicMode, publicProfileId],
+    enabled: view === "data" || view === "passport",
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
       let query = supabase
         .from("places")
         .select("city_id,name,rating,relevance")
@@ -284,8 +279,8 @@ export function CountriesPage({
       if (publicMode) query = query.eq("visibility", "public");
       if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
-        if (!user) return [];
-        query = query.eq("user_id", user.id);
+        if (!currentUserId) return [];
+        query = query.eq("user_id", currentUserId);
       }
       return (await query).data ?? [];
     },

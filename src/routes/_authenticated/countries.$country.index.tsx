@@ -75,21 +75,24 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   };
   const navigate = useNavigate();
   const view = searchView;
+  const { data: currentUserId } = useQuery({
+    queryKey: ["country-detail-current-user"],
+    queryFn: async () => (await supabase.auth.getSession()).data.session?.user.id ?? null,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const { data: cities } = useQuery({
     queryKey: ["country-cities", country, publicMode],
+    enabled: publicMode || Boolean(currentUserId),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
       let query = supabase
         .from("cities")
         .select("id,name,country,lat,lng,dias")
         .eq("country", country);
       if (publicMode) query = query.eq("visibility", "public");
       else {
-        if (!user) return [];
-        query = query.eq("user_id", user.id);
+        if (!currentUserId) return [];
+        query = query.eq("user_id", currentUserId);
       }
       return (await query).data ?? ([] as City[]);
     },
@@ -98,12 +101,9 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   const cityIds = useMemo(() => (cities ?? []).map((city) => city.id), [cities]);
   const { data: countryPlaces } = useQuery({
     queryKey: ["country-places", country, cityIds, publicMode],
-    enabled: cityIds.length > 0,
+    enabled: countryTab === "places" && cityIds.length > 0 && (publicMode || Boolean(currentUserId)),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if ((!publicMode && !user) || !cityIds.length) return [];
+      if ((!publicMode && !currentUserId) || !cityIds.length) return [];
       let query = supabase
         .from("places")
         .select("id,name,description,relevance,rating,visited,lat,lng,city_id")
@@ -111,7 +111,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
         .in("relevance", ["imprescindible", "muy_interesante", "interesante"])
         .order("rating", { ascending: false, nullsFirst: false })
         .order("name");
-      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", currentUserId!);
       const { data, error } = await query;
       if (error) throw error;
       return (data ?? []) as CountryPlace[];
@@ -124,7 +124,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   );
   const { data: countryPlaceMedia } = useQuery({
     queryKey: ["country-place-media", country, countryPlaceIds, publicMode],
-    enabled: countryPlaceIds.length > 0,
+    enabled: countryTab === "places" && countryPlaceIds.length > 0,
     queryFn: async () => {
       const [photos, embeds] = await Promise.all([
         (publicMode
@@ -172,29 +172,25 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
 
   const { data: allCities } = useQuery({
     queryKey: ["all-cities-days", publicMode],
+    enabled: countryTab === "cities" && view === "table" && (publicMode || Boolean(currentUserId)),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!publicMode && !user) return [];
+      if (!publicMode && !currentUserId) return [];
       let query = supabase.from("cities").select("id,name,country,dias");
-      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", currentUserId!);
       return ((await query).data ?? []) as any[];
     },
   });
 
   const { data: profile } = useQuery({
     queryKey: ["profile-basics", publicMode],
+    enabled: countryTab === "cities" && view === "table" && !publicMode && Boolean(currentUserId),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (publicMode || !user) return null;
+      if (publicMode || !currentUserId) return null;
       return (
         await supabase
           .from("profiles")
           .select("birth_date,birth_city,residence_city,residence_country,residence_records")
-          .eq("id", user.id)
+          .eq("id", currentUserId)
           .maybeSingle()
       ).data as ProfileLite | null;
     },
@@ -202,20 +198,16 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
 
   const { data: trips } = useQuery({
     queryKey: ["country-trips", country, publicMode],
-    enabled: !!country,
+    enabled: !!country && countryTab === "trips" && (publicMode || Boolean(currentUserId)),
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!publicMode && !user) return [];
+      if (!publicMode && !currentUserId) return [];
 
       let query = supabase
         .from("trips")
         .select("id,name,status,start_date,end_date,countries,medio_transporte_principal")
         .contains("countries", [country])
         .order("start_date", { ascending: true });
-      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", user!.id);
+      query = publicMode ? query.eq("visibility", "public") : query.eq("user_id", currentUserId!);
       const { data } = await query;
 
       return (data ?? []) as any[];
@@ -225,7 +217,7 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   const tripIds = useMemo(() => (trips ?? []).map((t: any) => t.id), [trips]);
 
   const { data: legs } = useQuery({
-    enabled: tripIds.length > 0,
+    enabled: countryTab === "trips" && tripIds.length > 0,
     queryKey: ["country-trip-legs", tripIds],
     queryFn: async () => {
       const { data: tc } = await supabase
