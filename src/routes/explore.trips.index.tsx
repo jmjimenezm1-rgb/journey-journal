@@ -54,7 +54,9 @@ function PublicTripsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trips")
-        .select("*")
+        .select(
+          "id,name,countries,start_date,end_date,status,description,cover_url,relevance,created_at",
+        )
         .eq("visibility", "public")
         .order("created_at", { ascending: false });
 

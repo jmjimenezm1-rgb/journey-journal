@@ -134,7 +134,7 @@ function Dashboard() {
       if (!user) return [];
       const { data } = await supabase
         .from("trips")
-        .select("*")
+        .select("id,name,countries,start_date,end_date,status,description,cover_url,relevance,created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(6);

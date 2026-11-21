@@ -30,7 +30,9 @@ function PublicCitiesPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("cities")
-        .select("*")
+        .select(
+          "id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance",
+        )
         .eq("visibility", "public")
         .order("name");
 

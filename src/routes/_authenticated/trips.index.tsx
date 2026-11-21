@@ -123,7 +123,7 @@ function TripsPage() {
 
       const { data, error } = await supabase
         .from("trips")
-        .select("*")
+        .select("id,user_id,name,countries,start_date,end_date,status,description,budget,visibility,relevance,veces_visitado,km_avion,created_at,cover_url,copied_from_trip_id")
         .or(visibilityFilter)
         .order("created_at", { ascending: false });
 

@@ -151,7 +151,9 @@ function CitiesPage() {
 
       const { data, error } = await supabase
         .from("cities")
-        .select("*")
+        .select(
+          "id,user_id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,created_at,copied_from_city_id,lat,lng,address",
+        )
         .or(visibilityFilter)
         //si quieron mostrar las ciudades propias y las públicas incluir
         //.or(`user_id.eq.${user.id},visibility.eq.public`)
@@ -177,12 +179,15 @@ function CitiesPage() {
   const { data: covers } = useCityCovers();
 
   // Años en los que se visitó cada ciudad, a partir de los viajes que la incluyen
+  const cityIds = cities?.map((city) => city.id) ?? [];
   const { data: cityYears } = useQuery({
-    queryKey: ["city-years"],
+    queryKey: ["city-years", cityIds],
+    enabled: cityIds.length > 0,
     queryFn: async () => {
       const { data } = await supabase
         .from("trip_cities")
-        .select("city_id,trips:trip_id(start_date)");
+        .select("city_id,trips:trip_id(start_date)")
+        .in("city_id", cityIds);
 
       const map: Record<string, string[]> = {};
 

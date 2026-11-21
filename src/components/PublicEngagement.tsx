@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, MessageCircle, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,32 +30,50 @@ export function PublicEngagement({
   const queryClient = useQueryClient();
   const [sessionKey, setSessionKey] = useState("");
   const [commentOpen, setCommentOpen] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const engagementRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => setSessionKey(getSessionKey()), []);
 
+  useEffect(() => {
+    const element = engagementRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const { data } = useQuery({
     queryKey: ["public-engagement", targetType, targetId, sessionKey],
-    enabled: Boolean(targetId && sessionKey),
+    enabled: Boolean(targetId && sessionKey && isVisible),
     queryFn: async () => {
       const table = supabase.from("content_likes" as any) as any;
-      const [all, mine, comments] = await Promise.all([
-        table
-          .select("id", { count: "exact", head: true })
-          .eq("target_type", targetType)
-          .eq("target_id", targetId),
-        table
-          .select("id")
-          .eq("target_type", targetType)
-          .eq("target_id", targetId)
-          .eq("session_key", sessionKey)
-          .maybeSingle(),
+      const [likes, comments] = await Promise.all([
+        table.select("id,session_key").eq("target_type", targetType).eq("target_id", targetId),
         (supabase.from("comments") as any)
           .select("id", { count: "exact", head: true })
           .eq("is_public", true)
           .eq("target_type", targetType)
           .eq("target_id", targetId),
       ]);
-      return { likes: all.count ?? 0, liked: Boolean(mine.data), comments: comments.count ?? 0 };
+      return {
+        likes: likes.data?.length ?? 0,
+        liked: Boolean(
+          likes.data?.some((like: { session_key: string }) => like.session_key === sessionKey),
+        ),
+        comments: comments.count ?? 0,
+      };
     },
   });
 
@@ -79,6 +97,7 @@ export function PublicEngagement({
   return (
     <>
       <div
+        ref={engagementRef}
         className={`absolute left-3 top-3 z-30 flex items-center gap-1 ${className}`}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
