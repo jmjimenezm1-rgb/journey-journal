@@ -6,3 +6,5 @@
 - [x] Ampliar el espacio útil del PDF y mejorar las fotos de ciudades en el resumen de viaje.
 - [x] Revisar la legibilidad de las tablas del perfil y de las últimas líneas de los cuadros.
 - [x] Comprobar la viabilidad de imágenes de Instagram y revisar visualmente los PDF generados.
+- [x] Corregir la referencia de viajes que impide cargar el panel y los errores de tipos en portadas y comentarios.
+- [x] Verificar la carga del panel con sesión iniciada y datos reales, sus seis portadas, un viaje y los comentarios.

@@ -23,7 +23,14 @@ import bgPlaces from "@/assets/lugares.jpg";
 import { GettingStartedFlow } from "@/components/GettingStartedFlow";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Panel · Travesías" }] }),
+  head: () => ({ meta: [
+    { title: "Panel · Travesías" },
+    { name: "description", content: "Tu diario de viajes, ciudades, fotografías y últimos destinos en Travesías." },
+    { property: "og:title", content: "Panel · Travesías" },
+    { property: "og:description", content: "Tu diario de viajes, ciudades, fotografías y últimos destinos en Travesías." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   validateSearch: (search: Record<string, unknown>): { start?: boolean; allowEmpty?: boolean } => ({
     start: search.start === true || search.start === "true",
     allowEmpty: search.allowEmpty === true || search.allowEmpty === "true",
@@ -141,7 +148,7 @@ function Dashboard() {
       return data ?? [];
     },
   });
-  const { data: covers } = useTripCovers(trips ?? undefined);
+  const { data: covers } = useTripCovers(recent);
 
   const isEmpty = Boolean(
     stats &&
@@ -265,7 +272,7 @@ function Dashboard() {
                 <div className="aspect-[16/10] overflow-hidden bg-secondary">
                   {covers?.[t.id] ? (
                     <HeicImage
-                      storagePath={covers[t.id]!}
+                      storagePath={covers[t.id] ?? ""}
                       alt={t.name}
                       className="h-full w-full object-cover transition-transform group-hover:scale-105"
                     />

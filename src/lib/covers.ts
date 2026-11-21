@@ -49,7 +49,7 @@ async function fetchCoverMap(
   for (let offset = 0; offset < sourceIds.length; offset += 500) {
     const { data, error } = await supabase
       .from("photos")
-      .select(`${mediaColumn},storage_path,created_at`)
+      .select("trip_id,city_id,storage_path,created_at")
       .in(mediaColumn, sourceIds.slice(offset, offset + 500))
       .eq(mediaFlag, true)
       .order("created_at", { ascending: false });

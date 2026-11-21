@@ -15,11 +15,21 @@ export const Route = createFileRoute("/comments")({
     cityId: typeof search.cityId === "string" ? search.cityId : undefined,
     tripId: typeof search.tripId === "string" ? search.tripId : undefined,
   }),
-  head: () => ({ meta: [{ title: "Comentarios · Travesías" }] }),
+  head: () => ({ meta: [
+    { title: "Comentarios · Travesías" },
+    { name: "description", content: "Experiencias y comentarios de la comunidad viajera de Travesías." },
+    { property: "og:title", content: "Comentarios · Travesías" },
+    { property: "og:description", content: "Experiencias y comentarios de la comunidad viajera de Travesías." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: CommentsPage,
 });
 
-type CommentRow = Tables<"comments">;
+type CommentRow = Pick<Tables<"comments">,
+  "id" | "parent_id" | "author_name" | "body" | "created_at" | "is_public" |
+  "target_type" | "target_id" | "city_id" | "trip_id" | "place_id"
+>;
 type TargetType = "city" | "trip" | "place" | "photo" | "instagram";
 type TargetMedia = {
   id: string;
