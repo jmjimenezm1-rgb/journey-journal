@@ -96,7 +96,7 @@ export function CountriesPage({
   useEffect(() => setView(initialView), [initialView]);
   const { data: currentUserId } = useQuery({
     queryKey: ["countries-current-user"],
-    queryFn: async () => (await supabase.auth.getSession()).data.session?.user.id ?? null,
+    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
     staleTime: 5 * 60 * 1000,
   });
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
