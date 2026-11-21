@@ -95,7 +95,8 @@ export function CountriesPage({
   const [view, setView] = useState<CountriesOverviewView>(initialView);
   useEffect(() => setView(initialView), [initialView]);
   const { data: currentUserId } = useQuery({
-    queryKey: ["countries-current-user"],
+    queryKey: ["countries-current-user", publicMode],
+    enabled: !publicMode,
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
     staleTime: 5 * 60 * 1000,
   });

@@ -76,7 +76,8 @@ export function CountryDetail({ publicMode = false }: { publicMode?: boolean } =
   const navigate = useNavigate();
   const view = searchView;
   const { data: currentUserId } = useQuery({
-    queryKey: ["country-detail-current-user"],
+    queryKey: ["country-detail-current-user", publicMode],
+    enabled: !publicMode,
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
     staleTime: 5 * 60 * 1000,
   });
