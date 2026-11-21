@@ -462,7 +462,7 @@ export function CountriesPage({
             onClick={() => setView("map")}
             className={visibleView === "map" ? "bg-secondary text-foreground" : ""}
           />
-          {!hideCountryData && (
+          {countryDataSettingsLoaded && !hideCountryData && (
             <IconAction
               icon={LayoutDashboard}
               label="Datos"
