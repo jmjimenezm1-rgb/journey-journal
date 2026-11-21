@@ -150,12 +150,13 @@ export function CountriesPage({
         .from("trips")
         .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
       if (publicMode) query = query.eq("visibility", "public");
-      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!currentUserId) return [];
         query = query.eq("user_id", currentUserId);
       }
-      return (await query).data ?? [];
+      const { data, error } = await query;
+      if (error) throw error;
+      return data ?? [];
     },
   });
   const { data: cities } = useQuery({
@@ -165,12 +166,13 @@ export function CountriesPage({
     queryFn: async () => {
       let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
       if (publicMode) query = query.eq("visibility", "public");
-      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!currentUserId) return [];
         query = query.eq("user_id", currentUserId);
       }
-      return (await query).data ?? [];
+      const { data, error } = await query;
+      if (error) throw error;
+      return data ?? [];
     },
   });
   const publicTripIds = useMemo(
@@ -180,9 +182,14 @@ export function CountriesPage({
   const { data: publicTripCities } = useQuery({
     queryKey: ["countries-public-trip-cities", publicTripIds],
     enabled: publicMode && publicTripIds.length > 0,
-    queryFn: async () =>
-      (await supabase.from("trip_cities").select("trip_id,city_id").in("trip_id", publicTripIds))
-        .data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("trip_cities")
+        .select("trip_id,city_id")
+        .in("trip_id", publicTripIds);
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const journeyTripIds = useMemo(
     () => (trips ?? []).map((trip: any) => trip.id).filter(Boolean),
@@ -279,12 +286,13 @@ export function CountriesPage({
         .select("city_id,name,rating,relevance")
         .eq("relevance", "imprescindible");
       if (publicMode) query = query.eq("visibility", "public");
-      if (publicMode && publicProfileId) query = query.eq("user_id", publicProfileId);
       if (!publicMode) {
         if (!currentUserId) return [];
         query = query.eq("user_id", currentUserId);
       }
-      return (await query).data ?? [];
+      const { data, error } = await query;
+      if (error) throw error;
+      return data ?? [];
     },
   });
   const lived = daysLived(profile ?? undefined);
