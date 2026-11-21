@@ -26,7 +26,6 @@ async function fetchAllPublicRows(table: string, select: string, publicVisibilit
       .range(offset, offset + PUBLIC_PAGE_SIZE - 1);
     if (publicVisibility) query = query.eq("visibility", "public");
     if (userId) query = query.eq(table === "profiles" ? "id" : "user_id", userId);
-    if (table === "profiles" && userId) query = query.eq("public_profile", true);
     const { data, error } = await query;
     if (error) return { data: null, error };
     rows.push(...(data ?? []));

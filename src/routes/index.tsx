@@ -314,7 +314,11 @@ function Index() {
           if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "passport" || type === "profile") {
-            item = (await (supabase.from("profiles") as any).select("id,display_name,avatar_url").eq("id", selection.content_id).eq(type === "passport" ? "public_passport" : "public_profile", true).maybeSingle()).data;
+            const profileQuery = (supabase.from("profiles") as any)
+              .select("id,display_name,avatar_url,public_passport")
+              .eq("id", selection.content_id);
+            if (type === "passport") profileQuery.eq("public_passport", true);
+            item = (await profileQuery.maybeSingle()).data;
             if (item) {
               const { data: avatarPhotos } = await supabase
                 .from("photos")

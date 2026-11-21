@@ -200,7 +200,7 @@ function AdminPage() {
         supabase.from("places").select("id,name").eq("visibility", "public").order("name").limit(1000),
         supabase.from("photos").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
         supabase.from("instagram_embeds").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
-        supabase.from("profiles").select("id,display_name,public_passport,public_profile").or("public_passport.eq.true,public_profile.eq.true").order("display_name").limit(500),
+        supabase.from("profiles").select("id,display_name,public_passport").order("display_name").limit(500),
       ]);
       return [
         ...(trips.data ?? []).map((x: any) => ({ type: "trip", id: x.id, name: `Viaje · ${x.name}` })),
@@ -210,7 +210,7 @@ function AdminPage() {
         ...(posts.data ?? []).map((x: any) => ({ type: "instagram", id: x.id, name: `Instagram · ${x.caption || x.site_name || x.id}` })),
         ...(profiles.data ?? []).flatMap((x: any) => [
           x.public_passport ? { type: "passport", id: x.id, name: `Pasaporte digital · ${x.display_name || "Viajero"}` } : null,
-          x.public_profile ? { type: "profile", id: x.id, name: `Favoritos · ${x.display_name || "Viajero"}` } : null,
+          { type: "profile", id: x.id, name: `Favoritos · ${x.display_name || "Viajero"}` },
         ].filter(Boolean)),
       ];
     },
