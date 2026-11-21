@@ -55,7 +55,7 @@ function PublicTripsPage() {
       const { data, error } = await supabase
         .from("trips")
         .select(
-          "id,name,countries,start_date,end_date,status,description,cover_url,relevance,created_at",
+          "id,name,countries,start_date,end_date,status,description,cover_url,relevance,created_at,copied_from_trip_id",
         )
         .eq("visibility", "public")
         .order("created_at", { ascending: false });
@@ -66,7 +66,7 @@ function PublicTripsPage() {
     },
   });
 
-  const { data: covers } = useTripCovers();
+  const { data: covers } = useTripCovers(trips ?? undefined);
 
   const visible = useMemo(() => {
     let out = (trips ?? []) as any[];
@@ -265,15 +265,15 @@ function PublicTripsPage() {
                         className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
                       >
                         <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                          {covers?.[t.id] ? (
-                            <HeicImage
-                              storagePath={covers[t.id]!}
+                          {t.cover_url ? (
+                            <img
+                              src={t.cover_url}
                               alt={t.name}
                               className="h-full w-full object-cover"
                             />
-                          ) : t.cover_url ? (
-                            <img
-                              src={t.cover_url}
+                          ) : covers?.[t.id] ? (
+                            <HeicImage
+                              storagePath={covers[t.id]!}
                               alt={t.name}
                               className="h-full w-full object-cover"
                             />

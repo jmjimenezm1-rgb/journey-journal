@@ -141,7 +141,7 @@ function Dashboard() {
       return data ?? [];
     },
   });
-  const { data: covers } = useTripCovers();
+  const { data: covers } = useTripCovers(trips ?? undefined);
 
   const isEmpty = Boolean(
     stats &&

@@ -176,7 +176,7 @@ function CitiesPage() {
     },
   });
 
-  const { data: covers } = useCityCovers();
+  const { data: covers } = useCityCovers(cities ?? undefined);
 
   // Años en los que se visitó cada ciudad, a partir de los viajes que la incluyen
   const cityIds = cities?.map((city) => city.id) ?? [];
@@ -683,15 +683,15 @@ function CitiesPage() {
                       search={{ tab: undefined } as any}
                       className="group relative block overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-warm"
                     >
-                      {coverPath ? (
-                        <HeicImage
-                          storagePath={coverPath}
+                      {c.cover_url ? (
+                        <img
+                          src={c.cover_url}
                           alt={c.name}
                           className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
                         />
-                      ) : c.cover_url ? (
-                        <img
-                          src={c.cover_url}
+                      ) : coverPath ? (
+                        <HeicImage
+                          storagePath={coverPath}
                           alt={c.name}
                           className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
                         />

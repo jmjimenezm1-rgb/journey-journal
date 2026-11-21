@@ -23,14 +23,14 @@ function PublicTripDetail() {
     queryKey: ["public-trip", id],
     queryFn: async () => {
       const { data } = await supabase
-        .from("trips").select("*").eq("id", id).eq("visibility", "public").maybeSingle();
+        .from("trips").select("id,name,countries,start_date,end_date,status,description,budget,tags,cover_url,km_avion,veces_visitado,relevance,visibility,copied_from_trip_id").eq("id", id).eq("visibility", "public").maybeSingle();
       return data;
     },
   });
 
   const { data: photos } = useQuery({
     queryKey: ["public-trip-photos", id],
-    queryFn: async () => (await supabase.from("photos").select("*")
+    queryFn: async () => (await supabase.from("photos").select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility")
       .eq("trip_id", id).eq("visibility", "public")
       .order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(18)).data ?? [],
   });

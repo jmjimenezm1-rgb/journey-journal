@@ -42,7 +42,10 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
   const { data: items, isLoading, isError } = useQuery({
     queryKey: key,
     queryFn: async () => {
-      let q = supabase.from("instagram_embeds").select("*").order("created_at", { ascending: false });
+      let q = supabase
+        .from("instagram_embeds")
+        .select("id,user_id,url,caption,city_id,trip_id,city_name,country,site_id,site_name,site_type,created_at,visibility,is_favorite")
+        .order("created_at", { ascending: false });
       if (tripId) q = q.in("trip_id", await resolveCopiedIds("trips", tripId, "copied_from_trip_id"));
       if (cityId) q = q.in("city_id", await resolveCopiedIds("cities", cityId, "copied_from_city_id"));
       if (!canEdit) q = q.eq("visibility", "public");

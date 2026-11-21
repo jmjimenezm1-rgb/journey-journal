@@ -62,7 +62,7 @@ function CommentsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comments")
-        .select("*")
+        .select("id,parent_id,author_name,body,created_at,is_public,target_type,target_id,city_id,trip_id,place_id")
         .eq("is_public", true)
         .order("created_at", { ascending: true });
       if (error) throw error;

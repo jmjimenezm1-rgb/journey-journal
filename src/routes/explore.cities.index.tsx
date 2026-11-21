@@ -31,7 +31,7 @@ function PublicCitiesPage() {
       const { data, error } = await supabase
         .from("cities")
         .select(
-          "id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance",
+          "id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,copied_from_city_id",
         )
         .eq("visibility", "public")
         .order("name");
@@ -41,7 +41,7 @@ function PublicCitiesPage() {
     },
   });
 
-  const { data: covers } = useCityCovers();
+  const { data: covers } = useCityCovers(cities ?? undefined);
 
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"city" | "country">("city");
@@ -168,15 +168,15 @@ function PublicCitiesPage() {
                       >
                         {(covers?.[c.id] || c.cover_url) && (
                           <div className="aspect-[16/10] overflow-hidden bg-secondary">
-                            {covers?.[c.id] ? (
-                              <HeicImage
-                                storagePath={covers[c.id]!}
+                            {c.cover_url ? (
+                              <img
+                                src={c.cover_url}
                                 alt={c.name}
                                 className="h-full w-full object-cover"
                               />
-                            ) : c.cover_url ? (
-                              <img
-                                src={c.cover_url}
+                            ) : covers?.[c.id] ? (
+                              <HeicImage
+                                storagePath={covers[c.id]!}
                                 alt={c.name}
                                 className="h-full w-full object-cover"
                               />

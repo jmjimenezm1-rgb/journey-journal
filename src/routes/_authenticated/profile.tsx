@@ -194,7 +194,7 @@ function ProfilePage() {
       console.error("No se pudieron cargar las fotos del perfil", error);
       setProfilePhotos([]);
     }
-    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    const { data } = await supabase.from("profiles").select("id,display_name,bio,country,avatar_url,birth_date,birth_city,residence_city,residence_country,residence_records,transport_records,km_tren,km_autobus,km_coche,km_metro,km_barco,km_andando,km_bicicleta,public_passport,public_profile,created_at,updated_at").eq("id", user.id).maybeSingle();
     if (data) {
       const d = data as any;
       setForm((f) => {

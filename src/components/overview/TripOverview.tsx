@@ -24,7 +24,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
   const { data: trip, isLoading } = useQuery({
     queryKey: ["overview-trip", tripId, publicMode],
     queryFn: async () => {
-      let q = supabase.from("trips").select("*").eq("id", tripId);
+      let q = supabase.from("trips").select("id,name,countries,start_date,end_date,status,description,budget,tags,cover_url,km_avion,veces_visitado,relevance,visibility,copied_from_trip_id").eq("id", tripId);
       if (publicMode) q = q.eq("visibility", "public");
       return (await q.maybeSingle()).data;
     },
@@ -42,7 +42,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
     queryFn: async () => {
       const { data } = await supabase
         .from("trip_cities")
-        .select("position, cities(*)")
+        .select("position, cities(id,name,country,description,cover_url,relevance,visibility,copied_from_city_id,lat,lng)")
         .eq("trip_id", tripId)
         .order("position");
       return (data ?? []).map((r: any) => r.cities).filter(Boolean);

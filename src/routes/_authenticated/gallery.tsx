@@ -108,7 +108,7 @@ async function fetchAllInstagramEmbeds(userId: string) {
   while (true) {
     const { data, error } = await supabase
       .from("instagram_embeds")
-      .select("*")
+      .select("id,user_id,url,caption,city_id,trip_id,city_name,country,site_id,site_name,site_type,created_at,visibility,is_favorite")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .range(from, from + INSTAGRAM_PAGE_SIZE - 1);
@@ -140,7 +140,10 @@ async function fetchAllPhotos(userId: string, tripId?: string, cityId?: string) 
   ].join(",");
 
   while (true) {
-    let query = supabase.from("photos").select("*").or(visibilityFilter);
+    let query = supabase
+      .from("photos")
+      .select("id,user_id,storage_path,url,file_name,caption,category,city_id,trip_id,city_name,country,site_id,site_name,site_type,created_at,taken_at,visibility,is_cover,is_favorite")
+      .or(visibilityFilter);
     if (tripId && tripId !== "all") query = query.eq("trip_id", tripId);
     if (cityId && cityId !== "all") query = query.eq("city_id", cityId);
 

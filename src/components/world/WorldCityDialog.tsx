@@ -149,7 +149,7 @@ export function WorldCityDialog({
     queryKey: ["world-city-detail", cityId, publicMode],
     enabled: open && !externalCity,
     queryFn: async () => {
-      let query = supabase.from("cities").select("*").eq("id", cityId);
+      let query = supabase.from("cities").select("id,name,country,description,cover_url,lat,lng,visibility,google_maps_url,address,recommended_days,best_season,currency,language").eq("id", cityId);
       if (publicMode) query = query.eq("visibility", "public");
       const { data, error } = await query.maybeSingle();
       if (error) throw error;

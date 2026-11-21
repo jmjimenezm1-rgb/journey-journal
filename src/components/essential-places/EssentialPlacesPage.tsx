@@ -218,7 +218,13 @@ export function EssentialPlacesPage({
           : initialSiteType === "restaurant"
             ? "restaurants"
             : "hotels";
-      let placeQuery = (supabase.from(siteTable) as any).select("*").in("city_id", cityIds);
+      const siteColumns =
+        initialSiteType === "place"
+          ? "id,name,description,address,city_id,trip_id,lat,lng,category,categoria,cover_url,relevance,rating,visited,visibility,google_rating,google_maps_url,phone,website,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad,copied_from_place_id"
+          : initialSiteType === "restaurant"
+            ? "id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level"
+            : "id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,phone,website,notes,price,numero_noches,check_in,check_out,booking_url";
+      let placeQuery = (supabase.from(siteTable) as any).select(siteColumns).in("city_id", cityIds);
       if (initialSiteType === "place") {
         placeQuery = placeQuery.eq("relevance", "imprescindible").eq("rating", 5);
       }
@@ -230,7 +236,7 @@ export function EssentialPlacesPage({
       let placeRows = places ?? [];
       if (initialPlaceId && !placeRows.some((place: any) => place.id === initialPlaceId)) {
         let focusedQuery = (supabase.from(siteTable) as any)
-          .select("*")
+          .select(siteColumns)
           .eq("id", initialPlaceId)
           .in("city_id", cityIds);
         if (publicMode) focusedQuery = focusedQuery.eq("visibility", "public");

@@ -144,7 +144,7 @@ function TripsPage() {
     },
   });
 
-  const { data: covers } = useTripCovers();
+  const { data: covers } = useTripCovers(trips ?? undefined);
 
   const visible = useMemo(() => {
     let out = (trips ?? []) as any[];
@@ -542,15 +542,15 @@ function TripsPage() {
                       params={{ id: t.id }}
                       className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
                     >
-                      {coverPath ? (
-                        <HeicImage
-                          storagePath={coverPath}
+                      {t.cover_url ? (
+                        <img
+                          src={t.cover_url}
                           alt={t.name}
                           className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
                         />
-                      ) : t.cover_url ? (
-                        <img
-                          src={t.cover_url}
+                      ) : coverPath ? (
+                        <HeicImage
+                          storagePath={coverPath}
                           alt={t.name}
                           className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
                         />

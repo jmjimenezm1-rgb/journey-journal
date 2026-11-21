@@ -35,12 +35,12 @@ function PublicCityDetail() {
 
   const { data: city, isLoading } = useQuery({
     queryKey: ["public-city", id],
-    queryFn: async () => (await supabase.from("cities").select("*").eq("id", id).eq("visibility", "public").maybeSingle()).data,
+      queryFn: async () => (await supabase.from("cities").select("id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website").eq("id", id).eq("visibility", "public").maybeSingle()).data,
   });
 
   const { data: places } = useQuery({
     queryKey: ["public-city-places", id],
-    queryFn: async () => (await supabase.from("places").select("*").eq("city_id", id)).data ?? [],
+    queryFn: async () => (await supabase.from("places").select("id,name,description,address,city_id,lat,lng,category,relevance,rating,visited,visibility,cover_url,google_rating,phone,website,google_maps_url,categoria,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad").eq("city_id", id)).data ?? [],
   });
   const { data: siteMediaIds = new Set<string>() } = useQuery({
     queryKey: ["public-city-site-media-ids", id],
@@ -60,15 +60,15 @@ function PublicCityDetail() {
   });
   const { data: restaurants } = useQuery({
     queryKey: ["public-city-restaurants", id],
-    queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", id)).data ?? [],
+    queryFn: async () => (await supabase.from("restaurants").select("id,name,description,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,cuisine,price_level,horario,notes,motivo_visita,coste_estimado").eq("city_id", id)).data ?? [],
   });
   const { data: hotels } = useQuery({
     queryKey: ["public-city-hotels", id],
-    queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", id)).data ?? [],
+    queryFn: async () => (await supabase.from("hotels").select("id,name,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,notes,price,numero_noches,check_in,check_out,booking_url").eq("city_id", id)).data ?? [],
   });
   const { data: photos } = useQuery({
     queryKey: ["public-city-photos", id],
-    queryFn: async () => (await supabase.from("photos").select("*").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
+    queryFn: async () => (await supabase.from("photos").select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
   });
   const { data: routes } = useQuery({
     queryKey: ["public-city-routes", id],

@@ -48,7 +48,7 @@ function TripDetail() {
   const { data: trip, isLoading } = useQuery({
     queryKey: ["trip", id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("trips").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await supabase.from("trips").select("id,user_id,name,countries,start_date,end_date,status,description,budget,tags,cover_url,km_avion,veces_visitado,relevance,visibility,copied_from_trip_id,ciudad_origen,ciudad_destino,numero_dias,medio_transporte_principal,moneda,observaciones,numero_viajeros").eq("id", id).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -59,7 +59,7 @@ function TripDetail() {
     enabled: Boolean(trip),
     queryFn: async () => {
       const tripIds = await resolveCopiedIds("trips", id, "copied_from_trip_id");
-      const { data } = await supabase.from("photos").select("*").in("trip_id", tripIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
+      const { data } = await supabase.from("photos").select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility").in("trip_id", tripIds).order("is_favorite", { ascending: false }).order("created_at", { ascending: false }).limit(12);
       return data ?? [];
     },
   });
@@ -76,7 +76,7 @@ function TripDetail() {
   const { data: budget } = useQuery({
     queryKey: ["trip-budget", id],
     queryFn: async () => {
-      const { data } = await supabase.from("trip_budget_items").select("*").eq("trip_id", id).order("position");
+      const { data } = await supabase.from("trip_budget_items").select("id,trip_id,amount_max,amount_min,categoria,city_id,concepto,moneda,nombre_ciudad,notas,position").eq("trip_id", id).order("position");
       return data ?? [];
     },
   });
@@ -84,7 +84,7 @@ function TripDetail() {
   const { data: transports } = useQuery({
     queryKey: ["trip-transports", id],
     queryFn: async () => {
-      const { data } = await supabase.from("transports").select("*").eq("trip_id", id).order("orden", { ascending: true, nullsFirst: false });
+      const { data } = await supabase.from("transports").select("id,trip_id,user_id,city_origen_id,city_destino_id,compania_operadora,coste_estimado,created_at,duracion_estimada_min,enlace_reserva,estado_reserva,fecha_transporte,horario_llegada,horario_salida,identificador,localizador_reserva,lugar_llegada,lugar_salida,moneda,nombre_ciudad_destino,nombre_ciudad_origen,observaciones,orden,tipo_transporte,updated_at").eq("trip_id", id).order("orden", { ascending: true, nullsFirst: false });
       return data ?? [];
     },
   });

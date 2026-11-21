@@ -109,7 +109,7 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
   const { data: city, isLoading } = useQuery({
     queryKey: ["overview-city", cityId, publicMode],
     queryFn: async () => {
-      let q = supabase.from("cities").select("*").eq("id", cityId);
+      let q = supabase.from("cities").select("id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website,copied_from_city_id").eq("id", cityId);
       if (publicMode) q = q.eq("visibility", "public");
       return (await q.maybeSingle()).data;
     },
@@ -124,15 +124,15 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
 
   const { data: places } = useQuery({
     queryKey: ["overview-city-places", cityId],
-    queryFn: async () => (await supabase.from("places").select("*").eq("city_id", cityId)).data ?? [],
+    queryFn: async () => (await supabase.from("places").select("id,name,description,address,city_id,lat,lng,category,relevance,rating,visited,visibility,cover_url,google_rating,phone,website,google_maps_url,categoria,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad").eq("city_id", cityId)).data ?? [],
   });
   const { data: restaurants } = useQuery({
     queryKey: ["overview-city-restaurants", cityId],
-    queryFn: async () => (await supabase.from("restaurants").select("*").eq("city_id", cityId)).data ?? [],
+    queryFn: async () => (await supabase.from("restaurants").select("id,name,description,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,cuisine,price_level,horario,notes,motivo_visita,coste_estimado").eq("city_id", cityId)).data ?? [],
   });
   const { data: hotels } = useQuery({
     queryKey: ["overview-city-hotels", cityId],
-    queryFn: async () => (await supabase.from("hotels").select("*").eq("city_id", cityId)).data ?? [],
+    queryFn: async () => (await supabase.from("hotels").select("id,name,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,notes,price,numero_noches,check_in,check_out,booking_url").eq("city_id", cityId)).data ?? [],
   });
   const { data: routes } = useQuery({
     queryKey: ["overview-city-routes", cityId],

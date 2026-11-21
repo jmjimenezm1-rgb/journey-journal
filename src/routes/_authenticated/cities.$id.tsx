@@ -230,7 +230,7 @@ function CityDetail() {
   const { data: city } = useQuery({
     queryKey: ["city", id],
     queryFn: async () =>
-      (await supabase.from("cities").select("*").eq("id", id).maybeSingle()).data,
+      (await supabase.from("cities").select("id,user_id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,created_at,copied_from_city_id,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website,dias").eq("id", id).maybeSingle()).data,
   });
 
   const { data: photos } = useQuery({
@@ -241,7 +241,7 @@ function CityDetail() {
         (
           await supabase
             .from("photos")
-            .select("*")
+            .select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility")
             .in("city_id", cityIds)
             .order("is_cover", { ascending: false })
             .order("created_at", { ascending: false })
