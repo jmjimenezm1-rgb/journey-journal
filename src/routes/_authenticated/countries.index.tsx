@@ -113,7 +113,6 @@ export function CountriesPage({
 
   const { data: countryDataSettings } = useQuery({
     queryKey: ["country-data-settings"],
-    enabled: view === "data" || view === "passport",
     queryFn: async () =>
       (
         await (supabase.from("home_media_settings") as any)
@@ -126,6 +125,8 @@ export function CountriesPage({
     ? countryDataSettings?.show_country_figures_mobile !== false
     : countryDataSettings?.show_country_figures_web !== false;
   const hideCountryData = countryDataSettings?.hide_country_data === true;
+  const countryDataSettingsLoaded = countryDataSettings !== undefined;
+  const visibleView = view === "data" && !countryDataSettingsLoaded ? "map" : view;
   useEffect(() => {
     if (hideCountryData && view === "data") setView("map");
   }, [hideCountryData, view]);
@@ -448,18 +449,18 @@ export function CountriesPage({
             label="Vista tabla"
             labelFrom="lg"
             variant="ghost"
-            active={view === "table"}
+            active={visibleView === "table"}
             onClick={() => setView("table")}
-            className={view === "table" ? "bg-secondary text-foreground" : ""}
+            className={visibleView === "table" ? "bg-secondary text-foreground" : ""}
           />
           <IconAction
             icon={MapIcon}
             label="Vista mapa"
             labelFrom="lg"
             variant="ghost"
-            active={view === "map"}
+            active={visibleView === "map"}
             onClick={() => setView("map")}
-            className={view === "map" ? "bg-secondary text-foreground" : ""}
+            className={visibleView === "map" ? "bg-secondary text-foreground" : ""}
           />
           {!hideCountryData && (
             <IconAction
@@ -467,9 +468,9 @@ export function CountriesPage({
               label="Datos"
               labelFrom="lg"
               variant="ghost"
-              active={view === "data"}
+              active={visibleView === "data"}
               onClick={() => setView("data")}
-              className={view === "data" ? "bg-secondary text-foreground" : ""}
+              className={visibleView === "data" ? "bg-secondary text-foreground" : ""}
             />
           )}
           <IconAction
@@ -477,23 +478,23 @@ export function CountriesPage({
             label="Pasaporte"
             labelFrom="lg"
             variant="ghost"
-            active={view === "passport"}
+            active={visibleView === "passport"}
             onClick={() => setView("passport")}
-            className={view === "passport" ? "bg-secondary text-foreground" : ""}
+            className={visibleView === "passport" ? "bg-secondary text-foreground" : ""}
           />
           <IconAction
             icon={Navigation}
             label="Mi travesía"
             labelFrom="lg"
             variant="ghost"
-            active={view === "journey"}
+            active={visibleView === "journey"}
             onClick={() => setView("journey")}
-            className={view === "journey" ? "bg-secondary text-foreground" : ""}
+            className={visibleView === "journey" ? "bg-secondary text-foreground" : ""}
           />
         </div>
       </header>
 
-      {view === "passport" ? (
+      {visibleView === "passport" ? (
         <PassportView
           rows={rows}
           profile={profile as any}
@@ -502,7 +503,7 @@ export function CountriesPage({
           figureSettings={(countryDataSettings as any)?.country_figure_icons ?? null}
           publicMode={publicMode}
         />
-      ) : view === "journey" ? (
+      ) : visibleView === "journey" ? (
         <JourneyView
           cities={(cities ?? []) as JourneyCity[]}
           trips={(trips ?? []) as any[]}
@@ -510,11 +511,11 @@ export function CountriesPage({
           covers={journeyCovers ?? {}}
           publicMode={publicMode}
         />
-      ) : view !== "table" ? (
+      ) : visibleView !== "table" ? (
         <MetricToggle
           metrics={metrics}
           showFlags={showFlags}
-          showLegend={view === "map"}
+          showLegend={visibleView === "map"}
           onToggleMetric={toggleMetric}
           onToggleFlags={() => setShowFlags((current) => !current)}
         />
@@ -525,7 +526,7 @@ export function CountriesPage({
           <Globe2 className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-4 text-muted-foreground">Aún no hay países registrados en tus viajes.</p>
         </div>
-      ) : view === "table" ? (
+      ) : visibleView === "table" ? (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -641,9 +642,9 @@ export function CountriesPage({
             </tbody>
           </table>
         </div>
-      ) : view === "map" ? (
-        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} view={view} publicMode={publicMode} />
-      ) : view === "data" ? (
+      ) : visibleView === "map" ? (
+        <CountriesMap rows={rows} metrics={metrics} showFlags={showFlags} view={visibleView} publicMode={publicMode} />
+      ) : visibleView === "data" ? (
         <CountriesData
           rows={rows}
           metrics={metrics}
