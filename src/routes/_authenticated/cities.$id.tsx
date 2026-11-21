@@ -236,7 +236,7 @@ function CityDetail() {
 
   const { data: photos } = useQuery({
     queryKey: ["city-photos", id],
-    enabled: Boolean(city),
+    enabled: Boolean(city && (photosOpen || !city.cover_url)),
     queryFn: async () => {
       const cityIds = await resolveCopiedIds("cities", id, "copied_from_city_id");
       return (
@@ -272,6 +272,7 @@ function CityDetail() {
   });
   const { data: placeMediaSettings } = useQuery({
     queryKey: ["place-media-settings"],
+    enabled: tab === "places",
     queryFn: async () =>
       (
         await (supabase.from("home_media_settings") as any)

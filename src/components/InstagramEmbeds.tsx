@@ -41,6 +41,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
   const key = ["instagram-embeds", canEdit ? "private" : "public", tripId ?? null, sourceTripId ?? null, cityId ?? null, sourceCityId ?? null];
   const { data: items, isLoading, isError } = useQuery({
     queryKey: key,
+    enabled: !collapsible || sectionOpen,
     queryFn: async () => {
       let q = supabase
         .from("instagram_embeds")
@@ -56,7 +57,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
 
   const { data: cityTrips } = useQuery({
     queryKey: ["instagram-city-trips", cityId],
-    enabled: Boolean(cityId),
+    enabled: (!collapsible || sectionOpen) && Boolean(cityId),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trip_cities")
@@ -69,7 +70,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
 
   const { data: tripCities } = useQuery({
     queryKey: ["instagram-trip-cities", tripId],
-    enabled: Boolean(tripId),
+    enabled: (!collapsible || sectionOpen) && Boolean(tripId),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trip_cities")
@@ -82,7 +83,7 @@ export function InstagramEmbeds({ tripId, sourceTripId, cityId, sourceCityId, ca
 
   const { data: citySites = [] } = useQuery<CitySite[]>({
     queryKey: ["instagram-city-sites", cityId],
-    enabled: Boolean(cityId),
+    enabled: (!collapsible || sectionOpen) && Boolean(cityId),
     queryFn: async () => {
       const [places, restaurants, hotels] = await Promise.all([
         supabase.from("places").select("id,name").eq("city_id", cityId!).order("name"),
