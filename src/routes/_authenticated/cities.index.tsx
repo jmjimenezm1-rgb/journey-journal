@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeCity } from "@/lib/geocode.functions";
@@ -180,9 +180,19 @@ function CitiesPage() {
 
   // Años en los que se visitó cada ciudad, a partir de los viajes que la incluyen
   const cityIds = cities?.map((city) => city.id) ?? [];
+  const [cityYearsEnabled, setCityYearsEnabled] = useState(false);
+  useEffect(() => {
+    if (!cityIds.length) {
+      setCityYearsEnabled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setCityYearsEnabled(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [cityIds.join(",")]);
+
   const { data: cityYears } = useQuery({
     queryKey: ["city-years", cityIds],
-    enabled: cityIds.length > 0,
+    enabled: cityIds.length > 0 && cityYearsEnabled,
     queryFn: async () => {
       const { data } = await supabase
         .from("trip_cities")

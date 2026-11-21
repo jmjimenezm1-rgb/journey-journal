@@ -225,6 +225,7 @@ function CityDetail() {
   const { data: canUseAi = false } = useQuery({
     queryKey: ["can-use-ai"],
     queryFn: hasAiAccess,
+    enabled: tab === "routes" || Boolean(aiRoute),
   });
 
   const { data: city } = useQuery({
@@ -235,6 +236,7 @@ function CityDetail() {
 
   const { data: photos } = useQuery({
     queryKey: ["city-photos", id],
+    enabled: Boolean(city),
     queryFn: async () => {
       const cityIds = await resolveCopiedIds("cities", id, "copied_from_city_id");
       return (
@@ -252,6 +254,7 @@ function CityDetail() {
   });
   const { data: citySites = [] } = useQuery<CitySiteOption[]>({
     queryKey: ["city-sites-for-media", id],
+    enabled: photosOpen,
     queryFn: async () => {
       const [places, restaurants, hotels] = await Promise.all([
         supabase.from("places").select("id,name").eq("city_id", id).order("name"),
@@ -890,7 +893,7 @@ function PlacesSection({
       (
         await supabase
           .from("places")
-          .select("*")
+          .select("id,name,description,address,city_id,trip_id,lat,lng,category,categoria,cover_url,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad,dia_recomendado,requiere_reserva,copied_from_place_id,created_at,user_id")
           .eq("city_id", cityId)
           .order("created_at", { ascending: false })
       ).data ?? [],
@@ -1426,7 +1429,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
       (
         await supabase
           .from("restaurants")
-          .select("*")
+          .select("id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level,created_at,user_id")
           .eq("city_id", cityId)
           .order("created_at", { ascending: false })
       ).data ?? [],
@@ -1765,7 +1768,7 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
       (
         await supabase
           .from("hotels")
-          .select("*")
+          .select("id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,notes,price,numero_noches,check_in,check_out,booking_url,estado_reserva,created_at,user_id")
           .eq("city_id", cityId)
           .order("created_at", { ascending: false })
       ).data ?? [],
