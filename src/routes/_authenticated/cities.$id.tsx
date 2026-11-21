@@ -228,22 +228,37 @@ function CityDetail() {
     enabled: tab === "routes" || Boolean(aiRoute),
   });
 
-  const { data: city } = useQuery({
+  const cachedCity =
+    qc.getQueryData<any[]>(["cities"])?.find((item) => item.id === id) ??
+    qc
+      .getQueriesData<any[]>({ queryKey: ["countries-cities"] })
+      .flatMap(([, items]) => items ?? [])
+      .find((item) => item.id === id) ??
+    null;
+
+  const { data: city, isPlaceholderData } = useQuery({
     queryKey: ["city", id],
+    placeholderData: cachedCity ?? undefined,
     queryFn: async () =>
-      (await supabase.from("cities").select("id,user_id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,created_at,copied_from_city_id,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website,dias").eq("id", id).maybeSingle()).data,
+      (
+        await supabase
+          .from("cities")
+          .select("id,user_id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,created_at,copied_from_city_id,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website,dias")
+          .eq("id", id)
+          .maybeSingle()
+      ).data,
   });
 
   const { data: photos } = useQuery({
     queryKey: ["city-photos", id],
-    enabled: Boolean(city && (photosOpen || !city.cover_url)),
+    enabled: Boolean(city && !isPlaceholderData && (photosOpen || !city.cover_url)),
     queryFn: async () => {
       const cityIds = await resolveCopiedIds("cities", id, "copied_from_city_id");
       return (
         (
           await supabase
             .from("photos")
-            .select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility")
+            .select("id,storage_path,url,file_name,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility")
             .in("city_id", cityIds)
             .order("is_cover", { ascending: false })
             .order("created_at", { ascending: false })
@@ -890,14 +905,15 @@ function PlacesSection({
   }, [initialOpen]);
   const { data: items } = useQuery({
     queryKey: ["places", cityId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("places")
-          .select("id,name,description,address,city_id,trip_id,lat,lng,category,categoria,cover_url,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad,dia_recomendado,requiere_reserva,copied_from_place_id,created_at,user_id")
-          .eq("city_id", cityId)
-          .order("created_at", { ascending: false })
-      ).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("places")
+        .select("id,name,description,address,city_id,trip_id,lat,lng,category,categoria,cover_url,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad,dia_recomendado,requiere_reserva,copied_from_place_id,created_at,user_id")
+        .eq("city_id", cityId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const { data: placePhotoIds = new Set<string>() } = useQuery({
     queryKey: ["place-photo-ids", cityId],
@@ -1426,14 +1442,15 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["restaurants", cityId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("restaurants")
-          .select("id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level,created_at,user_id")
-          .eq("city_id", cityId)
-          .order("created_at", { ascending: false })
-      ).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("restaurants")
+        .select("id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level,created_at,user_id")
+        .eq("city_id", cityId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const updateRating = async (restaurant: any, rating: number) => {
     const { error } = await supabase.from("restaurants").update({ rating }).eq("id", restaurant.id);
@@ -1765,14 +1782,15 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["hotels", cityId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("hotels")
-          .select("id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,notes,price,numero_noches,check_in,check_out,booking_url,estado_reserva,created_at,user_id")
-          .eq("city_id", cityId)
-          .order("created_at", { ascending: false })
-      ).data ?? [],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hotels")
+        .select("id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,notes,price,numero_noches,check_in,check_out,booking_url,estado_reserva,created_at,user_id")
+        .eq("city_id", cityId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const updateRating = async (hotel: any, rating: number) => {
     const { error } = await supabase.from("hotels").update({ rating }).eq("id", hotel.id);
@@ -2161,3 +2179,4 @@ function SitePhotosLink({
     </Link>
   );
 }
+

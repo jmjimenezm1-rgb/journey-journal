@@ -33,17 +33,36 @@ function Rating({ value }: { value: number | null }) {
 function PublicCityDetail() {
   const { id } = Route.useParams();
 
-  const { data: city, isLoading } = useQuery({
+  const { data: city, isLoading, isError: cityLoadError } = useQuery({
     queryKey: ["public-city", id],
-      queryFn: async () => (await supabase.from("cities").select("id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website").eq("id", id).eq("visibility", "public").maybeSingle()).data,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("cities")
+        .select("id,user_id,name,country,description,best_season,currency,language,recommended_days,cover_url,relevance,visibility,created_at,copied_from_city_id,lat,lng,address,climate,cost_level,google_maps_url,google_place_id,google_rating,phone,website,dias")
+        .eq("id", id)
+        .eq("visibility", "public")
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
   });
 
-  const { data: places } = useQuery({
+  const { data: places = [], error: placesError } = useQuery({
     queryKey: ["public-city-places", id],
-    queryFn: async () => (await supabase.from("places").select("id,name,description,address,city_id,lat,lng,category,relevance,rating,visited,visibility,cover_url,google_rating,phone,website,google_maps_url,categoria,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad").eq("city_id", id)).data ?? [],
+    enabled: Boolean(city),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("places")
+        .select("id,name,description,address,city_id,trip_id,lat,lng,category,categoria,cover_url,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,duracion_estimada_min,coste_estimado,horario_visita,prioridad,dia_recomendado,requiere_reserva,copied_from_place_id,created_at,user_id")
+        .eq("city_id", id)
+        .eq("visibility", "public");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const { data: siteMediaIds = new Set<string>() } = useQuery({
     queryKey: ["public-city-site-media-ids", id],
+    enabled: Boolean(city),
     queryFn: async () => {
       const [photosResult, postsResult] = await Promise.all([
         supabase.from("photos").select("site_id").eq("city_id", id).eq("visibility", "public").not("site_id", "is", null),
@@ -58,28 +77,67 @@ function PublicCityDetail() {
       );
     },
   });
-  const { data: restaurants } = useQuery({
+  const { data: restaurants = [], error: restaurantsError } = useQuery({
     queryKey: ["public-city-restaurants", id],
-    queryFn: async () => (await supabase.from("restaurants").select("id,name,description,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,cuisine,price_level,horario,notes,motivo_visita,coste_estimado").eq("city_id", id)).data ?? [],
+    enabled: Boolean(city),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("restaurants")
+        .select("id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level,created_at,user_id")
+        .eq("city_id", id)
+        .eq("visibility", "public");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
-  const { data: hotels } = useQuery({
+  const { data: hotels = [], error: hotelsError } = useQuery({
     queryKey: ["public-city-hotels", id],
-    queryFn: async () => (await supabase.from("hotels").select("id,name,address,city_id,lat,lng,relevance,rating,visited,visibility,google_rating,phone,website,google_maps_url,notes,price,numero_noches,check_in,check_out,booking_url").eq("city_id", id)).data ?? [],
+    enabled: Boolean(city),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hotels")
+        .select("id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,google_place_id,phone,website,notes,price,numero_noches,check_in,check_out,booking_url,estado_reserva,created_at,user_id")
+        .eq("city_id", id)
+        .eq("visibility", "public");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const { data: photos } = useQuery({
     queryKey: ["public-city-photos", id],
-    queryFn: async () => (await supabase.from("photos").select("id,storage_path,url,caption,category,city_id,trip_id,site_id,site_name,site_type,created_at,taken_at,is_cover,is_favorite,visibility").eq("city_id", id).eq("visibility", "public").limit(12)).data ?? [],
+    enabled: Boolean(city),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("photos")
+        .select("id,storage_path,url,caption,created_at,is_cover,is_favorite,city_id,site_id,site_type")
+        .eq("city_id", id)
+        .eq("visibility", "public")
+        .limit(12);
+      if (error) throw error;
+      return data ?? [];
+    },
   });
   const { data: routes } = useQuery({
     queryKey: ["public-city-routes", id],
+    enabled: Boolean(city),
     queryFn: () => fetchCityRoutes(id),
   });
   const { data: placeMediaSettings } = useQuery({
     queryKey: ["place-media-settings"],
+    enabled: Boolean(city),
     queryFn: async () => (await (supabase.from("home_media_settings") as any).select("show_place_photos,show_place_posts").eq("id", true).maybeSingle()).data,
   });
 
   if (isLoading) return <div className="min-h-screen bg-background"><SiteHeader /><p className="container mx-auto px-6 pt-32 text-muted-foreground">Cargando…</p></div>;
+  if (cityLoadError) return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <div className="container mx-auto px-6 pt-32 text-center">
+        <p className="text-destructive">No se ha podido cargar esta ciudad. Comprueba la conexión e inténtalo de nuevo.</p>
+        <Link to="/explore/cities" className="mt-4 inline-block text-primary underline">Ver ciudades públicas</Link>
+      </div>
+    </div>
+  );
   if (!city) return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -89,6 +147,8 @@ function PublicCityDetail() {
       </div>
     </div>
   );
+
+  const siteLoadError = placesError || restaurantsError || hotelsError;
 
   return (
     <div className="min-h-screen bg-background">
@@ -103,6 +163,11 @@ function PublicCityDetail() {
         </div>
       </div>
       <main className="container mx-auto px-6 py-12">
+        {siteLoadError && (
+          <p className="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            No se han podido cargar todos los lugares de esta ciudad. Inténtalo de nuevo.
+          </p>
+        )}
         {city.description && <p className="mb-6 max-w-3xl leading-relaxed text-foreground/85">{city.description}</p>}
         <div className="mb-8 grid grid-cols-2 gap-3 text-sm text-muted-foreground md:grid-cols-4">
           {city.best_season && <span className="flex items-center gap-1.5"><Sun className="h-4 w-4" />{city.best_season}</span>}
