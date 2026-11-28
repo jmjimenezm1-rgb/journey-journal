@@ -1,0 +1,2 @@
+CREATE INDEX IF NOT EXISTS idx_photos_trip_favorite ON public.photos (trip_id, created_at DESC) WHERE is_favorite;
+CREATE INDEX IF NOT EXISTS idx_photos_city_cover ON public.photos (city_id, created_at DESC) WHERE is_cover;

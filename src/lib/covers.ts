@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { prefetchPhotoUrls } from "@/lib/photo-url";
 
 type TripCoverItem = { id: string; cover_url?: string | null; copied_from_trip_id?: string | null };
 type CityCoverItem = { id: string; cover_url?: string | null; copied_from_city_id?: string | null };
@@ -52,7 +53,8 @@ async function fetchCoverMap(
       .select("trip_id,city_id,storage_path,created_at")
       .in(mediaColumn, sourceIds.slice(offset, offset + 500))
       .eq(mediaFlag, true)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(5000);
     if (error) throw error;
     for (const photo of data ?? []) {
       const sourceId = photo[mediaColumn];
@@ -75,6 +77,7 @@ async function fetchCoverMap(
       source = relations.get(source) ?? null;
     }
   }
+  prefetchPhotoUrls(Object.values(result));
   return result;
 }
 
@@ -87,6 +90,8 @@ export function useTripCovers(items?: TripCoverItem[]) {
   return useQuery({
     queryKey: ["trip-covers", key],
     enabled: items !== undefined && key.length > 0,
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
     queryFn: () => fetchCoverMap(items ?? [], "trips", "copied_from_trip_id", "trip_id", "is_favorite"),
   });
 }
@@ -100,6 +105,8 @@ export function useCityCovers(items?: CityCoverItem[]) {
   return useQuery({
     queryKey: ["city-covers", key],
     enabled: items !== undefined && key.length > 0,
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
     queryFn: () => fetchCoverMap(items ?? [], "cities", "copied_from_city_id", "city_id", "is_cover"),
   });
 }
