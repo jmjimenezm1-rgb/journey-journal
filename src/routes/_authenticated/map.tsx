@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Globe, House, Landmark, MapPin, Utensils, Maximize2, Minimize2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { geocodeMissingCities } from "@/lib/geocode.functions";
-import { markerIcon, useVisitedCities } from "@/lib/visited-cities";
+import { useVisitedCities } from "@/lib/visited-cities";
 
 const MAP_PAGE_SIZE = 1000;
 
@@ -20,47 +20,17 @@ export const Route = createFileRoute("/_authenticated/map")({
   component: MapPage,
 });
 
-const BROWSER_KEY = import.meta.env
-  .VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
+type LeafletModule = typeof import("leaflet");
+let leafletLoader: Promise<LeafletModule> | null = null;
 
-const TRACKING_ID = import.meta.env
-  .VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID as string | undefined;
-
-let mapsLoader: Promise<void> | null = null;
-
-function loadMaps(): Promise<void> {
-  if (typeof window === "undefined") {
-    return Promise.reject(new Error("no window"));
+function loadLeaflet(): Promise<LeafletModule> {
+  if (!leafletLoader) {
+    leafletLoader = Promise.all([
+      import("leaflet"),
+      import("leaflet/dist/leaflet.css"),
+    ]).then(([mod]) => ((mod as any).default ?? mod) as LeafletModule);
   }
-
-  if ((window as any).google?.maps) {
-    return Promise.resolve();
-  }
-
-  if (mapsLoader) {
-    return mapsLoader;
-  }
-
-  if (!BROWSER_KEY) {
-    return Promise.reject(
-      new Error("Falta VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY")
-    );
-  }
-
-  mapsLoader = new Promise<void>((resolve, reject) => {
-    (window as any).__initAtlasMap = () => resolve();
-
-    const s = document.createElement("script");
-    const ch = TRACKING_ID ? `&channel=${TRACKING_ID}` : "";
-
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${BROWSER_KEY}&loading=async&callback=__initAtlasMap${ch}`;
-    s.async = true;
-    s.onerror = () => reject(new Error("Error cargando Google Maps"));
-
-    document.head.appendChild(s);
-  });
-
-  return mapsLoader;
+  return leafletLoader;
 }
 
 function getSiteLink(item: any): string | undefined {
@@ -97,36 +67,18 @@ function isTouchMapDevice() {
 }
 
 function createSvgMarkerIcon(
-  g: any,
+  L: LeafletModule,
   iconText: string,
   backgroundColor: string
 ) {
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48">
-      <path
-        d="M20 2C10.6 2 3 9.6 3 19c0 12.8 17 27 17 27s17-14.2 17-27C37 9.6 29.4 2 20 2Z"
-        fill="${backgroundColor}"
-        stroke="white"
-        stroke-width="3"
-      />
-      <circle cx="20" cy="19" r="11" fill="white" fill-opacity="0.95" />
-      <text
-        x="20"
-        y="24"
-        text-anchor="middle"
-        font-size="15"
-        font-family="Arial, sans-serif"
-      >
-        ${iconText}
-      </text>
-    </svg>
-  `;
-
-  return {
-    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
-    scaledSize: new g.maps.Size(40, 48),
-    anchor: new g.maps.Point(20, 46),
-  };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48"><path d="M20 2C10.6 2 3 9.6 3 19c0 12.8 17 27 17 27s17-14.2 17-27C37 9.6 29.4 2 20 2Z" fill="${backgroundColor}" stroke="white" stroke-width="3"/><circle cx="20" cy="19" r="11" fill="white" fill-opacity="0.95"/>${iconText ? `<text x="20" y="24" text-anchor="middle" font-size="15" font-family="Arial, sans-serif">${iconText}</text>` : ""}</svg>`;
+  return L.divIcon({
+    html: svg,
+    className: "",
+    iconSize: [40, 48],
+    iconAnchor: [20, 46],
+    popupAnchor: [0, -42],
+  });
 }
 
 function HeaderCheckbox({
@@ -175,9 +127,7 @@ function MapPage() {
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      if (mapRef.current && (window as any).google?.maps?.event) {
-        (window as any).google.maps.event.trigger(mapRef.current, "resize");
-      }
+      mapRef.current?.invalidateSize?.();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [isMapFullscreen]);
@@ -396,157 +346,96 @@ function MapPage() {
     let cancelled = false;
     let markers: any[] = [];
 
-    loadMaps()
-      .then(() => {
+    loadLeaflet()
+      .then((L) => {
         if (cancelled || !containerRef.current) return;
 
-        const g = (window as any).google;
         const touchDevice = isTouchMapDevice();
-        const infoWindow = touchDevice ? new g.maps.InfoWindow() : null;
-        const showMobilePopup = (marker: any, title: string, action: () => void) => {
-          if (!infoWindow) return action();
-          const content = document.createElement("button");
-          content.type = "button";
-          content.textContent = title;
-          content.style.cursor = "pointer";
-          content.style.fontWeight = "600";
-          content.style.padding = "8px 10px";
-          content.style.border = "0";
-          content.style.background = "transparent";
-          content.addEventListener("click", action);
-          infoWindow.setContent(content);
-          infoWindow.open({ map: mapRef.current, anchor: marker });
-        };
 
         if (!mapRef.current) {
-          mapRef.current = new g.maps.Map(containerRef.current, {
-            center: { lat: 20, lng: 0 },
+          mapRef.current = L.map(containerRef.current, {
+            center: [20, 0],
             zoom: 2,
-            streetViewControl: false,
-            mapTypeControl: false,
-            // El control nativo de Google Maps se oculta en iOS; usamos el control propio.
-            fullscreenControl: false,
+            worldCopyJump: true,
           });
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors",
+          }).addTo(mapRef.current);
         }
 
-        const bounds = new g.maps.LatLngBounds();
+        const map = mapRef.current;
+        const bounds = L.latLngBounds([]);
+
+        const addMarker = (
+          lat: number,
+          lng: number,
+          title: string,
+          icon: any,
+          action: () => void
+        ) => {
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          const marker = L.marker([lat, lng], { icon, title, alt: title }).addTo(map);
+          if (touchDevice) {
+            const content = document.createElement("button");
+            content.type = "button";
+            content.textContent = title;
+            content.style.cursor = "pointer";
+            content.style.fontWeight = "600";
+            content.style.padding = "4px 6px";
+            content.style.border = "0";
+            content.style.background = "transparent";
+            content.addEventListener("click", action);
+            marker.bindPopup(content);
+          } else {
+            marker.bindTooltip(title);
+            marker.on("click", action);
+          }
+          markers.push(marker);
+          bounds.extend([lat, lng]);
+        };
 
         cityPoints.forEach((c: any) => {
-          const pos = {
-            lat: Number(c.lat),
-            lng: Number(c.lng),
-          };
-
-          const marker = new g.maps.Marker({
-            position: pos,
-            map: mapRef.current,
-            title: `${c.name} · ${c.country}`,
-            icon: markerIcon(!!visited?.has(c.id)),
-          });
-
-          marker.addListener("click", () => showMobilePopup(marker, `${c.name} · ${c.country}`, () => navigate({
-              to: "/cities/$id",
-              params: { id: c.id },
-              search: { tab: undefined } as any,
-            })));
-
-          markers.push(marker);
-          bounds.extend(pos);
+          const title = `${c.name} · ${c.country}`;
+          addMarker(
+            Number(c.lat),
+            Number(c.lng),
+            title,
+            createSvgMarkerIcon(L, "", visited?.has(c.id) ? "#dc2626" : "#2563eb"),
+            () =>
+              navigate({
+                to: "/cities/$id",
+                params: { id: c.id },
+                search: { tab: undefined } as any,
+              })
+          );
         });
 
         placePoints.forEach((p: any) => {
-          const pos = {
-            lat: Number(p.lat),
-            lng: Number(p.lng),
-          };
-
-          const marker = new g.maps.Marker({
-            position: pos,
-            map: mapRef.current,
-            title: p.name,
-            icon: createSvgMarkerIcon(
-              g,
-              "🏛",
-              p.visited ? "#c97a3a" : "#6b7280"
-            ),
-          });
-
-          marker.addListener("click", () => showMobilePopup(marker, p.name, () => openSiteLink(p)));
-
-          markers.push(marker);
-          bounds.extend(pos);
+          addMarker(Number(p.lat), Number(p.lng), p.name,
+            createSvgMarkerIcon(L, "🏛", p.visited ? "#c97a3a" : "#6b7280"),
+            () => openSiteLink(p));
         });
 
         restaurantPoints.forEach((r: any) => {
-          const pos = {
-            lat: Number(r.lat),
-            lng: Number(r.lng),
-          };
-
-          const marker = new g.maps.Marker({
-            position: pos,
-            map: mapRef.current,
-            title: r.name,
-            icon: createSvgMarkerIcon(g, "🍽", "#ef4444"),
-          });
-
-          marker.addListener("click", () => showMobilePopup(marker, r.name, () => openSiteLink(r)));
-
-          markers.push(marker);
-          bounds.extend(pos);
+          addMarker(Number(r.lat), Number(r.lng), r.name,
+            createSvgMarkerIcon(L, "🍽", "#ef4444"), () => openSiteLink(r));
         });
 
         hotelPoints.forEach((h: any) => {
-          const pos = {
-            lat: Number(h.lat),
-            lng: Number(h.lng),
-          };
-
-          const marker = new g.maps.Marker({
-            position: pos,
-            map: mapRef.current,
-            title: h.name,
-            icon: createSvgMarkerIcon(g, "🏠", "#2563eb"),
-          });
-
-          marker.addListener("click", () => showMobilePopup(marker, h.name, () => openSiteLink(h)));
-
-          markers.push(marker);
-          bounds.extend(pos);
+          addMarker(Number(h.lat), Number(h.lng), h.name,
+            createSvgMarkerIcon(L, "🏠", "#2563eb"), () => openSiteLink(h));
         });
 
-        if (!bounds.isEmpty()) {
-          mapRef.current.fitBounds(bounds, {
-            top: 50,
-            right: 50,
-            bottom: 50,
-            left: 50,
-          });
-
-          const totalPoints =
-            cityPoints.length +
-            placePoints.length +
-            restaurantPoints.length +
-            hotelPoints.length;
-
-          if (totalPoints === 1) {
-            g.maps.event.addListenerOnce(
-              mapRef.current,
-              "bounds_changed",
-              () => {
-                if (mapRef.current.getZoom() > 15) {
-                  mapRef.current.setZoom(15);
-                }
-              }
-            );
-          }
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
         }
       })
       .catch((e) => console.error(e));
 
     return () => {
       cancelled = true;
-      markers.forEach((marker) => marker.setMap(null));
+      markers.forEach((marker) => marker.remove());
     };
   }, [
     cityPoints,
@@ -615,24 +504,18 @@ function MapPage() {
         </div>
       </div>
 
-      <div className={isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative"}>
+      <div className={isMapFullscreen ? "fixed inset-0 z-[100] bg-background p-2 sm:p-4" : "relative z-0"}>
         <button
           type="button"
           onClick={() => setIsMapFullscreen((value) => !value)}
           aria-label={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
           title={isMapFullscreen ? "Salir de pantalla completa" : "Ver mapa a pantalla completa"}
-          className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring sm:right-6 sm:top-6"
+          className="absolute right-4 top-4 z-[1000] inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-md transition hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring sm:right-6 sm:top-6"
         >
           {isMapFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
         </button>
         <div ref={containerRef} className={isMapFullscreen ? "h-[calc(100dvh-1rem)] min-h-0 w-full overflow-hidden rounded-xl border border-border bg-secondary shadow-soft sm:h-[calc(100dvh-2rem)]" : "h-[calc(100vh-300px)] min-h-[500px] w-full overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft"} />
       </div>
-
-      {!BROWSER_KEY && (
-        <p className="text-sm text-destructive">
-          Falta la clave del navegador de Google Maps.
-        </p>
-      )}
 
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
