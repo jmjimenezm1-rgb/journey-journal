@@ -502,15 +502,55 @@ export function WorldScreen() {
       return rows.map((row) => ({ ...row, city: row.name }) as CityRow);
     },
   });
+  const cityIdsKey = useMemo(() => cities.map((city) => city.id).sort().join(","), [cities]);
+  const { data: cityVisits = {} } = useQuery<Record<string, { date: string | null; key: string }>>({
+    queryKey: ["world-city-visits", cityIdsKey],
+    enabled: cities.length > 0,
+    queryFn: async () => {
+      const ids = cities.map((city) => city.id);
+      const result: Record<string, { date: string | null; key: string }> = {};
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await supabase
+          .from("trip_cities")
+          .select("city_id,position,fecha_llegada,trips!inner(start_date)")
+          .in("city_id", ids.slice(i, i + 200));
+        if (error) throw error;
+        for (const row of (data ?? []) as Array<{
+          city_id: string;
+          position: number;
+          fecha_llegada: string | null;
+          trips: { start_date: string | null } | null;
+        }>) {
+          const date = row.fecha_llegada ?? row.trips?.start_date ?? null;
+          const key = `${row.trips?.start_date ?? "9999-12-31"}|${date ?? "9999-12-31"}|${String(row.position).padStart(5, "0")}`;
+          const current = result[row.city_id];
+          if (!current || key < current.key) result[row.city_id] = { date, key };
+        }
+      }
+      return result;
+    },
+  });
   const sortedCities = useMemo(
     () =>
       [...cities].sort((a, b) => {
-        const aDate = a.created_at ?? "9999-12-31T23:59:59";
-        const bDate = b.created_at ?? "9999-12-31T23:59:59";
-        return aDate.localeCompare(bDate) || normalize(a.city).localeCompare(normalize(b.city), "es");
+        const aKey = cityVisits[a.id]?.key ?? `~${a.created_at ?? ""}`;
+        const bKey = cityVisits[b.id]?.key ?? `~${b.created_at ?? ""}`;
+        return aKey.localeCompare(bKey) || normalize(a.city).localeCompare(normalize(b.city), "es");
       }),
-    [cities],
+    [cities, cityVisits],
   );
+  const visitLabel = (cityId: string) => {
+    const date = cityVisits[cityId]?.date;
+    if (!date) return "Sin fecha";
+    const d = new Date(`${date.slice(0, 10)}T12:00:00`);
+    return Number.isNaN(d.getTime())
+      ? "Sin fecha"
+      : d.toLocaleDateString("es-ES", { month: "short", year: "numeric" });
+  };
+  const journeyListRef = useRef<HTMLOListElement | null>(null);
+  useEffect(() => {
+    journeyListRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [journeyIndex]);
   const { data: cityCovers = {} } = useQuery<Record<string, string>>({
     queryKey: ["world-city-covers", cities.map((city) => city.id).join(",")],
     enabled: cities.length > 0,
@@ -894,8 +934,8 @@ export function WorldScreen() {
                   : "Noche local"}
           </div>
         </header>
-        <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-4">
-          <div className="order-2 rounded-[2rem] bg-black/5 p-1 shadow-2xl backdrop-blur-sm sm:p-3 lg:order-1">
+        <section className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)_300px] lg:gap-4">
+          <div className="order-2 rounded-[2rem] bg-black/5 p-1 shadow-2xl backdrop-blur-sm sm:p-3 lg:order-2">
             <WorldGlobe
               origin={origin}
               destination={destination}
@@ -910,7 +950,48 @@ export function WorldScreen() {
               Pulsa un marcador para abrir la ciudad. El globo se orienta al cambiar de lugar.
             </div>
           </div>
-          <aside className="order-1 space-y-2.5 lg:order-2">
+          <aside
+            aria-label="Ciudades por orden de visita"
+            className="order-3 flex max-h-80 flex-col overflow-hidden rounded-3xl border border-white/20 bg-black/15 p-2 backdrop-blur-md lg:order-1 lg:max-h-[640px]"
+          >
+            <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
+              {journeyStarted ? "Tu travesía" : "Ciudades por orden de visita"}
+            </div>
+            <ol ref={journeyListRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+              {(journeyStarted
+                ? sortedCities.slice(0, journeyIndex + 1).map((city, i) => ({ city, index: i })).reverse()
+                : sortedCities.map((city, i) => ({ city, index: i }))
+              ).map(({ city, index }) => {
+                const active = journeyStarted && index === journeyIndex;
+                return (
+                  <li key={city.id} className="animate-in fade-in slide-in-from-top-2 duration-500">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrigin(null);
+                        setDestination(null);
+                        setJourneyPlaying(false);
+                        setJourneyStarted(true);
+                        setJourneyIndex(index);
+                      }}
+                      className={`grid w-full grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition ${
+                        active ? "bg-white/25 text-white shadow" : "text-white/80 hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="text-[10px] tabular-nums text-white/50">{index + 1}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{city.city}</span>
+                        <span className="block truncate text-[10px] text-white/55">
+                          {city.country} · {visitLabel(city.id)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
+          <aside className="order-1 space-y-2.5 lg:order-3">
             <button
               type="button"
               disabled={!sortedCities.length}
