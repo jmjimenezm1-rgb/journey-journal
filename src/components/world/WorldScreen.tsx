@@ -958,12 +958,12 @@ export function WorldScreen() {
           {journeyStarted && (
             <aside
               aria-label="Tu travesía"
-              className="order-3 flex max-h-80 flex-col overflow-hidden rounded-3xl border border-white/20 bg-black/15 p-2 backdrop-blur-md lg:order-1 lg:max-h-[640px]"
+              className="order-3 flex max-h-80 flex-col overflow-hidden bg-transparent p-2 lg:order-1 lg:max-h-[640px]"
             >
               <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
                 Tu travesía
               </div>
-              <ol ref={journeyListRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+              <ol ref={journeyListRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.15)_transparent]">
                 {sortedCities
                   .slice(0, journeyIndex + 1)
                   .map((city, i) => ({ city, index: i }))
