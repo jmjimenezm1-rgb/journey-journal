@@ -1666,6 +1666,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      city_first_visits: {
+        Args: { _city_ids: string[] }
+        Returns: {
+          city_id: string
+          pos: number
+          start_date: string
+        }[]
+      }
       get_like_state: {
         Args: { _session_key: string; _target_id: string; _target_type: string }
         Returns: {

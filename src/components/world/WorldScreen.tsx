@@ -504,26 +504,20 @@ export function WorldScreen() {
   });
   const cityIdsKey = useMemo(() => cities.map((city) => city.id).sort().join(","), [cities]);
   const { data: cityVisits = {} } = useQuery<Record<string, { date: string | null; key: string }>>({
-    queryKey: ["world-city-visits", cityIdsKey],
+    queryKey: ["world-city-visits", userId, cityIdsKey],
     enabled: cities.length > 0,
     queryFn: async () => {
       const ids = cities.map((city) => city.id);
       const result: Record<string, { date: string | null; key: string }> = {};
       for (let i = 0; i < ids.length; i += 200) {
-        const { data, error } = await supabase
-          .from("trip_cities")
-          .select("city_id,position,trips!inner(start_date)")
-          .in("city_id", ids.slice(i, i + 200));
+        const { data, error } = await supabase.rpc("city_first_visits", {
+          _city_ids: ids.slice(i, i + 200),
+        });
         if (error) throw error;
-        for (const row of (data ?? []) as Array<{
-          city_id: string;
-          position: number;
-          trips: { start_date: string | null } | null;
-        }>) {
-          const date = row.trips?.start_date ?? null;
-          const key = `${date ?? "9999-12-31"}|${String(row.position).padStart(5, "0")}`;
-          const current = result[row.city_id];
-          if (!current || key < current.key) result[row.city_id] = { date, key };
+        for (const row of data ?? []) {
+          const date = row.start_date ?? null;
+          const key = `${date ?? "9999-12-31"}|${String(row.pos).padStart(5, "0")}`;
+          result[row.city_id] = { date, key };
         }
       }
       return result;
