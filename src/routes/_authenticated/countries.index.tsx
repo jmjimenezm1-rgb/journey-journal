@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { IconAction } from "@/components/IconAction";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
+import { CountriesTimeline } from "@/components/countries/CountriesTimeline";
 import {
   Table2,
   Map as MapIcon,
@@ -22,6 +23,7 @@ import {
   Navigation,
   Play,
   Pause,
+  CalendarRange,
 } from "lucide-react";
 import { loadMaps, hasMapsKey } from "@/lib/gmaps";
 import { getHeicPreview, isHeicSource } from "@/lib/heic";
@@ -37,17 +39,21 @@ export const Route = createFileRoute("/_authenticated/countries/")({
       { title: "Países visitados · Travesías" },
       {
         name: "description",
-        content: "Explora los países que has visitado en vista de tabla o en un mapa interactivo.",
+        content: "Explora tus países, viajes y ciudades en tablas, mapas y una línea de tiempo cronológica.",
       },
       { property: "og:title", content: "Países visitados · Travesías" },
-      { property: "og:description", content: "Tabla y mapa de los países de tus viajes." },
+      { property: "og:description", content: "Tablas, mapas y línea de tiempo de los países de tus viajes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   validateSearch: (search: Record<string, unknown>): { view: CountriesOverviewView } => ({
     view:
-      search.view === "table" || search.view === "data" || search.view === "passport" || search.view === "journey"
+      search.view === "table" ||
+      search.view === "data" ||
+      search.view === "passport" ||
+      search.view === "journey" ||
+      search.view === "timeline"
         ? search.view
         : "map",
   }),
@@ -81,7 +87,7 @@ const normCountry = (value?: string | null) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-export type CountriesOverviewView = "table" | "map" | "data" | "passport" | "journey";
+export type CountriesOverviewView = "table" | "map" | "data" | "passport" | "journey" | "timeline";
 
 export function CountriesPage({
   publicMode = false,
@@ -148,7 +154,7 @@ export function CountriesPage({
     queryFn: async () => {
       let query = supabase
         .from("trips")
-        .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status");
+        .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status,cover_url,copied_from_trip_id");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
         if (!currentUserId) return [];
@@ -164,7 +170,9 @@ export function CountriesPage({
     enabled: publicMode || Boolean(currentUserId),
     //queryFn: async () => (await supabase.from("cities").select("id,name,country,lat,lng,dias")).data ?? [],
     queryFn: async () => {
-      let query = supabase.from("cities").select("id,name,country,lat,lng,dias");
+      let query = supabase
+        .from("cities")
+        .select("id,name,country,lat,lng,dias,cover_url,copied_from_city_id");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
         if (!currentUserId) return [];
@@ -442,7 +450,7 @@ export function CountriesPage({
 
   return (
     <div className="container mx-auto space-y-6 px-6 pb-4 pt-0">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+      <header className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Travesías</p>
           <h1 className="truncate font-display text-3xl font-bold">Países visitados</h1>
@@ -452,7 +460,7 @@ export function CountriesPage({
             {rows.reduce((s, r) => s + r.km, 0).toLocaleString()} km en avión
           </p>
         </div>
-        <div className="inline-flex shrink-0 rounded-md border border-input p-0.5">
+        <div className="flex w-fit max-w-full shrink-0 flex-wrap rounded-md border border-input p-0.5">
           <IconAction
             icon={Table2}
             label="Vista tabla"
@@ -500,6 +508,15 @@ export function CountriesPage({
             onClick={() => setView("journey")}
             className={visibleView === "journey" ? "bg-secondary text-foreground" : ""}
           />
+          <IconAction
+            icon={CalendarRange}
+            label="Línea de tiempo"
+            labelFrom="lg"
+            variant="ghost"
+            active={visibleView === "timeline"}
+            onClick={() => setView("timeline")}
+            className={visibleView === "timeline" ? "bg-secondary text-foreground" : ""}
+          />
         </div>
       </header>
 
@@ -520,6 +537,12 @@ export function CountriesPage({
           covers={journeyCovers ?? {}}
           publicMode={publicMode}
         />
+      ) : visibleView === "timeline" ? (
+        <CountriesTimeline
+          trips={trips ?? []}
+          cities={cities ?? []}
+          publicMode={publicMode}
+        />
       ) : visibleView !== "table" ? (
         <MetricToggle
           metrics={metrics}
@@ -530,7 +553,7 @@ export function CountriesPage({
         />
       ) : null}
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && visibleView !== "timeline" ? (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <Globe2 className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-4 text-muted-foreground">Aún no hay países registrados en tus viajes.</p>
