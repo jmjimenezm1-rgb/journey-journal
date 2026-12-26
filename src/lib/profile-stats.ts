@@ -232,6 +232,30 @@ export function hoursFor(kind: string, km: number): number {
   return km / r;
 }
 
+/** El paseo corresponde solo a Andando; la bicicleta forma parte del resto de medios. */
+export function movementTotals(transports: ReadonlyArray<{ key: string; km: number }>) {
+  let walkingKm = 0;
+  let walkingHours = 0;
+  let travellingKm = 0;
+  let travellingHours = 0;
+  for (const transport of transports) {
+    const hours = hoursFor(transport.key, transport.km);
+    if (transport.key === "andando") {
+      walkingKm += transport.km;
+      walkingHours += hours;
+    } else {
+      travellingKm += transport.km;
+      travellingHours += hours;
+    }
+  }
+  return {
+    walkingKm,
+    travellingKm,
+    walking: walkingHours / 24,
+    travelling: travellingHours / 24,
+  };
+}
+
 /** Mapea el tipo de transporte de un viaje a la clave de kilómetros del perfil. */
 export const TRANSPORT_TO_PROFILE: Record<string, string> = {
   train: "tren",

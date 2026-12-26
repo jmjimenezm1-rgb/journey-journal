@@ -35,6 +35,7 @@ import {
   countryDaysMap,
   daysLived,
   hoursFor,
+  movementTotals,
   norm,
   TRANSPORT_ICON,
   TRANSPORT_LABEL,
@@ -1310,30 +1311,9 @@ export function ProfileDashboard({
   }, [data, kms]);
   const totalKm = transports.reduce((sum, transport) => sum + transport.km, 0);
   const worldRounds = totalKm / 40000;
-  const walkingKm = kms.find((transport) => transport.key === "andando")?.km ?? 0;
+  const movementDays = useMemo(() => movementTotals(transports), [transports]);
+  const walkingKm = movementDays.walkingKm;
   const walkingWorldRounds = walkingKm / 40000;
-  const movementDays = useMemo(() => {
-    const walkingKeys = new Set(["andando", "bicicleta"]);
-    const walkingKm = transports
-      .filter((transport) => walkingKeys.has(transport.key))
-      .reduce((result, transport) => result + transport.km, 0);
-    const travellingKm = transports
-      .filter((transport) => !walkingKeys.has(transport.key))
-      .reduce((result, transport) => result + transport.km, 0);
-    const hours = transports.reduce(
-      (result, transport) => result + hoursFor(transport.key, transport.km),
-      0,
-    );
-    const walkingHours = transports
-      .filter((transport) => walkingKeys.has(transport.key))
-      .reduce((result, transport) => result + hoursFor(transport.key, transport.km), 0);
-    return {
-      travelling: Math.max(0, hours - walkingHours) / 24,
-      walking: walkingHours / 24,
-      travellingKm,
-      walkingKm,
-    };
-  }, [transports]);
 
   const cityById = useMemo(
     () => new Map(((data?.cities ?? []) as any[]).map((c) => [c.id, c])),

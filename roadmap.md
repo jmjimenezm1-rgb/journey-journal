@@ -8,3 +8,5 @@
 - [x] Comprobar la viabilidad de imágenes de Instagram y revisar visualmente los PDF generados.
 - [x] Corregir la referencia de viajes que impide cargar el panel y los errores de tipos en portadas y comentarios.
 - [x] Verificar la carga del panel con sesión iniciada y datos reales, sus seis portadas, un viaje y los comentarios.
+- [x] Unificar el paseo del perfil con la fila Andando, sin incluir bicicleta, y conservar los totales de transporte.
+- [x] Comprobar la coherencia de los perfiles privado y público con una sesión temporal y datos simulados, y ejecutar las seis pruebas de cálculo y línea de tiempo.
