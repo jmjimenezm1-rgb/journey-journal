@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Home } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Home, MapPin, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
@@ -97,6 +97,62 @@ export function HomePageSettings() {
       return data ?? null;
     },
   });
+
+  // Ciudades destacadas de la portada nueva: selección manual de 4, en
+  // orden, guardada en home_featured_city_ids. Sin selección (o con menos
+  // de 4), la portada completa con las favoritas de más lugares
+  // imprescindibles.
+  const [featuredCitySearch, setFeaturedCitySearch] = useState("");
+  const { data: publicCities = [] } = useQuery({
+    queryKey: ["admin-home-featured-cities-options"],
+    queryFn: async () => {
+      const rows: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("cities")
+          .select("id,name,country,cover_url")
+          .eq("visibility", "public")
+          .order("name")
+          .range(from, from + 999);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      return rows;
+    },
+  });
+  const selectedFeaturedCities = settings.featuredCityIds
+    .map((id) => publicCities.find((city: any) => city.id === id))
+    .filter(Boolean);
+  const { data: featuredCityPhotos = {} } = useQuery({
+    queryKey: ["admin-home-featured-city-photos", settings.featuredCityIds.join(",")],
+    enabled: settings.featuredCityIds.length > 0,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("photos")
+        .select("city_id,storage_path")
+        .in("city_id", settings.featuredCityIds)
+        .eq("visibility", "public")
+        .order("is_cover", { ascending: false })
+        .order("is_favorite", { ascending: false })
+        .order("created_at", { ascending: false });
+      const byCity: Record<string, string> = {};
+      for (const photo of data ?? [])
+        if (photo.city_id && photo.storage_path && !byCity[photo.city_id])
+          byCity[photo.city_id] = photo.storage_path;
+      return byCity;
+    },
+  });
+  const featuredCityTerm = featuredCitySearch.trim().toLowerCase();
+  const featuredCityResults = featuredCityTerm
+    ? publicCities
+        .filter(
+          (city: any) =>
+            !settings.featuredCityIds.includes(city.id) &&
+            `${city.name ?? ""} ${city.country ?? ""}`.toLowerCase().includes(featuredCityTerm),
+        )
+        .slice(0, 12)
+    : [];
 
   const adminTraveler = travelers.find((t) => t.isAdmin);
   const selectedTravelerId = settings.travelerUserId ?? adminTraveler?.id ?? "";
@@ -413,6 +469,149 @@ export function HomePageSettings() {
           </fieldset>
         </div>
       </div>
+
+      <fieldset className="mt-8">
+        <legend className="text-sm font-semibold">Ciudades destacadas</legend>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Las 4 ciudades de la sección «Ciudades destacadas» de la portada nueva, en este orden.
+          Si eliges menos de 4, la portada completa el resto con las ciudades favoritas que tienen
+          más lugares imprescindibles; sin ninguna elegida, se usa solo ese criterio.
+        </p>
+        <ol className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {selectedFeaturedCities.map((city: any, index: number) => {
+            const photoPath = featuredCityPhotos[city.id];
+            return (
+              <li key={city.id} className="overflow-hidden rounded-xl border border-border">
+                {photoPath ? (
+                  <HeicImage
+                    storagePath={photoPath}
+                    alt={city.name}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                ) : city.cover_url && /^https?:\/\//i.test(city.cover_url) ? (
+                  <img
+                    src={city.cover_url}
+                    alt={city.name}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                ) : city.cover_url ? (
+                  <HeicImage
+                    storagePath={city.cover_url}
+                    alt={city.name}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-secondary to-accent/40">
+                    <MapPin className="h-8 w-8 text-primary/60" />
+                  </div>
+                )}
+                <div className="flex items-center gap-1 px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    {index + 1}. {city.name}
+                    {city.country ? (
+                      <span className="font-normal text-muted-foreground"> · {city.country}</span>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Subir ${city.name}`}
+                    disabled={index === 0}
+                    onClick={() => {
+                      const ids = [...settings.featuredCityIds];
+                      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+                      void save({ home_featured_city_ids: ids });
+                    }}
+                    className="rounded-md p-1.5 hover:bg-secondary disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Bajar ${city.name}`}
+                    disabled={index === selectedFeaturedCities.length - 1}
+                    onClick={() => {
+                      const ids = [...settings.featuredCityIds];
+                      [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
+                      void save({ home_featured_city_ids: ids });
+                    }}
+                    className="rounded-md p-1.5 hover:bg-secondary disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Quitar ${city.name}`}
+                    onClick={() =>
+                      void save({
+                        home_featured_city_ids: settings.featuredCityIds.filter(
+                          (id) => id !== city.id,
+                        ),
+                      })
+                    }
+                    className="rounded-md p-1.5 hover:bg-secondary"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+          {selectedFeaturedCities.length === 0 && (
+            <li className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">
+              Ninguna elegida: la portada mostrará las favoritas con más lugares imprescindibles.
+            </li>
+          )}
+        </ol>
+        {settings.featuredCityIds.length < 4 ? (
+          <div className="mt-4 max-w-xl">
+            <label className="block text-xs font-medium">
+              Añadir ciudad ({settings.featuredCityIds.length}/4)
+              <input
+                type="search"
+                value={featuredCitySearch}
+                onChange={(event) => setFeaturedCitySearch(event.target.value)}
+                placeholder="Buscar por ciudad o país"
+                className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              />
+            </label>
+            {featuredCityTerm && (
+              <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
+                {featuredCityResults.map((city: any) => (
+                  <li key={city.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void save({
+                          home_featured_city_ids: [...settings.featuredCityIds, city.id].slice(0, 4),
+                        });
+                        setFeaturedCitySearch("");
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-secondary/60"
+                    >
+                      <Plus className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="min-w-0 truncate">
+                        {city.name}
+                        {city.country ? (
+                          <span className="text-muted-foreground"> · {city.country}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {featuredCityResults.length === 0 && (
+                  <li className="px-3 py-2 text-sm text-muted-foreground">
+                    Sin ciudades públicas con ese nombre o país.
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Ya hay 4 ciudades; quita una para poder añadir otra.
+          </p>
+        )}
+      </fieldset>
     </section>
   );
 }

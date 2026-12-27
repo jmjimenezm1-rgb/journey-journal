@@ -21,6 +21,8 @@ export interface HomePageSettings {
   background: HomeBackground;
   allTravelers: boolean;
   travelerUserId: string | null;
+  /** Ciudades destacadas elegidas en Admin, en orden (máx. 4). */
+  featuredCityIds: string[];
 }
 
 export const DEFAULT_HOME_SETTINGS: HomePageSettings = {
@@ -30,20 +32,32 @@ export const DEFAULT_HOME_SETTINGS: HomePageSettings = {
   background: "beige",
   allTravelers: true,
   travelerUserId: null,
+  featuredCityIds: [],
 };
 
 /** Nombre de usuario del administrador, viajero por defecto en Admin. */
 export const DEFAULT_TRAVELER_USERNAME = "jmjimenezm1";
 
 const SETTINGS_COLUMNS =
+  "home_version,home_hero_source,home_hero_photo_id,home_background,home_all_travelers,home_traveler_user_id,home_featured_city_ids";
+// Columnas anteriores a las ciudades destacadas: si el script actualizado
+// aún no se ha lanzado, se leen estas y la portada usa el criterio de
+// favoritas con más lugares imprescindibles.
+const LEGACY_SETTINGS_COLUMNS =
   "home_version,home_hero_source,home_hero_photo_id,home_background,home_all_travelers,home_traveler_user_id";
 
 export async function fetchHomePageSettings(): Promise<HomePageSettings> {
   try {
-    const { data, error } = await (supabase.from("home_media_settings") as any)
+    let { data, error } = await (supabase.from("home_media_settings") as any)
       .select(SETTINGS_COLUMNS)
       .eq("id", true)
       .maybeSingle();
+    if (error) {
+      ({ data, error } = await (supabase.from("home_media_settings") as any)
+        .select(LEGACY_SETTINGS_COLUMNS)
+        .eq("id", true)
+        .maybeSingle());
+    }
     if (error || !data) return DEFAULT_HOME_SETTINGS;
     return {
       version: data.home_version === "original" ? "original" : "new",
@@ -52,6 +66,9 @@ export async function fetchHomePageSettings(): Promise<HomePageSettings> {
       background: data.home_background === "dark-brown" ? "dark-brown" : "beige",
       allTravelers: data.home_all_travelers !== false,
       travelerUserId: data.home_traveler_user_id ?? null,
+      featuredCityIds: Array.isArray(data.home_featured_city_ids)
+        ? data.home_featured_city_ids.filter((id: unknown) => typeof id === "string").slice(0, 4)
+        : [],
     };
   } catch {
     return DEFAULT_HOME_SETTINGS;
@@ -66,6 +83,7 @@ export async function saveHomePageSettings(
     home_background: HomeBackground;
     home_all_travelers: boolean;
     home_traveler_user_id: string | null;
+    home_featured_city_ids: string[];
   }>,
 ): Promise<{ error: string | null }> {
   const { error } = await (supabase.from("home_media_settings") as any)
@@ -291,7 +309,10 @@ async function fetchProfilesForStats(userId: string | null) {
   return rows;
 }
 
-export async function fetchHomePageData(userId: string | null): Promise<HomePageData> {
+export async function fetchHomePageData(
+  userId: string | null,
+  featuredCityIds: string[] = [],
+): Promise<HomePageData> {
   const specs: Array<[string, Promise<any[]>]> = [
     ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url,lat,lng", userId)],
     ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado,status", userId)],
@@ -376,15 +397,17 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     .sort((a, b) => b.times - a.times || a.country.localeCompare(b.country, "es"))
     .slice(0, 5);
 
-  // Ciudades destacadas: de las favoritas (imprescindibles), las cuatro
-  // con más lugares imprescindibles públicos en el mismo ámbito
-  // (todos/un viajero); desempate por foto de portada y país/nombre.
+  // Ciudades destacadas: las elegidas en Admin, en su orden. Si no hay
+  // selección (o hay menos de cuatro, o alguna no es pública en el ámbito
+  // todos/un viajero), se completa sin duplicar con el criterio anterior:
+  // de las favoritas (imprescindibles), las de más lugares imprescindibles
+  // públicos; desempate por foto de portada y país/nombre.
   const essentialPlacesByCity = new Map<string, number>();
   for (const place of places.filter(isEssential)) {
     if (!place.city_id) continue;
     essentialPlacesByCity.set(place.city_id, (essentialPlacesByCity.get(place.city_id) ?? 0) + 1);
   }
-  const featuredCities = cities
+  const fallbackFeaturedCities = cities
     .filter(isEssential)
     .map((c: any) => withImage(c, photoByCity))
     .sort(
@@ -392,8 +415,18 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         (essentialPlacesByCity.get(b.id) ?? 0) - (essentialPlacesByCity.get(a.id) ?? 0) ||
         Number(Boolean(b.cover_url || b.imagePath)) - Number(Boolean(a.cover_url || a.imagePath)) ||
         byCountryName(a, b),
-    )
-    .slice(0, 4);
+    );
+  const cityById = new Map(cities.map((c: any) => [c.id, withImage(c, photoByCity)]));
+  const featuredCities: any[] = [];
+  for (const id of featuredCityIds) {
+    const city = cityById.get(id);
+    if (city && !featuredCities.some((c) => c.id === id)) featuredCities.push(city);
+    if (featuredCities.length >= 4) break;
+  }
+  for (const city of fallbackFeaturedCities) {
+    if (featuredCities.length >= 4) break;
+    if (!featuredCities.some((c) => c.id === city.id)) featuredCities.push(city);
+  }
 
   // Países del mapamundi: mismo criterio público que la «vista mapa» de
   // Países (visitas, estado y centro medio de sus ciudades), sobre los

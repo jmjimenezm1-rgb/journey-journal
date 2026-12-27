@@ -112,8 +112,8 @@ function NewHomePage() {
     queryFn: () => resolveHomeTravelerId(homeSettings),
   });
   const homeDataQuery = useQuery({
-    queryKey: ["home-page-data", homeTravelerId],
-    queryFn: () => fetchHomePageData(homeTravelerId),
+    queryKey: ["home-page-data", homeTravelerId, homeSettings.featuredCityIds.join(",")],
+    queryFn: () => fetchHomePageData(homeTravelerId, homeSettings.featuredCityIds),
   });
   const homeData = homeDataQuery.data;
   const { data: galleryHeroUrl } = useQuery({
