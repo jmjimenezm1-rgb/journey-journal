@@ -124,6 +124,16 @@ export async function resolveHomeTravelerId(settings: HomePageSettings): Promise
   }
 }
 
+/**
+ * Viajero cuyos datos públicos deben mostrar las vistas públicas coherentes
+ * con la portada (Profile público y Pasaporte público): el seleccionado en
+ * Admin, o `null` para todos los viajeros (también si el script de
+ * parámetros aún no se ha lanzado).
+ */
+export async function fetchPublicTravelerId(): Promise<string | null> {
+  return resolveHomeTravelerId(await fetchHomePageSettings());
+}
+
 const PAGE_SIZE = 1000;
 
 async function fetchAllPublicRows(
