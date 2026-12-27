@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  PLACE_CATEGORIES,
+  normalizePlaceCategory,
+  type PlaceCategory,
+} from "@/lib/place-categories";
 import { HeicImage } from "@/components/HeicImage";
 import { PublicEngagement } from "@/components/PublicEngagement";
 import { MediaViewerDialog } from "@/components/MediaViewer";
@@ -10,6 +15,7 @@ import { norm } from "@/lib/profile-stats";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -19,6 +25,9 @@ import {
 } from "@/components/ui/select";
 import {
   Camera,
+  Footprints,
+  Plane,
+  TrainFront,
   CheckCircle2,
   Eye,
   ExternalLink,
@@ -37,6 +46,10 @@ type EssentialPlacesPageProps = {
   initialPlaceId?: string;
   initialCityId?: string;
   initialSiteType?: "place" | "restaurant" | "hotel";
+  /** Categoría inicial del filtro (p. ej. desde Colecciones de la portada). */
+  initialCategory?: string;
+  /** Check «Solo imprescindibles» inicial; por defecto marcado. */
+  initialEssentialOnly?: boolean;
   onInitialClose?: () => void;
 };
 type City = { id: string; name: string; country: string; lat: number | null; lng: number | null };
@@ -67,6 +80,15 @@ export type PlaceCard = {
 };
 
 const bgRotations = ["-rotate-2", "rotate-1", "-rotate-1", "rotate-2"];
+
+/** Categoría efectiva de un lugar, con equivalencia de valores antiguos. */
+function effectiveCategory(place: any): PlaceCategory {
+  return (
+    normalizePlaceCategory(place?.categoria) ??
+    normalizePlaceCategory(place?.category) ??
+    "Otro"
+  );
+}
 
 function mediaIsFavorite(media: any, favoriteKeys: Set<string>) {
   return Boolean(media?.is_favorite) || favoriteKeys.has(`${media?.kind}:${media?.id}`);
@@ -174,6 +196,8 @@ export function EssentialPlacesPage({
   initialPlaceId,
   initialCityId,
   initialSiteType = "place",
+  initialCategory,
+  initialEssentialOnly,
   onInitialClose,
 }: EssentialPlacesPageProps) {
   const [selected, setSelected] = useState<PlaceCard | null>(null);
@@ -183,6 +207,10 @@ export function EssentialPlacesPage({
   const [tripId] = useState("all");
   const [year] = useState("all");
   const [sort, setSort] = useState("country");
+  const [category, setCategory] = useState<string>(
+    () => normalizePlaceCategory(initialCategory) ?? "all",
+  );
+  const [essentialOnly, setEssentialOnly] = useState(initialEssentialOnly ?? true);
 
   const { data: userId } = useQuery({
     queryKey: ["essential-places-user"],
@@ -198,6 +226,9 @@ export function EssentialPlacesPage({
       initialPlaceId,
       initialCityId,
       initialSiteType,
+      // Sin lugar enfocado, el check decide si se traen solo imprescindibles
+      // o todos los lugares; con lugar enfocado la lista no se muestra.
+      initialPlaceId ? true : essentialOnly,
     ],
     enabled: publicMode || userId !== undefined,
     queryFn: async (): Promise<PlaceCard[]> => {
@@ -224,16 +255,28 @@ export function EssentialPlacesPage({
           : initialSiteType === "restaurant"
             ? "id,name,description,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,phone,website,motivo_visita,coste_estimado,horario,notes,cuisine,price_level"
             : "id,name,address,city_id,trip_id,lat,lng,relevance,rating,visited,visibility,google_rating,google_maps_url,phone,website,notes,price,numero_noches,check_in,check_out,booking_url";
-      let placeQuery = (supabase.from(siteTable) as any).select(siteColumns).in("city_id", cityIds);
-      if (initialSiteType === "place") {
-        placeQuery = placeQuery.eq("relevance", "imprescindible").eq("rating", 5);
+      const makePlaceQuery = () => {
+        let query = (supabase.from(siteTable) as any).select(siteColumns).in("city_id", cityIds);
+        if (initialSiteType === "place" && (essentialOnly || initialPlaceId)) {
+          query = query.eq("relevance", "imprescindible").eq("rating", 5);
+        }
+        if (initialPlaceId) query = query.eq("id", initialPlaceId);
+        if (publicMode) query = query.eq("visibility", "public");
+        else if (userId) query = query.eq("user_id", userId);
+        return query;
+      };
+      // Paginado: sin el check pueden ser miles de lugares y la API
+      // devuelve como máximo 1000 filas por petición.
+      let placeRows: any[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error: placeError } = await makePlaceQuery()
+          .order("name")
+          .order("id")
+          .range(offset, offset + 999);
+        if (placeError) throw placeError;
+        placeRows = [...placeRows, ...(page ?? [])];
+        if (!page || page.length < 1000) break;
       }
-      if (initialPlaceId) placeQuery = placeQuery.eq("id", initialPlaceId);
-      if (publicMode) placeQuery = placeQuery.eq("visibility", "public");
-      else if (userId) placeQuery = placeQuery.eq("user_id", userId);
-      const { data: places, error: placeError } = await placeQuery.order("name");
-      if (placeError) throw placeError;
-      let placeRows = places ?? [];
       if (initialPlaceId && !placeRows.some((place: any) => place.id === initialPlaceId)) {
         let focusedQuery = (supabase.from(siteTable) as any)
           .select(siteColumns)
@@ -253,14 +296,23 @@ export function EssentialPlacesPage({
           : new Map<string, string[]>(placeIds.map((placeId: string) => [placeId, [placeId]]));
       const mediaPlaceIds = new Set<string>([...placeAncestors.values()].flat());
 
-      const { data: links, error: linksError } = await supabase
-        .from("trip_cities")
-        .select("trip_id,city_id")
-        .in("city_id", cityIds);
-      if (linksError) throw linksError;
+      const links: any[] = [];
+      for (let offset = 0; offset < cityIds.length; offset += 100) {
+        const chunk = cityIds.slice(offset, offset + 100);
+        for (let pageOffset = 0; ; pageOffset += 1000) {
+          const { data: page, error: linksError } = await supabase
+            .from("trip_cities")
+            .select("trip_id,city_id")
+            .in("city_id", chunk)
+            .range(pageOffset, pageOffset + 999);
+          if (linksError) throw linksError;
+          links.push(...(page ?? []));
+          if (!page || page.length < 1000) break;
+        }
+      }
       const directTripIds = placeRows.map((place: any) => place.trip_id).filter(Boolean);
       const tripIds = [
-        ...new Set([...(links ?? []).map((l: any) => l.trip_id).filter(Boolean), ...directTripIds]),
+        ...new Set([...links.map((l: any) => l.trip_id).filter(Boolean), ...directTripIds]),
       ];
       let trips: Trip[] = [];
       if (tripIds.length) {
@@ -277,34 +329,44 @@ export function EssentialPlacesPage({
         trips = (tripRows ?? []) as Trip[];
       }
 
-      let photoQuery = supabase
-        .from("photos")
-        .select("id,storage_path,caption,is_favorite,created_at,site_id")
-        .eq("site_type", initialSiteType)
-        .in("site_id", [...mediaPlaceIds]);
-      let embedQuery = supabase
-        .from("instagram_embeds")
-        .select("id,url,caption,is_favorite,created_at,site_id")
-        .eq("site_type", initialSiteType)
-        .in("site_id", [...mediaPlaceIds]);
-      if (publicMode) {
-        photoQuery = photoQuery.eq("visibility", "public");
-        embedQuery = embedQuery.eq("visibility", "public");
-      }
-      const [{ data: photos, error: photosError }, { data: embeds, error: embedsError }] =
-        await Promise.all([photoQuery, embedQuery]);
-      if (photosError) throw photosError;
-      if (embedsError) throw embedsError;
+      // En tandas: con todos los lugares, los ids no caben en una sola
+      // petición ni las filas en una sola página.
+      const fetchMedia = async (table: "photos" | "instagram_embeds", columns: string) => {
+        const rows: any[] = [];
+        const ids = [...mediaPlaceIds];
+        for (let offset = 0; offset < ids.length; offset += 150) {
+          const chunk = ids.slice(offset, offset + 150);
+          for (let pageOffset = 0; ; pageOffset += 1000) {
+            let query = (supabase.from(table) as any)
+              .select(columns)
+              .eq("site_type", initialSiteType)
+              .in("site_id", chunk);
+            if (publicMode) query = query.eq("visibility", "public");
+            const { data: page, error: mediaError } = await query.range(
+              pageOffset,
+              pageOffset + 999,
+            );
+            if (mediaError) throw mediaError;
+            rows.push(...(page ?? []));
+            if (!page || page.length < 1000) break;
+          }
+        }
+        return rows;
+      };
+      const [photos, embeds] = await Promise.all([
+        fetchMedia("photos", "id,storage_path,caption,is_favorite,created_at,site_id"),
+        fetchMedia("instagram_embeds", "id,url,caption,is_favorite,created_at,site_id"),
+      ]);
 
       const photosByPlace = new Map<string, any[]>();
-      for (const photo of photos ?? []) {
+      for (const photo of photos) {
         if (!photo.site_id) continue;
         const items = photosByPlace.get(photo.site_id) ?? [];
         items.push(photo);
         photosByPlace.set(photo.site_id, items);
       }
       const embedsByPlace = new Map<string, any[]>();
-      for (const embed of embeds ?? []) {
+      for (const embed of embeds) {
         if (!embed.site_id) continue;
         const items = embedsByPlace.get(embed.site_id) ?? [];
         items.push(embed);
@@ -324,7 +386,7 @@ export function EssentialPlacesPage({
       const cityMap = new Map(cityRows.map((c) => [c.id, c]));
       const tripMap = new Map(trips.map((t) => [t.id, t]));
       const linksByCity = new Map<string, string[]>();
-      for (const link of links ?? []) {
+      for (const link of links) {
         if (!tripMap.has((link as any).trip_id)) continue;
         const list = linksByCity.get((link as any).city_id) ?? [];
         list.push((link as any).trip_id);
@@ -406,6 +468,7 @@ export function EssentialPlacesPage({
   const visible = useMemo(() => {
     const q = norm(text);
     const result = allCards.filter((card) => {
+      if (category !== "all" && effectiveCategory(card.place) !== category) return false;
       if (country !== "all" && card.city.country !== country) return false;
       if (cityId !== "all" && card.city.id !== cityId) return false;
       if (tripId !== "all" && !card.trips.some((t) => t.id === tripId)) return false;
@@ -414,6 +477,7 @@ export function EssentialPlacesPage({
         q &&
         ![
           card.place.name,
+          effectiveCategory(card.place),
           card.city.name,
           card.city.country,
           card.year,
@@ -424,6 +488,14 @@ export function EssentialPlacesPage({
       return true;
     });
     return result.sort((a, b) => {
+      if (sort === "category")
+        return (
+          PLACE_CATEGORIES.indexOf(effectiveCategory(a.place)) -
+            PLACE_CATEGORIES.indexOf(effectiveCategory(b.place)) ||
+          a.city.country.localeCompare(b.city.country) ||
+          a.city.name.localeCompare(b.city.name) ||
+          a.place.name.localeCompare(b.place.name)
+        );
       if (sort === "name") return a.place.name.localeCompare(b.place.name);
       if (sort === "city")
         return a.city.name.localeCompare(b.city.name) || a.place.name.localeCompare(b.place.name);
@@ -434,7 +506,7 @@ export function EssentialPlacesPage({
         a.place.name.localeCompare(b.place.name)
       );
     });
-  }, [allCards, country, cityId, tripId, year, text, sort]);
+  }, [allCards, category, country, cityId, tripId, year, text, sort]);
 
   const publicCityPath = (id: string) => (publicMode ? "/explore/cities/$id" : "/cities/$id");
   const publicTripPath = (id: string) => (publicMode ? "/explore/trips/$id" : "/trips/$id");
@@ -478,7 +550,7 @@ export function EssentialPlacesPage({
             </div>
           )}
           <main className="container mx-auto px-6 py-10">
-            <div className="mb-8 grid w-full grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)] md:items-center">
+            <div className="mb-8 grid w-full grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft md:grid-cols-[minmax(0,1fr)_minmax(11rem,14rem)_minmax(11rem,14rem)_auto] md:items-center">
               <div className="relative min-w-0 w-full">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -544,6 +616,19 @@ export function EssentialPlacesPage({
                   </Select>
                 </>
               )}
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger className="w-full" aria-label="Filtrar por categoría">
+                  <SelectValue placeholder="Categoría" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las categorías</SelectItem>
+                  {PLACE_CATEGORIES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Select value={sort} onValueChange={setSort}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Ordenar" />
@@ -552,17 +637,34 @@ export function EssentialPlacesPage({
                   <SelectItem value="country">Ordenar por país</SelectItem>
                   <SelectItem value="city">Ordenar por ciudad</SelectItem>
                   <SelectItem value="name">Ordenar por lugar</SelectItem>
+                  <SelectItem value="category">Ordenar por categoría</SelectItem>
                   <SelectItem value="year">Ordenar por año</SelectItem>
                 </SelectContent>
               </Select>
+              <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-sm font-medium">
+                <Checkbox
+                  checked={essentialOnly}
+                  onCheckedChange={(checked) => setEssentialOnly(checked === true)}
+                  aria-label="Solo imprescindibles"
+                />
+                Solo imprescindibles
+              </label>
             </div>
+            {!isLoading && !error && (
+              <p className="mb-6 text-sm text-muted-foreground">
+                {visible.length} {visible.length === 1 ? "lugar" : "lugares"}
+                {category !== "all" ? ` de ${category}` : ""}
+                {essentialOnly ? " imprescindibles" : " en total"}
+              </p>
+            )}
             {isLoading ? (
               <p className="text-muted-foreground">Cargando lugares.</p>
             ) : error ? (
               <p className="text-destructive">No se pudieron cargar los lugares.</p>
             ) : visible.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-14 text-center text-muted-foreground">
-                No hay lugares imprescindibles que coincidan con los filtros.
+                No hay lugares{essentialOnly ? " imprescindibles" : ""} que coincidan con los
+                filtros.
               </div>
             ) : (
               <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -664,18 +766,25 @@ function EssentialPlaceCard({
 }
 
 function categoryIcon(category: string | null | undefined) {
+  const normalized = normalizePlaceCategory(category);
   const Icon = {
-    monument: Landmark,
-    museum: Landmark,
-    viewpoint: Eye,
-    park: Trees,
-    beach: Umbrella,
-    market: Store,
-    nightlife: MoonStar,
-    shop: Store,
-    experience: Sparkles,
-  }[category ?? ""];
-  return Icon ? <Icon className="h-5 w-5" aria-label={category ?? undefined} /> : null;
+    Aeropuerto: Plane,
+    Comercio: Store,
+    "Estación": TrainFront,
+    Mercado: Store,
+    Mirador: Eye,
+    Monumento: Landmark,
+    Museo: Landmark,
+    Naturaleza: Trees,
+    "Ocio nocturno": MoonStar,
+    Otro: Sparkles,
+    Parque: Trees,
+    Playa: Umbrella,
+    Templos: Landmark,
+    "Zona arqueológica": Landmark,
+    "Paseos y plazas": Footprints,
+  }[normalized ?? "Otro"];
+  return <Icon className="h-5 w-5" aria-label={normalized ?? undefined} />;
 }
 
 export function PlaceDetail({

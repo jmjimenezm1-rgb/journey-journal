@@ -29,6 +29,7 @@ import {
   Minus,
 } from "lucide-react";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
+import { countryFlagUrl } from "@/lib/country-flags";
 import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 import {
   cityDaysMap,
@@ -977,55 +978,28 @@ function ProfileCounters() {
   );
 }
 
-const COUNTRY_CODES: Record<string, string> = {
-  españa: "ES",
-  espana: "ES",
-  portugal: "PT",
-  francia: "FR",
-  italia: "IT",
-  alemania: "DE",
-  "reino unido": "GB",
-  inglaterra: "GB",
-  irlanda: "IE",
-  bélgica: "BE",
-  belgica: "BE",
-  "países bajos": "NL",
-  "paises bajos": "NL",
-  holanda: "NL",
-  suiza: "CH",
-  austria: "AT",
-  grecia: "GR",
-  turquía: "TR",
-  turquia: "TR",
-  marruecos: "MA",
-  egipto: "EG",
-  "estados unidos": "US",
-  canadá: "CA",
-  canada: "CA",
-  méxico: "MX",
-  mexico: "MX",
-  brasil: "BR",
-  argentina: "AR",
-  chile: "CL",
-  perú: "PE",
-  peru: "PE",
-  colombia: "CO",
-  japón: "JP",
-  japon: "JP",
-  china: "CN",
-  india: "IN",
-  australia: "AU",
-  tailandia: "TH",
-  indonesia: "ID",
-  vietnam: "VN",
-  corea: "KR",
-};
-
-function countryFlag(country?: string | null) {
-  const normalized = (country ?? "").trim().toLocaleLowerCase();
-  const code = COUNTRY_CODES[normalized];
-  if (!code) return "🌍";
-  return String.fromCodePoint(...code.split("").map((c) => 127397 + c.charCodeAt(0)));
+/**
+ * Bandera del país como imagen, igual que en la portada nueva: los emojis
+ * de bandera (indicadores regionales) no se renderizan como bandera en
+ * web/Windows y se ven como letras o cuadros.
+ */
+function CountryFlag({ country }: { country?: string | null }) {
+  const flag = country ? countryFlagUrl(country) : null;
+  if (!flag)
+    return (
+      <span aria-hidden="true" className="shrink-0">
+        🌍
+      </span>
+    );
+  return (
+    <img
+      src={flag}
+      alt={`Bandera de ${country}`}
+      title={country ?? undefined}
+      className="h-4 w-6 shrink-0 self-center rounded-sm object-cover shadow-sm"
+      loading="lazy"
+    />
+  );
 }
 
 function EmptyLine({ text = "Sin datos todavía." }) {
@@ -1508,7 +1482,7 @@ export function ProfileDashboard({
                     search={{ tab: undefined } as any}
                     className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"
                   >
-                    <span aria-hidden="true">{countryFlag(c.country)}</span>
+                    <CountryFlag country={c.country} />
                     <span className="truncate">{c.name}</span>
                   </Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -1535,7 +1509,7 @@ export function ProfileDashboard({
                     publicMode={publicMode}
                     search={{ tab: "cities" }}
                   >
-                    <span aria-hidden="true">{countryFlag(c.country)}</span>
+                    <CountryFlag country={c.country} />
                     <span className="truncate">{c.country}</span>
                   </CountryStatLink>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -1559,7 +1533,7 @@ export function ProfileDashboard({
                     publicMode={publicMode}
                     search={{ tab: "trips" }}
                   >
-                    <span aria-hidden="true">{countryFlag(c.country)}</span>
+                    <CountryFlag country={c.country} />
                     <span className="truncate">{c.country}</span>
                   </CountryStatLink>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -1642,7 +1616,7 @@ export function ProfileDashboard({
                     params={{ id: t.id } as any}
                     className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"
                   >
-                    <span aria-hidden="true">{countryFlag(t.countries?.[0])}</span>
+                    <CountryFlag country={t.countries?.[0]} />
                     <span className="truncate">{t.name}</span>
                   </Link>
                 </li>
@@ -1664,7 +1638,7 @@ export function ProfileDashboard({
                     search={{ tab: undefined } as any}
                     className="flex min-w-0 items-center gap-1.5 truncate hover:text-primary"
                   >
-                    <span aria-hidden="true">{countryFlag(c.country)}</span>
+                    <CountryFlag country={c.country} />
                     <span className="truncate">{c.name}</span>
                     {favoritePlaceByCity.get(c.id)?.name && (
                       <span className="truncate text-muted-foreground">
@@ -1755,7 +1729,7 @@ function SiteList({
                 onClick={() => onOpenSite(r.id)}
                 className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"
               >
-                <span aria-hidden="true">{countryFlag(city?.country)}</span>
+                <CountryFlag country={city?.country} />
                 <span className="truncate">{r.name}</span>
               </button>
             ) : (
@@ -1764,7 +1738,7 @@ function SiteList({
                 onClick={() => onOpenSite(r.id)}
                 className="flex min-w-0 items-center gap-1.5 truncate font-medium hover:text-primary"
               >
-                <span aria-hidden="true">{countryFlag(r.country)}</span>
+                <CountryFlag country={r.country} />
                 <span className="truncate">{r.name}</span>
               </button>
             )}

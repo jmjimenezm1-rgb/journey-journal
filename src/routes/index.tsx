@@ -21,6 +21,40 @@ import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
 import bgPlaces from "@/assets/lugares.jpg";
+import bgCatAeropuerto from "@/assets/categorias/aeropuerto.svg";
+import bgCatComercio from "@/assets/categorias/comercio.svg";
+import bgCatEstacion from "@/assets/categorias/estacion.svg";
+import bgCatMercado from "@/assets/categorias/mercado.svg";
+import bgCatMirador from "@/assets/categorias/mirador.svg";
+import bgCatMonumento from "@/assets/categorias/monumento.svg";
+import bgCatMuseo from "@/assets/categorias/museo.svg";
+import bgCatNaturaleza from "@/assets/categorias/naturaleza.svg";
+import bgCatOcioNocturno from "@/assets/categorias/ocio-nocturno.svg";
+import bgCatOtro from "@/assets/categorias/otro.svg";
+import bgCatParque from "@/assets/categorias/parque.svg";
+import bgCatPlaya from "@/assets/categorias/playa.svg";
+import bgCatTemplos from "@/assets/categorias/templos.svg";
+import bgCatZonaArqueologica from "@/assets/categorias/zona-arqueologica.svg";
+import bgCatPaseosYPlazas from "@/assets/categorias/paseos-y-plazas.svg";
+
+/** Fondo ilustrado sepia de cada categoría de lugar, para Colecciones. */
+const COLLECTION_BACKGROUNDS: Record<string, string> = {
+  Aeropuerto: bgCatAeropuerto,
+  Comercio: bgCatComercio,
+  Estación: bgCatEstacion,
+  Mercado: bgCatMercado,
+  Mirador: bgCatMirador,
+  Monumento: bgCatMonumento,
+  Museo: bgCatMuseo,
+  Naturaleza: bgCatNaturaleza,
+  "Ocio nocturno": bgCatOcioNocturno,
+  Otro: bgCatOtro,
+  Parque: bgCatParque,
+  Playa: bgCatPlaya,
+  Templos: bgCatTemplos,
+  "Zona arqueológica": bgCatZonaArqueologica,
+  "Paseos y plazas": bgCatPaseosYPlazas,
+};
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -112,8 +146,8 @@ function NewHomePage() {
     queryFn: () => resolveHomeTravelerId(homeSettings),
   });
   const homeDataQuery = useQuery({
-    queryKey: ["home-page-data", homeTravelerId],
-    queryFn: () => fetchHomePageData(homeTravelerId),
+    queryKey: ["home-page-data", homeTravelerId, homeSettings.featuredCityIds.join(",")],
+    queryFn: () => fetchHomePageData(homeTravelerId, homeSettings.featuredCityIds),
   });
   const homeData = homeDataQuery.data;
   const { data: galleryHeroUrl } = useQuery({
@@ -1173,23 +1207,23 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                   <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                     <Trophy className="h-5 w-5 text-primary" /> {ranking.title}
                   </h3>
-                  <ol className="mt-3 space-y-2 text-sm">
+                  <ol className="mt-3 space-y-1 text-sm">
                     {ranking.items.map((item, index) => (
                       <li key={`${item.label}-${index}`}>
                         <Link
                           to={item.target.to as never}
                           params={item.target.params as never}
                           search={item.target.search as never}
-                          className="group -mx-2 flex w-full min-w-0 items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="group -mx-2 flex w-full min-w-0 items-baseline gap-2 rounded-xl px-2 py-0.5 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                         >
                           <span className="w-5 shrink-0 text-right font-display font-bold text-primary">
                             {index + 1}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium group-hover:text-primary group-hover:underline">
+                          <span className="min-w-0 flex-1 truncate">
+                            <span className="font-medium group-hover:text-primary group-hover:underline">
                               {item.label}
-                            </span>
-                            <span className="block truncate text-muted-foreground">{item.detail}</span>
+                            </span>{" "}
+                            <span className="font-normal text-muted-foreground">· {item.detail}</span>
                           </span>
                           <CountryFlag country={item.country} />
                         </Link>
@@ -1202,19 +1236,75 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
           )}
           {data.collections.length > 0 && (
             <div className="mt-5 grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {data.collections.map((collection) => (
-                <section key={collection.name} className="w-full min-w-0 rounded-3xl border border-border bg-secondary/50 p-5">
-                  <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                    <Layers className="h-5 w-5 text-primary" /> {collection.name}
-                  </h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {collection.count} {collection.count === 1 ? "lugar" : "lugares"}
-                  </p>
-                  {collection.samples.length > 0 && (
-                    <p className="mt-2 text-sm text-muted-foreground">{collection.samples.join(" · ")}</p>
-                  )}
-                </section>
-              ))}
+              {data.collections.map((collection) => {
+                const bg = COLLECTION_BACKGROUNDS[collection.name];
+                return (
+                  <section
+                    key={collection.name}
+                    className={`group relative w-full min-w-0 overflow-hidden rounded-3xl border border-border p-5 shadow-soft transition hover:-translate-y-0.5 ${
+                      bg ? "text-cream" : "bg-secondary/50"
+                    }`}
+                  >
+                    {/* La tarjeta entera navega a lugares filtrados por esta
+                        categoría; el conteo es de todos los lugares, así que
+                        llega con «Solo imprescindibles» desmarcado. */}
+                    <Link
+                      to="/explore/essential-places"
+                      search={{ category: collection.name, essential: false }}
+                      aria-label={`Ver todos los lugares de ${collection.name}`}
+                      className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                    />
+                    {bg && (
+                      <>
+                        <img
+                          src={bg}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/45 to-ink/25"
+                        />
+                      </>
+                    )}
+                    <div className="pointer-events-none relative z-20">
+                      <h3 className="flex items-center gap-2 font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                        <Layers className={`h-5 w-5 ${bg ? "text-cream" : "text-primary"}`} />{" "}
+                        {collection.name}
+                      </h3>
+                      <p className={`mt-1 text-sm ${bg ? "text-cream/90" : "text-muted-foreground"}`}>
+                        {collection.count} {collection.count === 1 ? "lugar" : "lugares"}
+                      </p>
+                      {collection.samples.length > 0 && (
+                        <p
+                          className={`mt-2 flex flex-wrap items-baseline gap-x-1.5 text-sm ${
+                            bg ? "text-cream/90" : "text-muted-foreground"
+                          }`}
+                        >
+                          {collection.samples.map((sample, index) => (
+                            <span key={sample.id} className="inline-flex items-baseline gap-x-1.5">
+                              {index > 0 && <span aria-hidden="true">·</span>}
+                              <Link
+                                to="/explore/essential-places"
+                                search={{ placeId: sample.id, cityId: sample.cityId ?? undefined }}
+                                className={`pointer-events-auto relative z-30 cursor-pointer underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 ${
+                                  bg
+                                    ? "hover:text-cream focus-visible:ring-cream/70"
+                                    : "hover:text-primary focus-visible:ring-primary/60"
+                                }`}
+                              >
+                                {sample.name}
+                              </Link>
+                            </span>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </>

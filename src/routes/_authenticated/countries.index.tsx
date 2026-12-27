@@ -419,7 +419,8 @@ export function CountriesPage({
   });
   const { data: profileAvatarPhoto } = useQuery({
     queryKey: ["passport-avatar-photo", publicMode, effectivePublicProfileId, (profile as any)?.avatar_url],
-    enabled: view === "passport" && Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(effectivePublicProfileId)),
+    // Solo pasaporte privado: el público muestra siempre su foto pública.
+    enabled: view === "passport" && !publicMode && Boolean((profile as any)?.avatar_url),
     queryFn: async () => {
       const avatarUrl = (profile as any)?.avatar_url as string | undefined;
       const ownerId = publicMode ? effectivePublicProfileId : currentUserId;
@@ -1886,21 +1887,12 @@ function PassportIdentity({
       </div>
       <div className="grid flex-1 gap-4 sm:grid-cols-[130px_1fr] sm:gap-4">
         <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border border-ink/20 bg-white/60">
-          {profileAvatarPhoto ? (
-            <HeicImage
-              storagePath={profileAvatarPhoto}
-              alt={profileName}
-              className="h-full w-full object-cover"
-              loading="eager"
-            />
-          ) : publicMode && profile?.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt={profileName}
-              className="h-full w-full object-cover"
-              loading="eager"
-            />
-          ) : publicMode ? (
+          {publicMode ? (
+            // Pasaporte público: siempre la foto pública de siempre, haya o
+            // no un viajero concreto seleccionado en Admin. Antes, con
+            // viajero seleccionado, se intentaba localizar su avatar entre
+            // sus fotos públicas y, si no aparecía, se usaba su avatar_url,
+            // que podía no cargar; la foto pública quedaba sin mostrarse.
             <img
               src={publicPassportTraveler}
               alt="Pepa de Candelaria"

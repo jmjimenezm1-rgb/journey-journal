@@ -3,14 +3,36 @@ import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlac
 
 export const Route = createFileRoute("/_authenticated/essential-places")({
   head: () => ({ meta: [{ title: "Lugares imprescindibles · Atlas" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    placeId?: string;
+    cityId?: string;
+    category?: string;
+    essential?: boolean;
+  } => ({
     placeId: typeof search.placeId === "string" ? search.placeId : undefined,
     cityId: typeof search.cityId === "string" ? search.cityId : undefined,
+    category: typeof search.category === "string" ? search.category : undefined,
+    essential:
+      search.essential === false || search.essential === 0 || search.essential === "0"
+        ? false
+        : search.essential === true || search.essential === 1 || search.essential === "1"
+          ? true
+          : undefined,
   }),
   component: EssentialPlacesRoute,
 });
 
 function EssentialPlacesRoute() {
-  const { placeId, cityId } = Route.useSearch();
-  return <EssentialPlacesPage publicMode={false} initialPlaceId={placeId} initialCityId={cityId} />;
+  const { placeId, cityId, category, essential } = Route.useSearch();
+  return (
+    <EssentialPlacesPage
+      publicMode={false}
+      initialPlaceId={placeId}
+      initialCityId={cityId}
+      initialCategory={category}
+      initialEssentialOnly={essential}
+    />
+  );
 }

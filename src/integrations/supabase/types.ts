@@ -1751,16 +1751,21 @@ export type Database = {
         | "experience"
         | "other"
       place_category:
-        | "monument"
-        | "museum"
-        | "viewpoint"
-        | "park"
-        | "beach"
-        | "market"
-        | "nightlife"
-        | "shop"
-        | "experience"
-        | "other"
+        | "Aeropuerto"
+        | "Comercio"
+        | "Estación"
+        | "Mercado"
+        | "Mirador"
+        | "Monumento"
+        | "Museo"
+        | "Naturaleza"
+        | "Ocio nocturno"
+        | "Otro"
+        | "Parque"
+        | "Playa"
+        | "Templos"
+        | "Zona arqueológica"
+        | "Paseos y plazas"
       relevance:
         | "imprescindible"
         | "muy_interesante"
@@ -1940,16 +1945,21 @@ export const Constants = {
         "other",
       ],
       place_category: [
-        "monument",
-        "museum",
-        "viewpoint",
-        "park",
-        "beach",
-        "market",
-        "nightlife",
-        "shop",
-        "experience",
-        "other",
+        "Aeropuerto",
+        "Comercio",
+        "Estación",
+        "Mercado",
+        "Mirador",
+        "Monumento",
+        "Museo",
+        "Naturaleza",
+        "Ocio nocturno",
+        "Otro",
+        "Parque",
+        "Playa",
+        "Templos",
+        "Zona arqueológica",
+        "Paseos y plazas",
       ],
       relevance: [
         "imprescindible",

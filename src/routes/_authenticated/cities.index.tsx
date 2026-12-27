@@ -119,8 +119,16 @@ function CitiesPage() {
 
     try {
       const res = await importCitiesFromExcel(f);
-      toast.success(`${res.cities} ciudades y ${res.items} elementos importados`);
-      qc.invalidateQueries({ queryKey: ["cities"] });
+      if (res.failures > 0) {
+        toast.error(
+          `${res.items} elementos importados, pero ${res.failures} filas fallaron. ${res.failureMessages[0] ?? ""}`,
+        );
+      } else {
+        toast.success(
+          `${res.cities} ciudades y ${res.items} elementos importados (${res.categoriesUpdated} categorías actualizadas${res.categoriesMissing ? `, ${res.categoriesMissing} lugares sin categoría reconocida en el fichero` : ""})`,
+        );
+      }
+      qc.invalidateQueries();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error al importar");
     }

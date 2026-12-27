@@ -11,6 +11,7 @@ import { AIManagerProvider } from "@/lib/ai-manager/store";
 import { ArrowLeft, ExternalLink, Link as LinkIcon, MapPin, Phone, Sun, Coins, Languages, Clock, Star, Globe2, Utensils, Hotel as HotelIcon, Landmark } from "lucide-react";
 import { groupByRelevance } from "@/lib/relevance";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
+import { placeCategoryLabel } from "@/lib/place-categories";
 
 export const Route = createFileRoute("/explore/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -185,7 +186,7 @@ function PublicCityDetail() {
 
           <Section title="Lugares" icon={<Landmark className="h-5 w-5" />} items={places ?? []} photoIds={siteMediaIds} onOpenPlace={(place) => ({ to: "/explore/essential-places", search: { placeId: place.id, cityId: id } })} mediaPreview={{ showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(p: any) => (
           <>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">{p.category}</p>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">{placeCategoryLabel(p.category)}</p>
             {p.description && <p className="mt-2 text-sm text-foreground/80">{p.description}</p>}
             {p.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</p>}
             <GoogleMeta item={p} />

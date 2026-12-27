@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { cityDaysMap, movementTotals, norm } from "@/lib/profile-stats";
+import { normalizePlaceCategory } from "@/lib/place-categories";
 
 /**
  * Parámetros de la portada pública, configurados en Admin (privado) y
@@ -21,6 +22,8 @@ export interface HomePageSettings {
   background: HomeBackground;
   allTravelers: boolean;
   travelerUserId: string | null;
+  /** Ciudades destacadas elegidas en Admin, en orden (máx. 4). */
+  featuredCityIds: string[];
 }
 
 export const DEFAULT_HOME_SETTINGS: HomePageSettings = {
@@ -30,20 +33,32 @@ export const DEFAULT_HOME_SETTINGS: HomePageSettings = {
   background: "beige",
   allTravelers: true,
   travelerUserId: null,
+  featuredCityIds: [],
 };
 
 /** Nombre de usuario del administrador, viajero por defecto en Admin. */
 export const DEFAULT_TRAVELER_USERNAME = "jmjimenezm1";
 
 const SETTINGS_COLUMNS =
+  "home_version,home_hero_source,home_hero_photo_id,home_background,home_all_travelers,home_traveler_user_id,home_featured_city_ids";
+// Columnas anteriores a las ciudades destacadas: si el script actualizado
+// aún no se ha lanzado, se leen estas y la portada usa el criterio de
+// favoritas con más lugares imprescindibles.
+const LEGACY_SETTINGS_COLUMNS =
   "home_version,home_hero_source,home_hero_photo_id,home_background,home_all_travelers,home_traveler_user_id";
 
 export async function fetchHomePageSettings(): Promise<HomePageSettings> {
   try {
-    const { data, error } = await (supabase.from("home_media_settings") as any)
+    let { data, error } = await (supabase.from("home_media_settings") as any)
       .select(SETTINGS_COLUMNS)
       .eq("id", true)
       .maybeSingle();
+    if (error) {
+      ({ data, error } = await (supabase.from("home_media_settings") as any)
+        .select(LEGACY_SETTINGS_COLUMNS)
+        .eq("id", true)
+        .maybeSingle());
+    }
     if (error || !data) return DEFAULT_HOME_SETTINGS;
     return {
       version: data.home_version === "original" ? "original" : "new",
@@ -52,6 +67,9 @@ export async function fetchHomePageSettings(): Promise<HomePageSettings> {
       background: data.home_background === "dark-brown" ? "dark-brown" : "beige",
       allTravelers: data.home_all_travelers !== false,
       travelerUserId: data.home_traveler_user_id ?? null,
+      featuredCityIds: Array.isArray(data.home_featured_city_ids)
+        ? data.home_featured_city_ids.filter((id: unknown) => typeof id === "string").slice(0, 4)
+        : [],
     };
   } catch {
     return DEFAULT_HOME_SETTINGS;
@@ -66,6 +84,7 @@ export async function saveHomePageSettings(
     home_background: HomeBackground;
     home_all_travelers: boolean;
     home_traveler_user_id: string | null;
+    home_featured_city_ids: string[];
   }>,
 ): Promise<{ error: string | null }> {
   const { error } = await (supabase.from("home_media_settings") as any)
@@ -223,7 +242,12 @@ export interface HomePageData {
   oneDayOptions: Array<{ city: any; places: any[] }>;
   /** Todas las ciudades con lugares imprescindibles, para el buscador de un día. */
   oneDayAll: Array<{ city: any; places: any[] }>;
-  collections: Array<{ name: string; count: number; samples: string[] }>;
+  collections: Array<{
+    name: string;
+    count: number;
+    /** Lugares de ejemplo, clicables hacia su pantalla de lugar. */
+    samples: Array<{ id: string; name: string; cityId?: string | null }>;
+  }>;
   rankings: Array<{
     title: string;
     items: Array<{
@@ -291,11 +315,14 @@ async function fetchProfilesForStats(userId: string | null) {
   return rows;
 }
 
-export async function fetchHomePageData(userId: string | null): Promise<HomePageData> {
+export async function fetchHomePageData(
+  userId: string | null,
+  featuredCityIds: string[] = [],
+): Promise<HomePageData> {
   const specs: Array<[string, Promise<any[]>]> = [
     ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url,lat,lng", userId)],
     ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado,status", userId)],
-    ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
+    ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,visited,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
     ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
     ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
     ["fotos", fetchAllPublicRows("photos", "id,site_id,city_id,trip_id,storage_path,is_cover,is_favorite,created_at", userId)],
@@ -376,15 +403,17 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     .sort((a, b) => b.times - a.times || a.country.localeCompare(b.country, "es"))
     .slice(0, 5);
 
-  // Ciudades destacadas: de las favoritas (imprescindibles), las cuatro
-  // con más lugares imprescindibles públicos en el mismo ámbito
-  // (todos/un viajero); desempate por foto de portada y país/nombre.
+  // Ciudades destacadas: las elegidas en Admin, en su orden. Si no hay
+  // selección (o hay menos de cuatro, o alguna no es pública en el ámbito
+  // todos/un viajero), se completa sin duplicar con el criterio anterior:
+  // de las favoritas (imprescindibles), las de más lugares imprescindibles
+  // públicos; desempate por foto de portada y país/nombre.
   const essentialPlacesByCity = new Map<string, number>();
   for (const place of places.filter(isEssential)) {
     if (!place.city_id) continue;
     essentialPlacesByCity.set(place.city_id, (essentialPlacesByCity.get(place.city_id) ?? 0) + 1);
   }
-  const featuredCities = cities
+  const fallbackFeaturedCities = cities
     .filter(isEssential)
     .map((c: any) => withImage(c, photoByCity))
     .sort(
@@ -392,8 +421,18 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         (essentialPlacesByCity.get(b.id) ?? 0) - (essentialPlacesByCity.get(a.id) ?? 0) ||
         Number(Boolean(b.cover_url || b.imagePath)) - Number(Boolean(a.cover_url || a.imagePath)) ||
         byCountryName(a, b),
-    )
-    .slice(0, 4);
+    );
+  const cityById = new Map(cities.map((c: any) => [c.id, withImage(c, photoByCity)]));
+  const featuredCities: any[] = [];
+  for (const id of featuredCityIds) {
+    const city = cityById.get(id);
+    if (city && !featuredCities.some((c) => c.id === id)) featuredCities.push(city);
+    if (featuredCities.length >= 4) break;
+  }
+  for (const city of fallbackFeaturedCities) {
+    if (featuredCities.length >= 4) break;
+    if (!featuredCities.some((c) => c.id === city.id)) featuredCities.push(city);
+  }
 
   // Países del mapamundi: mismo criterio público que la «vista mapa» de
   // Países (visitas, estado y centro medio de sus ciudades), sobre los
@@ -502,9 +541,18 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
 
   // Cifras de Profile (modo público): mismo cálculo que explore.profile.tsx.
   let visitingDays = 0;
+  // Ciudades visitadas: las incluidas en viajes en curso o finalizados,
+  // mismo criterio que `useVisitedCities`. Si la consulta falla quedan
+  // null y los rankings de ciudades visitadas usan el total de ciudades
+  // por país y quedan sin viajes con escalas.
+  let visitedCityIds: Set<string> | null = null;
+  let visitedCitiesByTrip: Map<string, Set<string>> | null = null;
   try {
     const publicTripIds = new Set(trips.map((t: any) => t.id));
+    const tripStatusById = new Map(trips.map((t: any) => [t.id, t.status]));
     const tripCityIds = new Set<string>();
+    visitedCityIds = new Set<string>();
+    visitedCitiesByTrip = new Map<string, Set<string>>();
     if (publicTripIds.size) {
       for (let offset = 0; ; offset += PAGE_SIZE) {
         const { data, error } = await supabase
@@ -513,7 +561,16 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
           .in("trip_id", [...publicTripIds])
           .range(offset, offset + PAGE_SIZE - 1);
         if (error) throw error;
-        for (const link of data ?? []) tripCityIds.add(link.city_id);
+        for (const link of data ?? []) {
+          tripCityIds.add(link.city_id);
+          const status = tripStatusById.get(link.trip_id);
+          if (status === "finished" || status === "ongoing") {
+            visitedCityIds.add(link.city_id);
+            const tripCities = visitedCitiesByTrip.get(link.trip_id) ?? new Set<string>();
+            tripCities.add(link.city_id);
+            visitedCitiesByTrip.set(link.trip_id, tripCities);
+          }
+        }
         if (!data || data.length < PAGE_SIZE) break;
       }
     }
@@ -536,6 +593,8 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       return sum + Math.max(0, total - residence);
     }, 0);
   } catch {
+    visitedCityIds = null;
+    visitedCitiesByTrip = null;
     failures.push("días visitando");
   }
   const transports = [
@@ -560,27 +619,88 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     travellingKm: movement.travellingKm,
   };
 
-  const collectionMap = new Map<string, { count: number; samples: string[] }>();
+  // Colecciones: el conteo es el total de lugares de la categoría, pero
+  // los ejemplos son solo lugares visitados, en cascada por relevancia:
+  // imprescindibles, muy interesantes, interesantes y el resto
+  // (recomendable/otros o sin relevancia reconocida). Si un nivel no
+  // completa los tres ejemplos, se rellena con el siguiente, en orden.
+  const collectionRelevanceOrder: Record<string, number> = {
+    imprescindible: 0,
+    muy_interesante: 1,
+    interesante: 2,
+  };
+  const collectionMap = new Map<string, { count: number; candidates: any[] }>();
   for (const place of places) {
-    const name = String(place.categoria ?? place.category ?? "").trim();
+    const name = normalizePlaceCategory(place.categoria) ?? normalizePlaceCategory(place.category) ?? "";
     if (!name) continue;
-    const entry = collectionMap.get(name) ?? { count: 0, samples: [] };
+    const entry = collectionMap.get(name) ?? { count: 0, candidates: [] };
     entry.count += 1;
-    if (entry.samples.length < 3 && place.name) entry.samples.push(place.name);
+    if (place.visited && place.name && place.id) entry.candidates.push(place);
     collectionMap.set(name, entry);
   }
   const collections = [...collectionMap.entries()]
-    .map(([name, entry]) => ({ name, count: entry.count, samples: entry.samples }))
+    .map(([name, entry]) => ({
+      name,
+      count: entry.count,
+      samples: [...entry.candidates]
+        .sort(
+          (a: any, b: any) =>
+            (collectionRelevanceOrder[a.relevance] ?? 3) -
+            (collectionRelevanceOrder[b.relevance] ?? 3),
+        )
+        .slice(0, 3)
+        .map((place: any) => ({
+          id: place.id,
+          name: place.name,
+          cityId: place.city_id ?? null,
+        })),
+    }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
     .slice(0, 8);
 
+  // Países con más ciudades visitadas: ciudades públicas del ámbito
+  // todos/un viajero incluidas en viajes en curso o finalizados. Si la
+  // consulta de enlaces falló, se degrada al total de ciudades por país.
+  const visitedCitiesByCountry = new Map<string, number>();
+  if (visitedCityIds) {
+    for (const city of cities) {
+      if (!city.country || !visitedCityIds.has(city.id)) continue;
+      visitedCitiesByCountry.set(
+        city.country,
+        (visitedCitiesByCountry.get(city.country) ?? 0) + 1,
+      );
+    }
+  }
+  const countriesByVisitedCities = visitedCityIds
+    ? [...visitedCitiesByCountry.entries()]
+        .map(([country, count]) => ({ country, count }))
+        .sort((a, b) => b.count - a.count || a.country.localeCompare(b.country, "es"))
+    : countries.map((c) => ({ country: c.country, count: c.cities }));
+
+  // Viajes con más escalas: ciudades visitadas distintas en cada viaje
+  // en curso o finalizado, contando solo ciudades públicas del ámbito.
+  const publicCityIds = new Set(cities.map((c: any) => c.id));
+  const tripsByStops = trips
+    .map((t: any) => ({
+      trip: t,
+      stops: [...(visitedCitiesByTrip?.get(t.id) ?? [])].filter((id) =>
+        publicCityIds.has(id),
+      ).length,
+    }))
+    .filter(({ stops }) => stops > 0)
+    .sort(
+      (a, b) =>
+        b.stops - a.stops || String(a.trip.name ?? "").localeCompare(String(b.trip.name ?? ""), "es"),
+    )
+    .slice(0, 5);
+
   const rankings: HomePageData["rankings"] = [
     {
-      title: "Países con más ciudades",
-      items: countries.slice(0, 5).map((c) => ({
+      title: "Países con más ciudades visitadas",
+      items: countriesByVisitedCities.slice(0, 5).map((c) => ({
         label: c.country,
         country: c.country,
-        detail: `${c.cities} ${c.cities === 1 ? "ciudad" : "ciudades"}`,
+        detail: `${c.count} ${c.count === 1 ? "ciudad" : "ciudades"}`,
         target: {
           to: "/explore/countries/$country",
           params: { country: c.country },
@@ -602,17 +722,13 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       })),
     },
     {
-      title: "Viajes más largos",
-      items: [...trips]
-        .filter((t: any) => Number(t.numero_dias) > 0)
-        .sort((a: any, b: any) => Number(b.numero_dias) - Number(a.numero_dias))
-        .slice(0, 5)
-        .map((t: any) => ({
-          label: t.name,
-          country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
-          detail: `${t.numero_dias} días`,
-          target: { to: "/explore/trips/$id", params: { id: t.id } },
-        })),
+      title: "Viajes con más escalas",
+      items: tripsByStops.map(({ trip: t, stops }) => ({
+        label: t.name,
+        country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
+        detail: `${stops} ${stops === 1 ? "ciudad" : "ciudades"}`,
+        target: { to: "/explore/trips/$id", params: { id: t.id } },
+      })),
     },
     {
       title: "Lugares mejor valorados",
