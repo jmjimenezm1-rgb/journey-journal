@@ -322,7 +322,7 @@ export async function fetchHomePageData(
   const specs: Array<[string, Promise<any[]>]> = [
     ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url,lat,lng", userId)],
     ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado,status", userId)],
-    ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
+    ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,visited,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
     ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
     ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
     ["fotos", fetchAllPublicRows("photos", "id,site_id,city_id,trip_id,storage_path,is_cover,is_favorite,created_at", userId)],
@@ -599,22 +599,42 @@ export async function fetchHomePageData(
     travellingKm: movement.travellingKm,
   };
 
-  const collectionMap = new Map<
-    string,
-    { count: number; samples: Array<{ id: string; name: string; cityId?: string | null }> }
-  >();
+  // Colecciones: el conteo es el total de lugares de la categoría, pero
+  // los ejemplos son solo lugares visitados, en cascada por relevancia:
+  // imprescindibles, muy interesantes, interesantes y el resto
+  // (recomendable/otros o sin relevancia reconocida). Si un nivel no
+  // completa los tres ejemplos, se rellena con el siguiente, en orden.
+  const collectionRelevanceOrder: Record<string, number> = {
+    imprescindible: 0,
+    muy_interesante: 1,
+    interesante: 2,
+  };
+  const collectionMap = new Map<string, { count: number; candidates: any[] }>();
   for (const place of places) {
     const name = normalizePlaceCategory(place.categoria) ?? normalizePlaceCategory(place.category) ?? "";
     if (!name) continue;
-    const entry = collectionMap.get(name) ?? { count: 0, samples: [] };
+    const entry = collectionMap.get(name) ?? { count: 0, candidates: [] };
     entry.count += 1;
-    if (entry.samples.length < 3 && place.name && place.id) {
-      entry.samples.push({ id: place.id, name: place.name, cityId: place.city_id ?? null });
-    }
+    if (place.visited && place.name && place.id) entry.candidates.push(place);
     collectionMap.set(name, entry);
   }
   const collections = [...collectionMap.entries()]
-    .map(([name, entry]) => ({ name, count: entry.count, samples: entry.samples }))
+    .map(([name, entry]) => ({
+      name,
+      count: entry.count,
+      samples: [...entry.candidates]
+        .sort(
+          (a: any, b: any) =>
+            (collectionRelevanceOrder[a.relevance] ?? 3) -
+            (collectionRelevanceOrder[b.relevance] ?? 3),
+        )
+        .slice(0, 3)
+        .map((place: any) => ({
+          id: place.id,
+          name: place.name,
+          cityId: place.city_id ?? null,
+        })),
+    }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
     .slice(0, 8);
 
