@@ -1241,10 +1241,19 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                 return (
                   <section
                     key={collection.name}
-                    className={`group relative w-full min-w-0 overflow-hidden rounded-3xl border border-border p-5 shadow-soft ${
+                    className={`group relative w-full min-w-0 overflow-hidden rounded-3xl border border-border p-5 shadow-soft transition hover:-translate-y-0.5 ${
                       bg ? "text-cream" : "bg-secondary/50"
                     }`}
                   >
+                    {/* La tarjeta entera navega a lugares filtrados por esta
+                        categoría; el conteo es de todos los lugares, así que
+                        llega con «Solo imprescindibles» desmarcado. */}
+                    <Link
+                      to="/explore/essential-places"
+                      search={{ category: collection.name, essential: false }}
+                      aria-label={`Ver todos los lugares de ${collection.name}`}
+                      className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                    />
                     {bg && (
                       <>
                         <img
@@ -1260,7 +1269,7 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                         />
                       </>
                     )}
-                    <div className="relative z-10">
+                    <div className="pointer-events-none relative z-20">
                       <h3 className="flex items-center gap-2 font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
                         <Layers className={`h-5 w-5 ${bg ? "text-cream" : "text-primary"}`} />{" "}
                         {collection.name}
@@ -1280,7 +1289,7 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                               <Link
                                 to="/explore/essential-places"
                                 search={{ placeId: sample.id, cityId: sample.cityId ?? undefined }}
-                                className={`cursor-pointer underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 ${
+                                className={`pointer-events-auto relative z-30 cursor-pointer underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 ${
                                   bg
                                     ? "hover:text-cream focus-visible:ring-cream/70"
                                     : "hover:text-primary focus-visible:ring-primary/60"
