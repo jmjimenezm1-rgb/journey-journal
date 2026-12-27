@@ -407,7 +407,10 @@ function HomeCounters({ data, loading }: { data?: HomeData; loading: boolean }) 
     { icon: Landmark, label: "Lugares", value: data?.counters.places, to: "/explore/essential-places", search: undefined, bg: bgPlaces },
   ] as const;
   return (
-    <section aria-label="Todo lo vivido en cifras" className="mx-auto mt-10 grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
+    <section
+      aria-label="Todo lo vivido en cifras"
+      className="mx-auto mt-10 grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 lg:relative lg:left-1/2 lg:w-screen lg:max-w-none lg:-translate-x-1/2 lg:px-6"
+    >
       {counters.map(({ icon: Icon, label, value, to, search, bg }) => (
         <Link
           key={label}
