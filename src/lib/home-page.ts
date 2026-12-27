@@ -638,6 +638,20 @@ export async function fetchHomePageData(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
     .slice(0, 8);
 
+  // Duración del viaje para el ranking: `numero_dias` si consta; si no,
+  // los días entre inicio y fin (ambos incluidos), para poder mostrar
+  // hasta cinco viajes aunque alguno no tenga el dato registrado.
+  const tripDays = (t: any): number => {
+    const recorded = Number(t.numero_dias);
+    if (recorded > 0) return recorded;
+    const start = t.start_date ? new Date(t.start_date).getTime() : NaN;
+    const end = t.end_date ? new Date(t.end_date).getTime() : NaN;
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+      return Math.round((end - start) / 86400000) + 1;
+    }
+    return 0;
+  };
+
   const rankings: HomePageData["rankings"] = [
     {
       title: "Países con más ciudades",
@@ -668,13 +682,14 @@ export async function fetchHomePageData(
     {
       title: "Viajes más largos",
       items: [...trips]
-        .filter((t: any) => Number(t.numero_dias) > 0)
-        .sort((a: any, b: any) => Number(b.numero_dias) - Number(a.numero_dias))
+        .map((t: any) => ({ trip: t, days: tripDays(t) }))
+        .filter(({ days }) => days > 0)
+        .sort((a, b) => b.days - a.days)
         .slice(0, 5)
-        .map((t: any) => ({
+        .map(({ trip: t, days }) => ({
           label: t.name,
           country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
-          detail: `${t.numero_dias} días`,
+          detail: `${days} ${days === 1 ? "día" : "días"}`,
           target: { to: "/explore/trips/$id", params: { id: t.id } },
         })),
     },

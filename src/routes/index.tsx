@@ -1207,23 +1207,23 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                   <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                     <Trophy className="h-5 w-5 text-primary" /> {ranking.title}
                   </h3>
-                  <ol className="mt-3 space-y-2 text-sm">
+                  <ol className="mt-3 space-y-1 text-sm">
                     {ranking.items.map((item, index) => (
                       <li key={`${item.label}-${index}`}>
                         <Link
                           to={item.target.to as never}
                           params={item.target.params as never}
                           search={item.target.search as never}
-                          className="group -mx-2 flex w-full min-w-0 items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="group -mx-2 flex w-full min-w-0 items-baseline gap-2 rounded-xl px-2 py-0.5 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                         >
                           <span className="w-5 shrink-0 text-right font-display font-bold text-primary">
                             {index + 1}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium group-hover:text-primary group-hover:underline">
+                          <span className="min-w-0 flex-1 truncate">
+                            <span className="font-medium group-hover:text-primary group-hover:underline">
                               {item.label}
-                            </span>
-                            <span className="block truncate text-muted-foreground">{item.detail}</span>
+                            </span>{" "}
+                            <span className="font-normal text-muted-foreground">· {item.detail}</span>
                           </span>
                           <CountryFlag country={item.country} />
                         </Link>
