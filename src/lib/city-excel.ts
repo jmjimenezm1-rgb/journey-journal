@@ -53,6 +53,11 @@ export function normalizeExcelHeader(header: unknown): string {
 const IMPORT_HEADER_ALIASES: Record<string, string> = {
   category: "categoria",
   tipo_categoria: "categoria",
+  categoria_del_lugar: "categoria",
+  categoria_lugar: "categoria",
+  categoria_de_lugar: "categoria",
+  clasificacion: "categoria",
+  clase: "categoria",
   type: "tipo",
   city: "ciudad",
   country: "pais",
@@ -89,7 +94,11 @@ export function normalizeImportRow(
   for (const [header, value] of Object.entries(row)) {
     const key = normalizeExcelHeader(header);
     if (!key) continue;
-    const canonical = IMPORT_HEADER_ALIASES[key] ?? key;
+    const canonical =
+      IMPORT_HEADER_ALIASES[key] ??
+      (key.includes("categoria") || key.includes("category")
+        ? "categoria"
+        : key);
     if (
       normalized[canonical] === undefined ||
       String(normalized[canonical] ?? "").trim() === ""
@@ -321,6 +330,8 @@ export async function importCitiesFromExcel(
 ): Promise<{
   cities: number;
   items: number;
+  categoriesUpdated: number;
+  categoriesMissing: number;
   failures: number;
   failureMessages: string[];
 }> {
@@ -344,6 +355,10 @@ export async function importCitiesFromExcel(
 
   let created = 0;
   let items = 0;
+  // Lugares cuya categoría quedó guardada tal como venía en el fichero,
+  // verificado contra lo que devuelve la BD tras actualizar/crear.
+  let categoriesUpdated = 0;
+  let categoriesMissing = 0;
   // Los errores por fila antes solo iban a la consola y la carga parecía
   // correcta aunque no se hubiera actualizado nada (p. ej. si la BD aún
   // rechazaba las categorías en español). Ahora se cuentan y se devuelven.
@@ -595,6 +610,7 @@ export async function importCitiesFromExcel(
     try {
       if (tipo === "lugar" || tipo === "place") {
         const category = resolveImportedPlaceCategory(r.categoria);
+        if (!category) categoriesMissing++;
 
         const placeData = {
           user_id: user.id,
@@ -658,7 +674,7 @@ export async function importCitiesFromExcel(
               })
               .eq("id", existingPlace.id)
               .eq("user_id", user.id)
-              .select("id")
+              .select("id,category")
               .single();
 
           if (updatePlaceError) {
@@ -668,13 +684,20 @@ export async function importCitiesFromExcel(
             continue;
           }
 
+          if (category && updatedPlace?.category !== category) {
+            recordFailure(
+              `La categoría de ${name} no quedó guardada como «${category}» (quedó «${updatedPlace?.category ?? "sin valor"}»). Revisa que el script de categorías esté lanzado.`,
+            );
+          } else if (category) {
+            categoriesUpdated++;
+          }
           console.log("Place updated successfully:", updatedPlace);
         } else {
           const { data: insertedPlace, error: insertPlaceError } =
             await supabase
               .from("places")
               .insert(placeData)
-              .select("id")
+              .select("id,category")
               .single();
 
           if (insertPlaceError) {
@@ -684,6 +707,9 @@ export async function importCitiesFromExcel(
             continue;
           }
 
+          if (category && insertedPlace?.category === category) {
+            categoriesUpdated++;
+          }
           console.log("Place inserted successfully:", insertedPlace);
         }
 
@@ -884,6 +910,8 @@ export async function importCitiesFromExcel(
   return {
     cities: created,
     items,
+    categoriesUpdated,
+    categoriesMissing,
     failures: failureMessages.length,
     failureMessages: failureMessages.slice(0, 5),
   };
