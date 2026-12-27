@@ -157,10 +157,11 @@ export interface HomeFavoriteLists {
 
 export interface HomePageData {
   counters: { countries: number; trips: number; cities: number; places: number };
+  totals: { photos: number; kmAvion: number; cityDays: number };
   favorites: HomeFavoriteLists;
-  /** Índice por país: país -> nº de ciudades públicas. */
+  /** Ciudades favoritas/destacadas con foto para tarjetas. */
+  featuredCities: any[];
   countries: Array<{ country: string; cities: number }>;
-  /** Datos públicos para el buscador global. */
   searchIndex: {
     trips: any[];
     cities: any[];
@@ -170,12 +171,15 @@ export interface HomePageData {
     photoSiteIds: Set<string>;
     cityNameById: Map<string, string>;
   };
-  /** Ciudad con más lugares imprescindibles, para «Si solo tienes un día». */
-  oneDay: { city: any; places: any[] } | null;
-  /** Colecciones temáticas desde la categoría de los lugares. */
-  collections: Array<{ name: string; count: number }>;
-  /** Viajes públicos que empezaron tal día como hoy. */
+  /** Ciudades con más lugares imprescindibles, para «Si solo tienes un día». */
+  oneDayOptions: Array<{ city: any; places: any[] }>;
+  collections: Array<{ name: string; count: number; samples: string[] }>;
+  rankings: Array<{ title: string; items: Array<{ label: string; detail: string }> }>;
   onThisDay: any[];
+  /** Viaje cuya fecha de inicio está más cerca de hoy (mes/día), si no hay de hoy. */
+  nearestTrip: any | null;
+  /** Tablas que fallaron; el resto de datos sigue disponible. */
+  failures: string[];
 }
 
 const isEssential = (row: any) => row.relevance === "imprescindible";
@@ -183,33 +187,51 @@ const isEssentialFiveStars = (row: any) => isEssential(row) && Number(row.rating
 
 /**
  * Una única fuente para contadores, favoritos y buscador de la portada,
- * con el mismo criterio que Profile en modo público
- * (`src/routes/explore.profile.tsx` + `ProfileDashboard`):
- * favoritos = imprescindibles y, en lugares/restaurantes/hoteles, nota 5.
+ * con el mismo criterio que Profile en modo público: favoritos =
+ * imprescindibles y, en lugares/restaurantes/hoteles, nota 5.
+ *
+ * Columnas verificadas contra `src/integrations/supabase/types.ts` y
+ * `explore.profile.tsx`: restaurantes y hoteles NO tienen `cover_url`
+ * (pedirla hacía fallar toda la carga y la portada quedaba sin datos).
+ * Cada tabla se pide de forma independiente: si una falla, las demás
+ * secciones siguen mostrando sus datos.
  */
 export async function fetchHomePageData(userId: string | null): Promise<HomePageData> {
-  const [cities, trips, places, restaurants, hotels, photos] = await Promise.all([
-    fetchAllPublicRows("cities", "id,user_id,name,country,relevance,cover_url", userId),
-    fetchAllPublicRows("trips", "id,user_id,name,countries,relevance,cover_url,start_date", userId),
-    // Profile ordena los lugares por fecha de creación: los «primeros» de
-    // la lista son los primeros que aparecen allí.
-    fetchAllPublicRows(
-      "places",
-      "id,user_id,name,city_id,relevance,rating,cover_url,categoria,category,created_at",
-      userId,
-      "created_at",
-    ),
-    fetchAllPublicRows(
-      "restaurants",
-      "id,user_id,name,city_id,relevance,rating,cover_url,cuisine",
-      userId,
-    ),
-    fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating,cover_url", userId),
-    fetchAllPublicRows("photos", "id,site_id", userId),
-  ]);
+  const specs: Array<[string, Promise<any[]>]> = [
+    ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url", userId)],
+    ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado", userId)],
+    ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
+    ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
+    ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
+    ["fotos", fetchAllPublicRows("photos", "id,site_id,city_id,trip_id,storage_path,is_cover,is_favorite,created_at", userId)],
+  ];
+  const settled = await Promise.allSettled(specs.map(([, promise]) => promise));
+  const failures: string[] = [];
+  const rows = settled.map((result, index) => {
+    if (result.status === "fulfilled") return result.value;
+    failures.push(specs[index][0]);
+    return [] as any[];
+  });
+  const [cities, trips, places, restaurants, hotels, photos] = rows;
 
   const cityNameById = new Map(cities.map((c: any) => [c.id, c.name]));
   const photoSiteIds = new Set(photos.map((p: any) => p.site_id).filter(Boolean) as string[]);
+  const photoByCity = new Map<string, string>();
+  const photoByTrip = new Map<string, string>();
+  for (const photo of [...photos].sort(
+    (a: any, b: any) =>
+      Number(b.is_cover ?? false) - Number(a.is_cover ?? false) ||
+      Number(b.is_favorite ?? false) - Number(a.is_favorite ?? false),
+  )) {
+    if (photo.city_id && photo.storage_path && !photoByCity.has(photo.city_id))
+      photoByCity.set(photo.city_id, photo.storage_path);
+    if (photo.trip_id && photo.storage_path && !photoByTrip.has(photo.trip_id))
+      photoByTrip.set(photo.trip_id, photo.storage_path);
+  }
+  const withImage = (row: any, byId: Map<string, string>) => ({
+    ...row,
+    imagePath: byId.get(row.id) ?? null,
+  });
 
   const counters = {
     countries: new Set([
@@ -220,28 +242,32 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     cities: cities.length,
     places: places.filter(isEssentialFiveStars).length,
   };
+  const totals = {
+    photos: photos.length,
+    kmAvion: trips.reduce((sum: number, t: any) => sum + (Number(t.km_avion) || 0), 0),
+    cityDays: cities.reduce((sum: number, c: any) => sum + (Number(c.dias) || 0), 0),
+  };
+
+  const byCountryName = (a: any, b: any) =>
+    String(a.country ?? a.countries?.[0] ?? "").localeCompare(
+      String(b.country ?? b.countries?.[0] ?? ""),
+      "es",
+    ) || String(a.name ?? "").localeCompare(String(b.name ?? ""), "es");
 
   const favorites: HomeFavoriteLists = {
-    trips: trips
-      .filter(isEssential)
-      .sort(
-        (a: any, b: any) =>
-          String(a.countries?.[0] ?? "").localeCompare(String(b.countries?.[0] ?? ""), "es") ||
-          String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
-      )
-      .slice(0, 10),
-    cities: cities
-      .filter(isEssential)
-      .sort(
-        (a: any, b: any) =>
-          String(a.country ?? "").localeCompare(String(b.country ?? ""), "es") ||
-          String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
-      )
-      .slice(0, 10),
+    trips: trips.filter(isEssential).sort(byCountryName).slice(0, 10).map((t: any) => withImage(t, photoByTrip)),
+    cities: cities.filter(isEssential).sort(byCountryName).slice(0, 10).map((c: any) => withImage(c, photoByCity)),
     places: places.filter(isEssentialFiveStars).slice(0, 10),
     restaurants: restaurants.filter(isEssentialFiveStars).slice(0, 5),
     hotels: hotels.filter(isEssentialFiveStars).slice(0, 5),
   };
+
+  const featuredCities = [...favorites.cities]
+    .sort(
+      (a: any, b: any) =>
+        Number(Boolean(b.cover_url || b.imagePath)) - Number(Boolean(a.cover_url || a.imagePath)),
+    )
+    .slice(0, 4);
 
   const countryCounts = new Map<string, number>();
   for (const city of cities) {
@@ -258,44 +284,106 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     list.push(place);
     essentialByCity.set(place.city_id, list);
   }
-  let oneDay: HomePageData["oneDay"] = null;
-  for (const [cityId, cityPlaces] of essentialByCity) {
-    const city = cities.find((c: any) => c.id === cityId);
-    if (!city) continue;
-    if (!oneDay || cityPlaces.length > oneDay.places.length) {
-      oneDay = { city, places: cityPlaces.slice(0, 5) };
-    }
-  }
+  const oneDayOptions = [...essentialByCity.entries()]
+    .map(([cityId, cityPlaces]) => ({
+      city: cities.find((c: any) => c.id === cityId),
+      places: cityPlaces.slice(0, 6),
+    }))
+    .filter((option) => option.city)
+    .sort((a, b) => b.places.length - a.places.length)
+    .slice(0, 6)
+    .map((option) => ({ ...option, city: withImage(option.city, photoByCity) }));
 
-  const collectionCounts = new Map<string, number>();
+  const collectionMap = new Map<string, { count: number; samples: string[] }>();
   for (const place of places) {
     const name = String(place.categoria ?? place.category ?? "").trim();
-    if (name) collectionCounts.set(name, (collectionCounts.get(name) ?? 0) + 1);
+    if (!name) continue;
+    const entry = collectionMap.get(name) ?? { count: 0, samples: [] };
+    entry.count += 1;
+    if (entry.samples.length < 3 && place.name) entry.samples.push(place.name);
+    collectionMap.set(name, entry);
   }
-  const collections = [...collectionCounts.entries()]
-    .map(([name, count]) => ({ name, count }))
+  const collections = [...collectionMap.entries()]
+    .map(([name, entry]) => ({ name, count: entry.count, samples: entry.samples }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
     .slice(0, 8);
 
+  const rankings: HomePageData["rankings"] = [
+    {
+      title: "Países con más ciudades",
+      items: countries.slice(0, 5).map((c) => ({
+        label: c.country,
+        detail: `${c.cities} ${c.cities === 1 ? "ciudad" : "ciudades"}`,
+      })),
+    },
+    {
+      title: "Ciudades con más imprescindibles",
+      items: oneDayOptions.slice(0, 5).map((o) => ({
+        label: o.city.name,
+        detail: `${essentialByCity.get(o.city.id)?.length ?? o.places.length} lugares`,
+      })),
+    },
+    {
+      title: "Viajes más largos",
+      items: [...trips]
+        .filter((t: any) => Number(t.numero_dias) > 0)
+        .sort((a: any, b: any) => Number(b.numero_dias) - Number(a.numero_dias))
+        .slice(0, 5)
+        .map((t: any) => ({ label: t.name, detail: `${t.numero_dias} días` })),
+    },
+    {
+      title: "Lugares mejor valorados",
+      items: [...places]
+        .filter((p: any) => Number(p.google_rating) > 0)
+        .sort((a: any, b: any) => Number(b.google_rating) - Number(a.google_rating))
+        .slice(0, 5)
+        .map((p: any) => ({
+          label: p.name,
+          detail: `${Number(p.google_rating).toLocaleString("es-ES")} en Google${cityNameById.get(p.city_id) ? ` · ${cityNameById.get(p.city_id)}` : ""}`,
+        })),
+    },
+  ].filter((ranking) => ranking.items.length > 0);
+
   const today = new Date();
-  const onThisDay = trips.filter((trip: any) => {
-    if (!trip.start_date) return false;
-    const start = new Date(trip.start_date);
-    return (
-      Number.isFinite(start.getTime()) &&
-      start.getMonth() === today.getMonth() &&
-      start.getDate() === today.getDate() &&
-      start.getFullYear() < today.getFullYear()
-    );
-  });
+  const dayOfYear = (d: Date) =>
+    Math.floor((Date.UTC(2001, d.getMonth(), d.getDate()) - Date.UTC(2001, 0, 0)) / 86400000);
+  const datedTrips = trips
+    .map((trip: any) => ({ trip, start: trip.start_date ? new Date(trip.start_date) : null }))
+    .filter(({ start }) => start && Number.isFinite(start.getTime()));
+  const onThisDay = datedTrips
+    .filter(
+      ({ start }) =>
+        start!.getMonth() === today.getMonth() &&
+        start!.getDate() === today.getDate() &&
+        start!.getFullYear() < today.getFullYear(),
+    )
+    .map(({ trip }) => withImage(trip, photoByTrip));
+  const nearestTrip =
+    onThisDay.length > 0 || datedTrips.length === 0
+      ? null
+      : withImage(
+          [...datedTrips].sort((a, b) => {
+            const dist = (d: Date) => {
+              const diff = Math.abs(dayOfYear(d) - dayOfYear(today));
+              return Math.min(diff, 365 - diff);
+            };
+            return dist(a.start!) - dist(b.start!);
+          })[0].trip,
+          photoByTrip,
+        );
 
   return {
     counters,
+    totals,
     favorites,
+    featuredCities,
     countries,
     searchIndex: { trips, cities, places, restaurants, hotels, photoSiteIds, cityNameById },
-    oneDay,
+    oneDayOptions,
     collections,
+    rankings,
     onThisDay,
+    nearestTrip,
+    failures,
   };
 }
