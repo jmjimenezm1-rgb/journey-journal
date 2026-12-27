@@ -1167,7 +1167,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
           <FavoriteCard title="Restaurantes favoritos" icon={UtensilsCrossed} rows={fav?.restaurants ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "restaurant")} />
           <FavoriteCard title="Hoteles favoritos" icon={BedDouble} rows={fav?.hotels ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "hotel")} />
           <FavoriteCard
-            title="Países más visitados"
+            title="Países favoritos"
             icon={Plane}
             rows={(data?.mostVisitedCountries ?? []).map((c) => ({ id: c.country, ...c }))}
             countryOf={(c) => c.country}
@@ -1180,7 +1180,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
                 className="min-w-0 flex-1 truncate hover:text-primary"
               >
                 {c.country}
-                <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "vez" : "veces"}</span>
+                <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "visita" : "visitas"}</span>
               </Link>
             )}
           />
