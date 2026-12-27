@@ -1,31 +1,22 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Camera,
   MapPin,
   Globe2,
   Plane,
   Landmark,
-  UserRound,
-  BookOpen,
   Maximize2,
   Minimize2,
   X,
-  Satellite,
-  MessageCircle,
   FileText,
+  Search,
+  Star,
+  UtensilsCrossed,
+  BedDouble,
+  ArrowRight,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
-import bgTrips from "@/assets/viajes.jpg";
-import bgCities from "@/assets/ciudades.jpg";
-import bgMap from "@/assets/paises.jpg";
-import bgGallery from "@/assets/fotografias.jpg";
-import bgRoutes from "@/assets/rutas.jpg";
-import bgPlaces from "@/assets/lugares.jpg";
-import bgPassport from "@/assets/pasaporte.png";
-import bgSatellite from "@/assets/satelite.png";
-import bgComments from "@/assets/comentarios.png";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,11 +27,25 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
+import { OriginalHomePage } from "@/components/home/OriginalHomePage";
 import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
+import {
+  DEFAULT_HOME_SETTINGS,
+  fetchHomePageData,
+  fetchHomePageSettings,
+  resolveHomeTravelerId,
+} from "@/lib/home-page";
 
-type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
+type WelcomeContentType =
+  | "home_media"
+  | "trip"
+  | "city"
+  | "place"
+  | "photo"
+  | "instagram"
+  | "route";
 
 type WelcomeItem = {
   id: string;
@@ -93,7 +98,34 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+/**
+ * La ruta de inicio elige entre la portada original y la nueva según el
+ * parámetro configurado en Admin. Sin acceso a la base de datos (o sin
+ * aplicar el script de parámetros) se muestra la nueva, con el resto de
+ * valores por defecto.
+ */
 function Index() {
+  const { data: settings, isPending } = useQuery({
+    queryKey: ["home-page-settings"],
+    queryFn: fetchHomePageSettings,
+  });
+  if (isPending) {
+    return (
+      <div className="relative min-h-screen overflow-hidden bg-background" aria-busy="true">
+        <img
+          src={heroImg}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          width={1920}
+          height={1080}
+        />
+      </div>
+    );
+  }
+  return settings?.version === "original" ? <OriginalHomePage /> : <NewHomePage />;
+}
+
+function NewHomePage() {
   const navigate = useNavigate();
   const [displayTarget, setDisplayTarget] = useState<"web" | "mobile">("web");
   const [mediaOpen, setMediaOpen] = useState(false);
@@ -141,6 +173,41 @@ function Index() {
       return data;
     },
   });
+  // Parámetros de portada configurados en Admin (privado). Si la BD no
+  // responde se usan los valores por defecto: foto guardada, beis claro
+  // y datos de todos los viajeros.
+  const { data: homeSettings = DEFAULT_HOME_SETTINGS } = useQuery({
+    queryKey: ["home-page-settings"],
+    queryFn: fetchHomePageSettings,
+  });
+  const { data: homeTravelerId = null } = useQuery({
+    queryKey: ["home-page-traveler", homeSettings.allTravelers, homeSettings.travelerUserId],
+    queryFn: () => resolveHomeTravelerId(homeSettings),
+  });
+  const { data: homeData } = useQuery({
+    queryKey: ["home-page-data", homeTravelerId],
+    queryFn: () => fetchHomePageData(homeTravelerId),
+  });
+  const { data: galleryHeroUrl } = useQuery({
+    queryKey: ["home-hero-gallery-photo", homeSettings.heroPhotoId],
+    enabled: homeSettings.heroSource === "gallery" && Boolean(homeSettings.heroPhotoId),
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("photos")
+        .select("storage_path,url")
+        .eq("id", homeSettings.heroPhotoId!)
+        .eq("visibility", "public")
+        .maybeSingle();
+      if (!data) return null;
+      if (data.storage_path) return getPhotoUrl(data.storage_path).catch(() => null);
+      return data.url ?? null;
+    },
+  });
+  // La foto guardada en el código es siempre el valor por defecto, también
+  // si la foto de galería elegida ya no existe o la BD no responde.
+  const heroSrc =
+    homeSettings.heroSource === "gallery" && galleryHeroUrl ? galleryHeroUrl : heroImg;
+  const darkHome = homeSettings.background === "dark-brown";
   const homeMediaUrl = homeMedia
     ? supabase.storage.from("home-media").getPublicUrl(homeMedia.storage_path).data.publicUrl
     : null;
@@ -208,12 +275,12 @@ function Index() {
       : welcomeType === "route"
         ? Boolean(
             homeMediaSettings?.welcome_route &&
-              isPublicWelcomeRoute(
-                homeMediaSettings.welcome_route,
-                homeMediaSettings.welcome_route_format,
-              ),
+            isPublicWelcomeRoute(
+              homeMediaSettings.welcome_route,
+              homeMediaSettings.welcome_route_format,
+            ),
           )
-      : Boolean(selectedWelcomeItem);
+        : Boolean(selectedWelcomeItem);
   const { data: guideMedia } = useQuery({
     queryKey: ["home-media-guide-public", displayTarget],
     queryFn: async () => {
@@ -238,7 +305,8 @@ function Index() {
   const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
     queryKey: ["home-featured-content"],
     queryFn: async () => {
-      const { data: selections, error } = await (supabase as any).from("home_featured_content")
+      const { data: selections, error } = await (supabase as any)
+        .from("home_featured_content")
         .select("id,slot,content_type,content_id")
         .order("slot");
       if (error) throw error;
@@ -247,7 +315,14 @@ function Index() {
           const type = selection.content_type;
           let item: any = null;
           if (type === "trip") {
-            item = (await supabase.from("trips").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            item = (
+              await supabase
+                .from("trips")
+                .select("id,name,cover_url")
+                .eq("id", selection.content_id)
+                .eq("visibility", "public")
+                .maybeSingle()
+            ).data;
             if (item && !item.cover_url) {
               const { data: cover } = await supabase
                 .from("photos")
@@ -263,7 +338,14 @@ function Index() {
             }
           }
           if (type === "city") {
-            item = (await supabase.from("cities").select("id,name,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            item = (
+              await supabase
+                .from("cities")
+                .select("id,name,cover_url")
+                .eq("id", selection.content_id)
+                .eq("visibility", "public")
+                .maybeSingle()
+            ).data;
             if (item && !item.cover_url) {
               const { data: cover } = await supabase
                 .from("photos")
@@ -279,9 +361,20 @@ function Index() {
             }
           }
           if (type === "place") {
-            item = (await supabase.from("places").select("id,name,city_id,cover_url").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+            item = (
+              await supabase
+                .from("places")
+                .select("id,name,city_id,cover_url")
+                .eq("id", selection.content_id)
+                .eq("visibility", "public")
+                .maybeSingle()
+            ).data;
             if (item) {
-              const placeIds = await resolveCopiedIds("places", selection.content_id, "copied_from_place_id");
+              const placeIds = await resolveCopiedIds(
+                "places",
+                selection.content_id,
+                "copied_from_place_id",
+              );
               const [photos, posts] = await Promise.all([
                 supabase
                   .from("photos")
@@ -311,8 +404,24 @@ function Index() {
               }
             }
           }
-          if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
-          if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "photo")
+            item = (
+              await supabase
+                .from("photos")
+                .select("id,storage_path,caption")
+                .eq("id", selection.content_id)
+                .eq("visibility", "public")
+                .maybeSingle()
+            ).data;
+          if (type === "instagram")
+            item = (
+              await supabase
+                .from("instagram_embeds")
+                .select("id,url,caption")
+                .eq("id", selection.content_id)
+                .eq("visibility", "public")
+                .maybeSingle()
+            ).data;
           if (type === "passport" || type === "profile") {
             const profileQuery = (supabase.from("profiles") as any)
               .select("id,display_name,avatar_url,public_passport")
@@ -340,7 +449,7 @@ function Index() {
           const storagePath = item.storage_path ?? null;
           let image = storagePath
             ? await getPhotoUrl(storagePath).catch(() => null)
-            : item.cover_url ?? item.avatar_url ?? null;
+            : (item.cover_url ?? item.avatar_url ?? null);
           if (image && !/^https?:\/\//i.test(image)) {
             image = await getPhotoUrl(image).catch(() => null);
           }
@@ -354,7 +463,7 @@ function Index() {
                 ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
                 : type === "profile"
                   ? `Favoritos de ${item.display_name ?? "viajero"}`
-                  : item.name ?? item.caption ?? "Contenido destacado",
+                  : (item.name ?? item.caption ?? "Contenido destacado"),
             image,
             url: item.url ?? null,
             storagePath,
@@ -365,26 +474,14 @@ function Index() {
       return result.filter(Boolean) as FeaturedItem[];
     },
   });
-  const quickAccessItems = [
-    { icon: Globe2, label: "Países y mapa", to: "/explore/countries" as const },
-    { icon: Plane, label: "Viajes", to: "/explore/trips" as const },
-    { icon: MapPin, label: "Ciudades", to: "/explore/cities" as const },
-    { icon: Landmark, label: "Lugares imprescindibles", to: "/explore/essential-places" as const },
-    { icon: Camera, label: "Galería", to: "/explore/gallery" as const },
-    { icon: UserRound, label: "Estadísticas", to: "/explore/profile" as const },
-    { icon: Satellite, label: "Vista satelital", to: "/world" as const },
-  ];
-  const [activeQuickAccessIndex, setActiveQuickAccessIndex] = useState(0);
-  useEffect(() => {
-    if (!homeMediaSettings?.icon_menu_pulse) return;
-    const timer = window.setInterval(() => {
-      setActiveQuickAccessIndex((current) => (current + 1) % quickAccessItems.length);
-    }, 1500);
-    return () => window.clearInterval(timer);
-  }, [homeMediaSettings?.icon_menu_pulse, quickAccessItems.length]);
-
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className={
+        darkHome
+          ? "dark min-h-screen bg-background text-foreground"
+          : "min-h-screen bg-background text-foreground"
+      }
+    >
       <style>{`
         @keyframes home-button-glow {
           0%, 78%, 100% { box-shadow: 0 0 0 rgba(255, 214, 140, 0); }
@@ -399,45 +496,20 @@ function Index() {
           45%, 55% { background-color: var(--primary); color: var(--primary-foreground); }
         }
       `}</style>
-      <SiteHeader brand="Travesías" showComments showPassport />
-      <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+      <SiteHeader brand="Travesías" homeMenu />
+      <section className="relative min-h-[100svh] w-full overflow-hidden">
         <img
-          src={heroImg}
+          src={heroSrc}
           alt="Viajero contemplando un valle al atardecer"
           className="absolute inset-0 h-full w-full object-cover"
           width={1920}
           height={1080}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-ink/60 via-ink/30 to-ink/85" />
-        <div className="relative z-10 container mx-auto flex h-full flex-col justify-start px-6 pb-24 pt-28 md:justify-end md:pb-32 md:pt-0">
-          <div className="mb-4 flex min-w-0 max-w-full items-center gap-2 rounded-full border border-cream/30 bg-white/5 px-3 py-1 text-cream/90 backdrop-blur sm:w-fit sm:gap-3 sm:px-4">
-            <span className="min-w-0 shrink truncate text-[10px] uppercase tracking-[0.14em] sm:text-xs sm:tracking-[0.2em]">
-              Diario de viajes<span className="hidden sm:inline"> · Edición 2026</span>
-            </span>
-            <div className="relative">
-              <nav
-                className="flex shrink-0 items-center gap-0.5 sm:gap-1"
-                aria-label="Accesos rápidos"
-              >
-                {quickAccessItems.map(({ icon: Icon, label, to }, index) => (
-                  <Link
-                    key={label}
-                    to={to}
-                    aria-label={label}
-                    title={label}
-                    className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex ? "text-red-500" : "text-cream/85 hover:bg-white/15 hover:text-accent"}`}
-                  >
-                    {homeMediaSettings?.icon_menu_pulse && index === activeQuickAccessIndex && (
-                      <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap bg-transparent text-[9px] text-white sm:text-[10px]">
-                        {label}
-                      </span>
-                    )}
-                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </div>
+        <div className="relative z-10 container mx-auto flex min-h-[100svh] flex-col justify-end px-6 pb-16 pt-28 md:pb-20">
+          <p className="mb-4 w-fit rounded-full border border-cream/30 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.2em] text-cream/90 backdrop-blur">
+            Diario de viajes
+          </p>
           <h1 className="font-display text-5xl font-bold leading-[1.05] text-cream md:text-7xl lg:text-[5.5rem] max-w-4xl">
             Cada viaje merece <span className="italic text-accent">ser contado</span>
           </h1>
@@ -445,12 +517,8 @@ function Index() {
             He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está
             aquí, porque si se sabe mirar, en todos los sitios hay cosas hermosas.
           </p>
-          <div className="mt-10 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:items-center">
-            <Button asChild size="lg" className="w-full text-base shadow-warm md:w-auto">
-              <Link to="/login" search={{ mode: "signup" }}>
-                Crear mi diario
-              </Link>
-            </Button>
+          <HomeSearch data={homeData} />
+          <div className="mt-6 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:items-center">
             <Button
               type="button"
               variant="outline"
@@ -479,7 +547,8 @@ function Index() {
                   setMediaButtonRipple((current) => current + 1);
                   if (welcomeType === "route" && homeMediaSettings?.welcome_route) {
                     const route = homeMediaSettings.welcome_route.trim();
-                    if (!isPublicWelcomeRoute(route, homeMediaSettings.welcome_route_format)) return;
+                    if (!isPublicWelcomeRoute(route, homeMediaSettings.welcome_route_format))
+                      return;
                     if (homeMediaSettings.welcome_route_format === "url") {
                       window.location.assign(route);
                     } else {
@@ -673,10 +742,7 @@ function Index() {
         </Dialog>
       )}
 
-      <section
-        id="mapamundi"
-        className="container mx-auto scroll-mt-0 px-6 pb-24 pt-8 md:pb-32 md:pt-10"
-      >
+      <main id="mapamundi" className="container mx-auto scroll-mt-0 px-6 pb-24 pt-10 md:pb-32">
         <div className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">
             Cuaderno digital de nuestros viajeros
@@ -685,104 +751,14 @@ function Index() {
             Todo lo vivido, en un solo lugar
           </h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Olvida las notas dispersas. Todos los viajes, las ciudades y experiencias para volver a
-            vivirlos y compartirlos cuando quieras.
+            {homeSettings.allTravelers
+              ? "Datos públicos de todos los viajeros."
+              : "Datos públicos del viajero seleccionado en Admin."}
           </p>
         </div>
-        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-6">
-          {[
-            {
-              icon: Globe2,
-              bg: bgMap,
-              title: "Países y mapas",
-              desc: "Visualiza dónde has estado y a dónde quieres ir.",
-              to: "/explore/countries" as const,
-            },
-            {
-              icon: Plane,
-              bg: bgTrips,
-              title: "Los viajes",
-              desc: "Todas tus aventuras, las que viviste y las que est\u00e1n a punto de llegar.",
-              to: "/explore/trips" as const,
-            },
-            {
-              icon: MapPin,
-              bg: bgCities,
-              title: "Las ciudades",
-              desc: "Fichas detalladas con los lugares y rutas a visitar.",
-              to: "/explore/cities" as const,
-            },
-            {
-              icon: Landmark,
-              bg: bgPlaces,
-              title: "Lugares imprescindibles",
-              desc: "Descubre los lugares que no deberías perderte.",
-              to: "/explore/essential-places" as const,
-            },
-            {
-              icon: Camera,
-              bg: bgGallery,
-              title: "Las imágenes",
-              desc: "Organiza miles de fotos por viaje, ciudad o categoría.",
-              to: "/explore/gallery" as const,
-            },
-            {
-              icon: Satellite,
-              bg: bgSatellite,
-              title: "Desde el satélite",
-              desc: "Tus próximos destinos vistos desde el espacio.",
-              to: "/world" as const,
-            },
-            {
-              icon: BookOpen,
-              bg: bgPassport,
-              title: "Pasaporte digital",
-              desc: "Accede a tu pasaporte de viajes.",
-              to: "/explore/countries" as const,
-              search: { view: "passport" } as any,
-            },
-            {
-              icon: MessageCircle,
-              bg: bgComments,
-              title: "Tus comentarios",
-              desc: "Deja tus comentarios en nuestra comunidad.",
-              to: "/comments" as const,
-            },
-            // { icon: Map, bg: bgRoutes, title: "Nuevas rutas", desc: "Planifica tu próxima escapada.", to: "/trip-generator" as const},
-          ].map((f, index) => (
-            <Link
-              key={f.title}
-              to={f.to}
-              search={(f as any).search}
-              className={`group relative overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm aspect-[16/9] lg:col-span-2 ${index === 3 ? "lg:col-start-2" : ""}`}
-            >
-              {/* Imagen de fondo que ocupa toda la tarjeta */}
-              <img
-                src={f.bg}
-                alt={f.title}
-                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
-              />
 
-              {/* overlay para contraste */}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/40 to-transparent" />
+        <HomeCounters data={homeData} />
 
-              {/* icono como badge */}
-              <div className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-primary group-hover:text-accent-foreground transition-colors z-10">
-                <f.icon className="h-5 w-5 drop-shadow-md" />
-              </div>
-
-              {/* contenido sobre la imagen (alineado abajo) */}
-              <div className="relative z-10 flex h-full flex-col justify-end p-6 text-cream">
-                <h3 className="font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                  {f.title}
-                </h3>
-                <p className="mt-2 max-w-[95%] text-sm leading-relaxed text-cream/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                  {f.desc}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
         {featuredItems.length > 0 && (
           <section className="mt-10">
             <h2 className="mb-5 text-center font-display text-2xl font-semibold text-foreground">
@@ -790,36 +766,547 @@ function Index() {
             </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {featuredItems.slice(0, 4).map((item, index) => {
-                const target = item.content_type === "city" ? "/explore/cities/$id" : item.content_type === "trip" ? "/explore/trips/$id" : item.content_type === "place" ? "/explore/essential-places" : item.content_type === "passport" ? "/explore/countries" : item.content_type === "profile" ? "/explore/profile" : null;
-                const targetProps = item.content_type === "city" || item.content_type === "trip" ? { params: { id: item.content_id } } : item.content_type === "place" ? { search: { placeId: item.content_id } } : item.content_type === "passport" ? { search: { view: "passport", profileId: item.content_id } } : item.content_type === "profile" ? { search: { userId: item.content_id } } : undefined;
-                const inner = item.isPost && item.url ? <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.name} className="h-full w-full scale-[1.02] object-cover" /> : item.content_type === "photo" && item.image ? <HeicImage src={item.image} alt={item.name} className="h-full w-full object-cover" loading="eager" /> : item.storagePath ? <HeicImage storagePath={item.storagePath} alt={item.name} className="h-full w-full object-cover" /> : item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-secondary text-4xl">✦</div>;
-                const card = <div className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}><div className={item.isPost ? "h-full w-full -translate-y-[13mm]" : "h-full w-full"}>{inner}</div><div className="absolute inset-x-0 bottom-0 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">{item.name}</div></div>;
-                return target ? <Link key={item.id} to={target as any} {...(targetProps as any)}>{card}</Link> : <div key={item.id}>{card}</div>;
+                const target =
+                  item.content_type === "city"
+                    ? "/explore/cities/$id"
+                    : item.content_type === "trip"
+                      ? "/explore/trips/$id"
+                      : item.content_type === "place"
+                        ? "/explore/essential-places"
+                        : item.content_type === "passport"
+                          ? "/explore/countries"
+                          : item.content_type === "profile"
+                            ? "/explore/profile"
+                            : null;
+                const targetProps =
+                  item.content_type === "city" || item.content_type === "trip"
+                    ? { params: { id: item.content_id } }
+                    : item.content_type === "place"
+                      ? { search: { placeId: item.content_id } }
+                      : item.content_type === "passport"
+                        ? { search: { view: "passport", profileId: item.content_id } }
+                        : item.content_type === "profile"
+                          ? { search: { userId: item.content_id } }
+                          : undefined;
+                const inner =
+                  item.isPost && item.url ? (
+                    <iframe
+                      src={`${item.url.replace(/\/$/, "")}/embed`}
+                      title={item.name}
+                      className="h-full w-full scale-[1.02] object-cover"
+                    />
+                  ) : item.content_type === "photo" && item.image ? (
+                    <HeicImage
+                      src={item.image}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                      loading="eager"
+                    />
+                  ) : item.storagePath ? (
+                    <HeicImage
+                      storagePath={item.storagePath}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : item.image ? (
+                    <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center bg-secondary text-4xl">
+                      ✦
+                    </div>
+                  );
+                const card = (
+                  <div
+                    className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft"
+                    style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}
+                  >
+                    <div
+                      className={
+                        item.isPost ? "h-full w-full -translate-y-[13mm]" : "h-full w-full"
+                      }
+                    >
+                      {inner}
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">
+                      {item.name}
+                    </div>
+                  </div>
+                );
+                return target ? (
+                  <Link key={item.id} to={target as any} {...(targetProps as any)}>
+                    {card}
+                  </Link>
+                ) : (
+                  <div key={item.id}>{card}</div>
+                );
               })}
             </div>
           </section>
         )}
-      </section>
 
-      <section className="border-t border-border bg-secondary/40">
-        <div className="container mx-auto flex flex-col items-center gap-6 px-6 py-20 text-center">
-          <h2 className="font-display text-3xl font-bold md:text-4xl max-w-xl">
-            Empieza tu próximo capítulo hoy
-          </h2>
-          <p className="max-w-lg text-muted-foreground">
-            Crea una cuenta gratuita y empieza a documentar tus viajes en menos de un minuto.
-          </p>
-          <Button asChild size="lg" className="shadow-warm">
-            <Link to="/login" search={{ mode: "signup" }}>
-              Crear mi diario
-            </Link>
-          </Button>
-        </div>
-      </section>
+        <HomeFavorites data={homeData} />
+        <HomeCountriesAndDay data={homeData} />
+      </main>
 
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
         Travesías · Diario de viajes y experiencias
       </footer>
+    </div>
+  );
+}
+
+type HomeData = Awaited<ReturnType<typeof fetchHomePageData>>;
+
+function HomeCounters({ data }: { data?: HomeData }) {
+  const counters = [
+    {
+      icon: Globe2,
+      label: "Países",
+      value: data?.counters.countries,
+      to: "/explore/countries",
+      search: { view: "map" },
+    },
+    {
+      icon: Plane,
+      label: "Viajes",
+      value: data?.counters.trips,
+      to: "/explore/trips",
+      search: undefined,
+    },
+    {
+      icon: MapPin,
+      label: "Ciudades",
+      value: data?.counters.cities,
+      to: "/explore/cities",
+      search: undefined,
+    },
+    {
+      icon: Landmark,
+      label: "Lugares",
+      value: data?.counters.places,
+      to: "/explore/essential-places",
+      search: undefined,
+    },
+  ] as const;
+  return (
+    <section
+      aria-label="Mi mundo en cifras"
+      className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4"
+    >
+      {counters.map(({ icon: Icon, label, value, to, search }) => (
+        <Link
+          key={label}
+          to={to as never}
+          search={search as never}
+          className="group rounded-2xl border border-border bg-card p-5 text-center shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
+        >
+          <Icon className="mx-auto h-5 w-5 text-primary" />
+          <span className="mt-2 block font-display text-3xl font-bold tabular-nums">
+            {value == null ? "—" : value.toLocaleString("es-ES")}
+          </span>
+          <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground">
+            {label}
+            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+function HomeSearch({ data }: { data?: HomeData }) {
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<"all" | "place" | "restaurant" | "hotel">("all");
+  const [essentialOnly, setEssentialOnly] = useState(false);
+  const [withPhotoOnly, setWithPhotoOnly] = useState(false);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("es");
+    if (!data || q.length < 2) return [];
+    const idx = data.searchIndex;
+    const matches = (row: any) =>
+      [row.name, row.country, idx.cityNameById.get(row.city_id), ...(row.countries ?? [])]
+        .filter(Boolean)
+        .some((value: string) => value.toLocaleLowerCase("es").includes(q));
+    const essential = (row: any) =>
+      !essentialOnly ||
+      (row.relevance === "imprescindible" && (row.rating == null || Number(row.rating) === 5));
+    const withPhoto = (row: any) =>
+      !withPhotoOnly || Boolean(row.cover_url) || idx.photoSiteIds.has(row.id);
+
+    const site = (kind: string, label: string, rows: any[]) =>
+      rows
+        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .map((r) => ({
+          key: `${kind}:${r.id}`,
+          label,
+          name: r.name,
+          detail: idx.cityNameById.get(r.city_id) ?? "",
+          to:
+            kind === "place"
+              ? "/explore/essential-places"
+              : r.city_id
+                ? "/explore/cities/$id"
+                : "/explore/cities",
+          params: kind !== "place" && r.city_id ? { id: r.city_id } : undefined,
+          search: kind === "place" ? { placeId: r.id, cityId: r.city_id } : { placeId: undefined },
+        }));
+
+    const out: any[] = [];
+    if (type === "all") {
+      out.push(...tripsResults(idx.trips), ...cityResults(idx.cities));
+    }
+    if (type === "all" || type === "place") out.push(...site("place", "Lugar", idx.places));
+    if (type === "all" || type === "restaurant")
+      out.push(...site("restaurant", "Restaurante", idx.restaurants));
+    if (type === "all" || type === "hotel") out.push(...site("hotel", "Hotel", idx.hotels));
+    return out.slice(0, 8);
+
+    function tripsResults(rows: any[]) {
+      return rows
+        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .map((r) => ({
+          key: `trip:${r.id}`,
+          label: "Viaje",
+          name: r.name,
+          detail: (r.countries ?? []).join(", "),
+          to: "/explore/trips/$id",
+          params: { id: r.id },
+          search: undefined,
+        }));
+    }
+    function cityResults(rows: any[]) {
+      return rows
+        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .map((r) => ({
+          key: `city:${r.id}`,
+          label: "Ciudad",
+          name: r.name,
+          detail: r.country ?? "",
+          to: "/explore/cities/$id",
+          params: { id: r.id },
+          search: { placeId: undefined },
+        }));
+    }
+  }, [data, query, type, essentialOnly, withPhotoOnly]);
+
+  const inputClass =
+    "rounded-full border border-cream/40 bg-ink/35 px-4 py-2 text-sm text-cream placeholder:text-cream/60 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream/70";
+  return (
+    <div className="mt-8 max-w-2xl">
+      <label className="sr-only" htmlFor="home-search">
+        Buscar en Travesías
+      </label>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-cream/70" />
+        <input
+          id="home-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Busca una ciudad, un lugar, un restaurante…"
+          className={`${inputClass} w-full py-3 pl-12 pr-4 text-base`}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="home-search-type">
+          Tipo
+        </label>
+        <select
+          id="home-search-type"
+          value={type}
+          onChange={(event) => setType(event.target.value as typeof type)}
+          className={inputClass}
+        >
+          <option value="all">Todo</option>
+          <option value="place">Lugares</option>
+          <option value="restaurant">Restaurantes</option>
+          <option value="hotel">Hoteles</option>
+        </select>
+        <label className={`${inputClass} inline-flex cursor-pointer items-center gap-2`}>
+          <input
+            type="checkbox"
+            checked={essentialOnly}
+            onChange={(e) => setEssentialOnly(e.target.checked)}
+          />
+          Imprescindibles
+        </label>
+        <label className={`${inputClass} inline-flex cursor-pointer items-center gap-2`}>
+          <input
+            type="checkbox"
+            checked={withPhotoOnly}
+            onChange={(e) => setWithPhotoOnly(e.target.checked)}
+          />
+          Con foto
+        </label>
+      </div>
+      {query.trim().length >= 2 && (
+        <ul className="mt-3 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-warm">
+          {results.length === 0 ? (
+            <li className="px-4 py-3 text-sm text-muted-foreground">
+              {data ? "Sin resultados públicos para esa búsqueda." : "Cargando datos públicos…"}
+            </li>
+          ) : (
+            results.map((result: any) => (
+              <li key={result.key}>
+                <Link
+                  to={result.to as never}
+                  params={result.params as never}
+                  search={result.search as never}
+                  className="flex items-baseline gap-3 px-4 py-3 text-sm transition hover:bg-secondary"
+                >
+                  <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-primary">
+                    {result.label}
+                  </span>
+                  <span className="min-w-0 truncate font-medium">{result.name}</span>
+                  {result.detail && (
+                    <span className="truncate text-muted-foreground">{result.detail}</span>
+                  )}
+                </Link>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function FavoriteCard({
+  title,
+  icon: Icon,
+  rows,
+  render,
+}: {
+  title: string;
+  icon: typeof Star;
+  rows: any[];
+  render: (row: any) => React.ReactNode;
+}) {
+  if (!rows.length) return null;
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+      <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <Icon className="h-5 w-5 text-primary" /> {title}
+      </h3>
+      <ol className="mt-3 space-y-1.5 text-sm">
+        {rows.map((row, index) => (
+          <li key={row.id} className="flex min-w-0 items-baseline gap-2">
+            <span className="w-5 shrink-0 text-right tabular-nums text-muted-foreground">
+              {index + 1}.
+            </span>
+            {render(row)}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function HomeFavorites({ data }: { data?: HomeData }) {
+  if (!data) return null;
+  const fav = data.favorites;
+  const cityName = (row: any) => data.searchIndex.cityNameById.get(row.city_id);
+  const siteLink = (row: any, kind: "place" | "restaurant" | "hotel") =>
+    kind === "place" ? (
+      <Link
+        to="/explore/essential-places"
+        search={{ placeId: row.id, cityId: row.city_id }}
+        className="min-w-0 truncate hover:text-primary"
+      >
+        {row.name}
+        {cityName(row) && <span className="text-muted-foreground"> · {cityName(row)}</span>}
+      </Link>
+    ) : row.city_id ? (
+      <Link
+        to="/explore/cities/$id"
+        params={{ id: row.city_id }}
+        search={{ placeId: undefined }}
+        className="min-w-0 truncate hover:text-primary"
+      >
+        {row.name}
+        {cityName(row) && <span className="text-muted-foreground"> · {cityName(row)}</span>}
+      </Link>
+    ) : (
+      <span className="min-w-0 truncate">{row.name}</span>
+    );
+  return (
+    <section className="mt-14" aria-label="Favoritos">
+      <h2 className="text-center font-display text-3xl font-bold">Favoritos</h2>
+      <p className="mt-2 text-center text-sm text-muted-foreground">
+        Primeros de cada lista de Profile, con su mismo criterio.
+      </p>
+      <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <FavoriteCard
+          title="Viajes favoritos"
+          icon={Plane}
+          rows={fav.trips}
+          render={(t) => (
+            <Link
+              to="/explore/trips/$id"
+              params={{ id: t.id }}
+              className="min-w-0 truncate hover:text-primary"
+            >
+              {t.name}
+              {t.countries?.[0] && (
+                <span className="text-muted-foreground"> · {t.countries[0]}</span>
+              )}
+            </Link>
+          )}
+        />
+        <FavoriteCard
+          title="Ciudades favoritas"
+          icon={MapPin}
+          rows={fav.cities}
+          render={(c) => (
+            <Link
+              to="/explore/cities/$id"
+              params={{ id: c.id }}
+              search={{ placeId: undefined }}
+              className="min-w-0 truncate hover:text-primary"
+            >
+              {c.name}
+              {c.country && <span className="text-muted-foreground"> · {c.country}</span>}
+            </Link>
+          )}
+        />
+        <FavoriteCard
+          title="Lugares favoritos"
+          icon={Landmark}
+          rows={fav.places}
+          render={(r) => siteLink(r, "place")}
+        />
+        <FavoriteCard
+          title="Restaurantes favoritos"
+          icon={UtensilsCrossed}
+          rows={fav.restaurants}
+          render={(r) => siteLink(r, "restaurant")}
+        />
+        <FavoriteCard
+          title="Hoteles favoritos"
+          icon={BedDouble}
+          rows={fav.hotels}
+          render={(r) => siteLink(r, "hotel")}
+        />
+      </div>
+    </section>
+  );
+}
+
+function HomeCountriesAndDay({ data }: { data?: HomeData }) {
+  if (!data) return null;
+  return (
+    <div className="mt-14 grid gap-5 lg:grid-cols-2">
+      <section
+        className="rounded-2xl border border-border bg-card p-6 shadow-soft"
+        aria-label="Índice por país"
+      >
+        <h2 className="flex items-center gap-2 font-display text-2xl font-bold">
+          <Globe2 className="h-6 w-6 text-primary" /> Países visitados
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {data.counters.countries.toLocaleString("es-ES")} países en el diario.{" "}
+          <Link
+            to="/explore/countries"
+            search={{ view: "map" } as never}
+            className="font-medium text-primary hover:underline"
+          >
+            Ver el mapamundi
+          </Link>
+        </p>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {data.countries.map(({ country, cities }) => (
+            <li key={country}>
+              <Link
+                to="/explore/countries/$country"
+                params={{ country }}
+                search={{ view: "map" } as never}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-sm transition hover:bg-secondary"
+              >
+                {country}
+                <span className="tabular-nums text-muted-foreground">{cities}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {data.collections.length > 0 && (
+          <>
+            <h3 className="mt-6 font-display text-lg font-semibold">Colecciones</h3>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {data.collections.map(({ name, count }) => (
+                <li key={name} className="rounded-full bg-secondary px-3 py-1.5 text-sm">
+                  {name} <span className="tabular-nums text-muted-foreground">· {count}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <div className="space-y-5">
+        {data.oneDay && (
+          <section
+            className="rounded-2xl border border-border bg-card p-6 shadow-soft"
+            aria-label="Si solo tienes un día"
+          >
+            <h2 className="font-display text-2xl font-bold">
+              Si solo tienes un día en {data.oneDay.city.name}
+            </h2>
+            <ol className="mt-4 space-y-2 text-sm">
+              {data.oneDay.places.map((place: any, index: number) => (
+                <li key={place.id} className="flex items-baseline gap-3">
+                  <span className="flex h-6 w-6 shrink-0 translate-y-1 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    {index + 1}
+                  </span>
+                  <Link
+                    to="/explore/essential-places"
+                    search={{ placeId: place.id, cityId: place.city_id }}
+                    className="font-medium hover:text-primary"
+                  >
+                    {place.name}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <Link
+              to="/explore/cities/$id"
+              params={{ id: data.oneDay.city.id }}
+              search={{ placeId: undefined }}
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              Ver {data.oneDay.city.name} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </section>
+        )}
+        {data.onThisDay.length > 0 && (
+          <section
+            className="rounded-2xl border border-border bg-card p-6 shadow-soft"
+            aria-label="Tal día como hoy"
+          >
+            <h2 className="font-display text-2xl font-bold">Tal día como hoy</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {data.onThisDay.map((trip: any) => (
+                <li key={trip.id}>
+                  <Link
+                    to="/explore/trips/$id"
+                    params={{ id: trip.id }}
+                    className="font-medium hover:text-primary"
+                  >
+                    {trip.name}
+                  </Link>{" "}
+                  <span className="text-muted-foreground">
+                    ·{" "}
+                    {new Date(trip.start_date).toLocaleDateString("es-ES", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
