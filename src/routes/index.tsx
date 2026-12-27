@@ -850,11 +850,13 @@ function FavoriteCard({
   icon: Icon,
   rows,
   render,
+  emptyText = "Sin favoritos públicos todavía.",
 }: {
   title: string;
   icon: typeof Star;
   rows: any[];
   render: (row: any) => React.ReactNode;
+  emptyText?: string;
 }) {
   return (
     <section className="w-full min-w-0 rounded-3xl border border-border bg-card p-5 shadow-soft">
@@ -862,7 +864,7 @@ function FavoriteCard({
         <Icon className="h-5 w-5 text-primary" /> {title}
       </h3>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">Sin favoritos públicos todavía.</p>
+        <p className="mt-3 text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <ol className="mt-3 space-y-1.5 text-sm">
           {rows.map((row, index) => (
@@ -946,6 +948,23 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
           <FavoriteCard title="Lugares favoritos" icon={Landmark} rows={fav?.places ?? []} render={(r) => siteLink(r, "place")} />
           <FavoriteCard title="Restaurantes favoritos" icon={UtensilsCrossed} rows={fav?.restaurants ?? []} render={(r) => siteLink(r, "restaurant")} />
           <FavoriteCard title="Hoteles favoritos" icon={BedDouble} rows={fav?.hotels ?? []} render={(r) => siteLink(r, "hotel")} />
+          <FavoriteCard
+            title="Países más visitados"
+            icon={Plane}
+            rows={(data?.mostVisitedCountries ?? []).map((c) => ({ id: c.country, ...c }))}
+            emptyText="Sin países visitados todavía."
+            render={(c) => (
+              <Link
+                to="/explore/countries/$country"
+                params={{ country: c.country }}
+                search={{ view: "table", countryTab: "cities" }}
+                className="min-w-0 truncate hover:text-primary"
+              >
+                {c.country}
+                <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "vez" : "veces"}</span>
+              </Link>
+            )}
+          />
         </div>
       )}
     </section>

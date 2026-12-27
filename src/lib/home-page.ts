@@ -175,6 +175,13 @@ export interface HomePageData {
     travellingKm: number;
   };
   favorites: HomeFavoriteLists;
+  /**
+   * Países más visitados, mismo criterio que Profile («Países más
+   * visitados»): por cada viaje público se suma `veces_visitado`
+   * (o 1 si no consta) a cada país del viaje. Respeta el parámetro
+   * todos/un viajero porque los viajes ya vienen filtrados.
+   */
+  mostVisitedCountries: Array<{ country: string; times: number }>;
   /** Ciudades favoritas/destacadas con foto para tarjetas. */
   featuredCities: any[];
   countries: Array<{ country: string; cities: number }>;
@@ -323,6 +330,21 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     restaurants: restaurants.filter(isEssentialFiveStars).slice(0, 5),
     hotels: hotels.filter(isEssentialFiveStars).slice(0, 5),
   };
+
+  const visitsByCountry = new Map<string, number>();
+  for (const trip of trips) {
+    for (const country of Array.isArray(trip.countries) ? trip.countries : []) {
+      if (!country) continue;
+      visitsByCountry.set(
+        country,
+        (visitsByCountry.get(country) ?? 0) + (Number(trip.veces_visitado ?? 0) || 1),
+      );
+    }
+  }
+  const mostVisitedCountries = [...visitsByCountry.entries()]
+    .map(([country, times]) => ({ country, times }))
+    .sort((a, b) => b.times - a.times || a.country.localeCompare(b.country, "es"))
+    .slice(0, 5);
 
   const featuredCities = [...favorites.cities]
     .sort(
@@ -531,6 +553,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     counters,
     totals,
     favorites,
+    mostVisitedCountries,
     featuredCities,
     countries,
     searchIndex: { trips, cities, places, restaurants, hotels, photoSiteIds, cityNameById },
