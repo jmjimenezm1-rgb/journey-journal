@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { cityDaysMap, movementTotals, norm } from "@/lib/profile-stats";
 
 /**
  * Parámetros de la portada pública, configurados en Admin (privado) y
@@ -158,6 +159,21 @@ export interface HomeFavoriteLists {
 export interface HomePageData {
   counters: { countries: number; trips: number; cities: number; places: number };
   totals: { photos: number; kmAvion: number; cityDays: number };
+  /**
+   * Estadísticas de Profile en modo público (mismo cálculo que
+   * `explore.profile.tsx` + `ProfileDashboard`): vueltas al mundo sobre
+   * 40.000 km, días visitando sin la ciudad de residencia y días a bordo
+   * según km por transporte. Respeta el parámetro todos/un viajero.
+   */
+  profileStats: {
+    worldRounds: number;
+    totalKm: number;
+    walkingWorldRounds: number;
+    walkingKm: number;
+    visitingDays: number;
+    travellingDays: number;
+    travellingKm: number;
+  };
   favorites: HomeFavoriteLists;
   /** Ciudades favoritas/destacadas con foto para tarjetas. */
   featuredCities: any[];
@@ -173,6 +189,8 @@ export interface HomePageData {
   };
   /** Ciudades con más lugares imprescindibles, para «Si solo tienes un día». */
   oneDayOptions: Array<{ city: any; places: any[] }>;
+  /** Todas las ciudades con lugares imprescindibles, para el buscador de un día. */
+  oneDayAll: Array<{ city: any; places: any[] }>;
   collections: Array<{ name: string; count: number; samples: string[] }>;
   rankings: Array<{ title: string; items: Array<{ label: string; detail: string }> }>;
   onThisDay: any[];
@@ -196,6 +214,42 @@ const isEssentialFiveStars = (row: any) => isEssential(row) && Number(row.rating
  * Cada tabla se pide de forma independiente: si una falla, las demás
  * secciones siguen mostrando sus datos.
  */
+const PROFILE_KM_FIELDS = [
+  "km_tren",
+  "km_autobus",
+  "km_coche",
+  "km_metro",
+  "km_barco",
+  "km_andando",
+  "km_bicicleta",
+] as const;
+
+/** Perfiles para las cifras de Profile, como en `explore.profile.tsx`. */
+async function fetchProfilesForStats(userId: string | null) {
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    let query = (supabase.from("profiles") as any)
+      .select(
+        [
+          "id",
+          "birth_date",
+          "birth_city",
+          "residence_city",
+          "residence_country",
+          "residence_records",
+          ...PROFILE_KM_FIELDS,
+        ].join(","),
+      )
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (userId) query = query.eq("id", userId);
+    const { data, error } = await query;
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 export async function fetchHomePageData(userId: string | null): Promise<HomePageData> {
   const specs: Array<[string, Promise<any[]>]> = [
     ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url", userId)],
@@ -204,6 +258,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
     ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
     ["fotos", fetchAllPublicRows("photos", "id,site_id,city_id,trip_id,storage_path,is_cover,is_favorite,created_at", userId)],
+    ["perfiles", fetchProfilesForStats(userId)],
   ];
   const settled = await Promise.allSettled(specs.map(([, promise]) => promise));
   const failures: string[] = [];
@@ -212,7 +267,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     failures.push(specs[index][0]);
     return [] as any[];
   });
-  const [cities, trips, places, restaurants, hotels, photos] = rows;
+  const [cities, trips, places, restaurants, hotels, photos, profiles] = rows;
 
   const cityNameById = new Map(cities.map((c: any) => [c.id, c.name]));
   const photoSiteIds = new Set(photos.map((p: any) => p.site_id).filter(Boolean) as string[]);
@@ -293,6 +348,81 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     .sort((a, b) => b.places.length - a.places.length)
     .slice(0, 6)
     .map((option) => ({ ...option, city: withImage(option.city, photoByCity) }));
+
+  const oneDayAll = [...essentialByCity.entries()]
+    .map(([cityId, cityPlaces]) => ({
+      city: cities.find((c: any) => c.id === cityId),
+      places: [...cityPlaces]
+        .sort(
+          (a: any, b: any) =>
+            Number(b.google_rating ?? 0) - Number(a.google_rating ?? 0) ||
+            String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
+        )
+        .slice(0, 8),
+    }))
+    .filter((option) => option.city)
+    .sort((a, b) => String(a.city.name ?? "").localeCompare(String(b.city.name ?? ""), "es"))
+    .map((option) => ({ ...option, city: withImage(option.city, photoByCity) }));
+
+  // Cifras de Profile (modo público): mismo cálculo que explore.profile.tsx.
+  let visitingDays = 0;
+  try {
+    const publicTripIds = new Set(trips.map((t: any) => t.id));
+    const tripCityIds = new Set<string>();
+    if (publicTripIds.size) {
+      for (let offset = 0; ; offset += PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from("trip_cities")
+          .select("city_id,trip_id")
+          .in("trip_id", [...publicTripIds])
+          .range(offset, offset + PAGE_SIZE - 1);
+        if (error) throw error;
+        for (const link of data ?? []) tripCityIds.add(link.city_id);
+        if (!data || data.length < PAGE_SIZE) break;
+      }
+    }
+    const citiesInTrips = cities.filter((c: any) => tripCityIds.has(c.id));
+    visitingDays = profiles.reduce((sum: number, profile: any) => {
+      const userCities = citiesInTrips.filter((c: any) => c.user_id === profile.id);
+      if (!userCities.length) return sum;
+      const daysByCity = cityDaysMap(userCities, profile);
+      const total = userCities.reduce(
+        (acc: number, c: any) => acc + (daysByCity.get(c.id) ?? 0),
+        0,
+      );
+      const residenceCity = profile.residence_city || profile.birth_city;
+      const residenceCountry = profile.residence_country;
+      const residence = userCities.reduce((acc: number, c: any) => {
+        const sameCity = residenceCity && norm(c.name) === norm(residenceCity);
+        const sameCountry = !residenceCountry || norm(c.country) === norm(residenceCountry);
+        return sameCity && sameCountry ? acc + (daysByCity.get(c.id) ?? 0) : acc;
+      }, 0);
+      return sum + Math.max(0, total - residence);
+    }, 0);
+  } catch {
+    failures.push("días visitando");
+  }
+  const transports = [
+    { key: "avion", km: totals.kmAvion },
+    ...PROFILE_KM_FIELDS.map((field) => ({
+      key: field.replace(/^km_/, ""),
+      km: profiles.reduce(
+        (sum: number, profile: any) => sum + Math.max(0, Number(profile[field] ?? 0) || 0),
+        0,
+      ),
+    })),
+  ].filter((t) => t.km > 0);
+  const movement = movementTotals(transports);
+  const totalKm = transports.reduce((sum, t) => sum + t.km, 0);
+  const profileStats = {
+    worldRounds: totalKm / 40000,
+    totalKm,
+    walkingWorldRounds: movement.walkingKm / 40000,
+    walkingKm: movement.walkingKm,
+    visitingDays,
+    travellingDays: movement.travelling,
+    travellingKm: movement.travellingKm,
+  };
 
   const collectionMap = new Map<string, { count: number; samples: string[] }>();
   for (const place of places) {
@@ -380,6 +510,8 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     countries,
     searchIndex: { trips, cities, places, restaurants, hotels, photoSiteIds, cityNameById },
     oneDayOptions,
+    oneDayAll,
+    profileStats,
     collections,
     rankings,
     onThisDay,

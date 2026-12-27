@@ -143,6 +143,16 @@ export function SiteHeader({
           </DropdownMenu>
 
           <Link
+            to="/comments"
+            search={{ cityId: undefined, tripId: undefined } as never}
+            className={`${triggerClass} px-3`}
+            aria-label="Comentarios"
+            title="Comentarios"
+          >
+            <MessageCircle className="h-4 w-4" />
+          </Link>
+
+          <Link
             to="/"
             className="ml-auto flex items-center gap-2 text-cream"
             aria-label="Travesías, página de inicio"

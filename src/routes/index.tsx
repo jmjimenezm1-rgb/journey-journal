@@ -12,13 +12,20 @@ import {
   ArrowRight,
   Trophy,
   Layers,
+  Footprints,
+  Bus,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
+import bgTrips from "@/assets/viajes.jpg";
+import bgCities from "@/assets/ciudades.jpg";
+import bgMap from "@/assets/paises.jpg";
+import bgPlaces from "@/assets/lugares.jpg";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { OriginalHomePage } from "@/components/home/OriginalHomePage";
+import { WelcomeGuideButtons } from "@/components/home/WelcomeGuideButtons";
 import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
@@ -157,11 +164,12 @@ function NewHomePage() {
             He viajado lo suficiente para saber que uno de los lugares más bonitos del mundo está
             aquí, porque si se sabe mirar, en todos los sitios hay cosas hermosas.
           </p>
+          <WelcomeGuideButtons />
           <HomeSearch data={homeData} />
         </div>
       </section>
 
-      <main className="container mx-auto px-6 pb-24 pt-12 md:pb-32">
+      <main className="container mx-auto w-full px-3 pb-24 pt-12 sm:px-6 md:pb-32">
         <div className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-medium uppercase tracking-[0.25em] text-primary">
             Cuaderno digital de nuestros viajeros
@@ -389,27 +397,36 @@ function CardImage({ row, alt, className }: { row: any; alt: string; className: 
 
 function HomeCounters({ data, loading }: { data?: HomeData; loading: boolean }) {
   const counters = [
-    { icon: Globe2, label: "Países", value: data?.counters.countries, to: "/explore/countries", search: { view: "map" } },
-    { icon: Plane, label: "Viajes", value: data?.counters.trips, to: "/explore/trips", search: undefined },
-    { icon: MapPin, label: "Ciudades", value: data?.counters.cities, to: "/explore/cities", search: undefined },
-    { icon: Landmark, label: "Lugares", value: data?.counters.places, to: "/explore/essential-places", search: undefined },
+    { icon: Globe2, label: "Países", value: data?.counters.countries, to: "/explore/countries", search: { view: "map" }, bg: bgMap },
+    { icon: Plane, label: "Viajes", value: data?.counters.trips, to: "/explore/trips", search: undefined, bg: bgTrips },
+    { icon: MapPin, label: "Ciudades", value: data?.counters.cities, to: "/explore/cities", search: undefined, bg: bgCities },
+    { icon: Landmark, label: "Lugares", value: data?.counters.places, to: "/explore/essential-places", search: undefined, bg: bgPlaces },
   ] as const;
   return (
-    <section aria-label="Mi mundo en cifras" className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
-      {counters.map(({ icon: Icon, label, value, to, search }) => (
+    <section aria-label="Todo lo vivido en cifras" className="mx-auto mt-10 grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
+      {counters.map(({ icon: Icon, label, value, to, search, bg }) => (
         <Link
           key={label}
           to={to as never}
           search={search as never}
-          className="group rounded-2xl border border-border bg-card p-5 text-center shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
+          className="group relative overflow-hidden rounded-2xl border border-border p-5 text-center text-cream shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
         >
-          <Icon className="mx-auto h-5 w-5 text-primary" />
-          <span className="mt-2 block font-display text-3xl font-bold tabular-nums">
-            {loading || value == null ? "…" : value.toLocaleString("es-ES")}
-          </span>
-          <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground">
-            {label}
-            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          <img
+            src={bg}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+          />
+          <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/45 to-ink/25" />
+          <span className="relative z-10 block">
+            <Icon className="mx-auto h-5 w-5 text-cream drop-shadow-md" />
+            <span className="mt-2 block font-display text-3xl font-bold tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+              {loading || value == null ? "…" : value.toLocaleString("es-ES")}
+            </span>
+            <span className="mt-1 flex items-center justify-center gap-1 text-sm text-cream/90">
+              {label}
+              <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+            </span>
           </span>
         </Link>
       ))}
@@ -463,11 +480,7 @@ function HomeFeatured({
 }) {
   return (
     <section className="mt-16" aria-label="Destacados">
-      <SectionHeading
-        eyebrow="Seleccionado en Admin"
-        title="Viaje destacado"
-        text="Los contenidos elegidos para la portada, tal como están seleccionados en Admin."
-      />
+      <SectionHeading eyebrow="Destacados" title="Viaje destacado" />
       {loading || dataLoading ? (
         <SectionSkeleton label="Cargando destacados" />
       ) : error ? (
@@ -478,7 +491,7 @@ function HomeFeatured({
           </Button>
         </div>
       ) : items.length === 0 && !fallbackTrip ? (
-        <SectionEmpty text="Todavía no hay contenidos destacados seleccionados en Admin." />
+        <SectionEmpty text="Todavía no hay contenidos destacados." />
       ) : items.length === 0 && fallbackTrip ? (
         <Link
           to="/explore/trips/$id"
@@ -583,18 +596,66 @@ function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary via-card to-accent/30 p-6 shadow-soft lg:col-span-2">
             <Globe2 className="absolute -right-8 -top-8 h-48 w-48 text-primary/10" aria-hidden="true" />
-            <div className="relative grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="relative grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
+              {[
+                {
+                  icon: Globe2,
+                  label: "vueltas al mundo",
+                  value: data.profileStats.worldRounds.toLocaleString("es-ES", {
+                    maximumFractionDigits: 2,
+                  }),
+                  detail: `${Math.round(data.profileStats.totalKm).toLocaleString("es-ES")} km recorridos`,
+                },
+                {
+                  icon: Footprints,
+                  label: "vueltas al mundo andando",
+                  value: data.profileStats.walkingWorldRounds.toLocaleString("es-ES", {
+                    maximumFractionDigits: 2,
+                  }),
+                  detail: `${Math.round(data.profileStats.walkingKm).toLocaleString("es-ES")} km andando`,
+                },
+                {
+                  icon: Landmark,
+                  label: "días visitando",
+                  value: Math.round(data.profileStats.visitingDays).toLocaleString("es-ES"),
+                  detail: `(${(data.profileStats.visitingDays / 365.25).toLocaleString("es-ES", { maximumFractionDigits: 2 })} años)`,
+                },
+                {
+                  icon: Bus,
+                  label: "días a bordo",
+                  value: data.profileStats.travellingDays.toLocaleString("es-ES", {
+                    maximumFractionDigits: 1,
+                  }),
+                  detail: `${Math.round(data.profileStats.travellingKm).toLocaleString("es-ES")} km`,
+                },
+              ].map(({ icon: Icon, label, value, detail }) => (
+                <div
+                  key={label}
+                  className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-card/80 p-4 backdrop-blur"
+                >
+                  <Icon className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block font-display text-2xl font-bold tabular-nums">
+                      {value}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">{label}</span>
+                    <span className="block text-xs text-muted-foreground">{detail}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="relative mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
                 { label: "Países", value: data.counters.countries },
                 { label: "Fotos públicas", value: data.totals.photos },
                 { label: "Km en avión", value: Math.round(data.totals.kmAvion) },
                 { label: "Días en ciudades", value: Math.round(data.totals.cityDays) },
               ].map(({ label, value }) => (
-                <div key={label} className="rounded-2xl bg-card/80 p-4 text-center backdrop-blur">
-                  <span className="block font-display text-2xl font-bold tabular-nums">
+                <div key={label} className="rounded-2xl bg-card/60 p-3 text-center backdrop-blur">
+                  <span className="block font-display text-xl font-bold tabular-nums">
                     {value.toLocaleString("es-ES")}
                   </span>
-                  <span className="text-sm text-muted-foreground">{label}</span>
+                  <span className="text-xs text-muted-foreground">{label}</span>
                 </div>
               ))}
             </div>
@@ -636,8 +697,21 @@ function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
 
 function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
   const options = data?.oneDayOptions ?? [];
+  const allOptions = data?.oneDayAll ?? options;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = options.find((o) => o.city.id === selectedId) ?? options[0];
+  const [cityQuery, setCityQuery] = useState("");
+  const selected = allOptions.find((o) => o.city.id === selectedId) ?? options[0];
+  const cityMatches = useMemo(() => {
+    const q = cityQuery.trim().toLocaleLowerCase("es");
+    if (q.length < 2) return [];
+    return allOptions
+      .filter(
+        (o) =>
+          String(o.city.name ?? "").toLocaleLowerCase("es").includes(q) ||
+          String(o.city.country ?? "").toLocaleLowerCase("es").includes(q),
+      )
+      .slice(0, 8);
+  }, [allOptions, cityQuery]);
   return (
     <section className="mt-16" aria-label="Si solo tienes un día">
       <SectionHeading
@@ -651,7 +725,51 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
         <SectionEmpty text="Todavía no hay ciudades con lugares imprescindibles para montar la ruta." />
       ) : (
         <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
-          <div className="flex flex-wrap gap-2 border-b border-border p-4">
+          <div className="border-b border-border p-4">
+            <label className="sr-only" htmlFor="one-day-city-search">
+              Buscar otra ciudad
+            </label>
+            <div className="relative max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="one-day-city-search"
+                value={cityQuery}
+                onChange={(event) => setCityQuery(event.target.value)}
+                placeholder="Busca cualquier otra ciudad…"
+                className="w-full rounded-full border border-input bg-background py-2 pl-9 pr-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              />
+            </div>
+            {cityQuery.trim().length >= 2 && (
+              <ul className="mt-2 max-w-md overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-soft">
+                {cityMatches.length === 0 ? (
+                  <li className="px-4 py-3 text-sm text-muted-foreground">
+                    Sin ciudades con lugares imprescindibles para esa búsqueda.
+                  </li>
+                ) : (
+                  cityMatches.map((option) => (
+                    <li key={option.city.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(option.city.id);
+                          setCityQuery("");
+                        }}
+                        className="flex w-full items-baseline gap-2 px-4 py-2.5 text-left text-sm transition hover:bg-secondary"
+                      >
+                        <span className="font-medium">{option.city.name}</span>
+                        {option.city.country && (
+                          <span className="text-muted-foreground">{option.city.country}</span>
+                        )}
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          {option.places.length} lugares
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
             {options.map((option) => (
               <button
                 key={option.city.id}
@@ -666,6 +784,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                 {option.city.name}
               </button>
             ))}
+            </div>
           </div>
           <div className="grid md:grid-cols-5">
             <CardImage row={selected.city} alt={selected.city.name} className="h-56 w-full object-cover md:col-span-2 md:h-full" />
@@ -721,7 +840,7 @@ function FavoriteCard({
   render: (row: any) => React.ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
+    <section className="w-full min-w-0 rounded-3xl border border-border bg-card p-5 shadow-soft">
       <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
         <Icon className="h-5 w-5 text-primary" /> {title}
       </h3>
@@ -772,14 +891,14 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
   return (
     <section className="mt-16" aria-label="Favoritos">
       <SectionHeading
-        eyebrow="De Profile"
+        eyebrow="En esta web"
         title="Favoritos"
-        text="Los primeros de cada lista de favoritos, con el mismo criterio de Profile."
+        text="Los primeros de cada lista de favoritos."
       />
       {loading ? (
         <SectionSkeleton label="Cargando favoritos" />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           <FavoriteCard
             title="Viajes favoritos"
             icon={Plane}
@@ -827,9 +946,9 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
       ) : (
         <>
           {data.rankings.length > 0 && (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {data.rankings.map((ranking) => (
-                <section key={ranking.title} className="rounded-3xl border border-border bg-card p-5 shadow-soft">
+                <section key={ranking.title} className="w-full min-w-0 rounded-3xl border border-border bg-card p-5 shadow-soft">
                   <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                     <Trophy className="h-5 w-5 text-primary" /> {ranking.title}
                   </h3>
@@ -851,9 +970,9 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
             </div>
           )}
           {data.collections.length > 0 && (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-5 grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {data.collections.map((collection) => (
-                <section key={collection.name} className="rounded-3xl border border-border bg-secondary/50 p-5">
+                <section key={collection.name} className="w-full min-w-0 rounded-3xl border border-border bg-secondary/50 p-5">
                   <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                     <Layers className="h-5 w-5 text-primary" /> {collection.name}
                   </h3>
@@ -884,7 +1003,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
       {loading ? (
         <SectionSkeleton label="Cargando tal día como hoy" />
       ) : trips.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {trips.map((trip: any) => (
             <Link
               key={trip.id}
@@ -901,7 +1020,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
           ))}
         </div>
       ) : nearest ? (
-        <div className="grid overflow-hidden rounded-3xl border border-border bg-card shadow-soft md:grid-cols-5">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-border bg-card shadow-soft md:grid-cols-5">
           <CardImage row={nearest} alt={nearest.name} className="h-52 w-full object-cover md:col-span-2 md:h-full" />
           <div className="p-6 md:col-span-3">
             <p className="text-muted-foreground">
