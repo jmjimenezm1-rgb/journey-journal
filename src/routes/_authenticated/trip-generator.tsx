@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { hasAiAccess } from "@/lib/ai-access";
+import { normalizeRestaurantCategory } from "@/lib/restaurant-categories";
 import { parseProposal, exportProposalPDF, exportProposalWord, bookingSearchUrl, transportSearchUrl, proposalPDFBlob, proposalWordBlob, proposalSlug, type TripProposal } from "@/lib/trip-export";
 
 export const Route = createFileRoute("/_authenticated/trip-generator")({
@@ -386,7 +387,7 @@ RESPONDE OBLIGATORIAMENTE en dos bloques: ===NARRATIVA=== y ===JSON=== como se t
           trip_id: tripId,
           city_id: cityId,
           name: String(rp.nombre ?? "Restaurante"),
-          cuisine: String(rp.cocina ?? "") || null,
+          cuisine: normalizeRestaurantCategory(String(rp.cocina ?? "")),
           address: String(rp.direccion ?? "") || null,
           description: String(rp.descripcion ?? "") || null,
           motivo_visita: String(rp.motivo_visita ?? "") || null,

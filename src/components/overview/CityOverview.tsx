@@ -9,6 +9,7 @@ import { resolveCopiedIds } from "@/lib/copied-media";
 import { fetchCityRoutes } from "@/lib/city-routes";
 import { RELEVANCE_ORDER, type Relevance } from "@/lib/relevance";
 import { Clock, Coins, Hotel as HotelIcon, Landmark, Languages, MapPin, Star, Sun, Utensils } from "lucide-react";
+import { restaurantCategoryLabel } from "@/lib/restaurant-categories";
 
 function rank(item: any) {
   const r = (item.relevance ?? "otros") as Relevance;
@@ -226,7 +227,7 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
         title="Restaurantes"
         icon={<Utensils className="h-5 w-5" />}
         items={pick(restaurants ?? [], 3).slice(0, 3)}
-        extra={(r) => <p className="mt-1 text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>}
+        extra={(r) => <p className="mt-1 text-xs text-muted-foreground">{[restaurantCategoryLabel(r.cuisine), r.price_level].filter(Boolean).join(" · ")}</p>}
       />
       <Group
         title="Hoteles"

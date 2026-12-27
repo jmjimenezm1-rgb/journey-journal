@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import { placeCategoryLabel } from "@/lib/place-categories";
+import { restaurantCategoryLabel } from "@/lib/restaurant-categories";
 
 export type StopKind = "place" | "restaurant" | "hotel";
 
@@ -71,7 +72,7 @@ function toTarget(row: any): RouteTarget | null {
   }
   if (row.restaurants) {
     const r = row.restaurants;
-    return { ...r, kind: "restaurant", category: r.cuisine, horario: r.horario ?? null };
+    return { ...r, kind: "restaurant", category: restaurantCategoryLabel(r.cuisine), horario: r.horario ?? null };
   }
   if (row.hotels) {
     const h = row.hotels;

@@ -6,7 +6,13 @@ import {
   placeCategoryLabel,
   toPlaceCategory,
   type PlaceCategory,
-} from "@/lib/place-categories"; 
+} from "@/lib/place-categories";
+import {
+  DEFAULT_RESTAURANT_CATEGORY,
+  normalizeRestaurantCategory,
+  restaurantCategoryLabel,
+  type RestaurantCategory,
+} from "@/lib/restaurant-categories"; 
 
 type CityRow = {
   tipo: "ciudad" | "lugar" | "restaurante" | "hotel";
@@ -52,6 +58,9 @@ export function normalizeExcelHeader(header: unknown): string {
 
 const IMPORT_HEADER_ALIASES: Record<string, string> = {
   category: "categoria",
+  cuisine: "categoria",
+  cocina: "categoria",
+  tipo_cocina: "categoria",
   tipo_categoria: "categoria",
   categoria_del_lugar: "categoria",
   categoria_lugar: "categoria",
@@ -121,6 +130,21 @@ export function resolveImportedPlaceCategory(
   const text = String(value ?? "").trim();
   if (!text) return null;
   return normalizePlaceCategory(text) ?? toPlaceCategory(text);
+}
+
+/**
+ * Categoría de un restaurante según la celda del Excel (categoria,
+ * categoría, cuisine o cocina): normaliza a las 22 categorías
+ * cerradas. Si la celda viene vacía devuelve null para no pisar la
+ * categoría que el restaurante ya tuviera; en altas nuevas se usa
+ * «Otro» por defecto.
+ */
+export function resolveImportedRestaurantCategory(
+  value: unknown,
+): RestaurantCategory | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  return normalizeRestaurantCategory(text);
 }
 
 const EXPORT_PAGE_SIZE = 1000;
@@ -278,7 +302,7 @@ export async function exportCitiesToExcel() {
         ...base,
         descripcion: r.description ?? r.notes ?? "",
         nombre_item: r.name ?? "",
-        categoria: r.cuisine ?? "",
+        categoria: restaurantCategoryLabel(r.cuisine),
         direccion: r.address ?? "",
         url_google_maps: r.google_maps_url ?? "",
         visitado: r.visited ?? false,
@@ -715,13 +739,14 @@ export async function importCitiesFromExcel(
 
         items++;
       } else if (tipo === "restaurante" || tipo === "restaurant") {
-        const cuisine = normalizeNullableText(r.categoria);
+        const cuisine = resolveImportedRestaurantCategory(r.categoria);
+        if (!cuisine) categoriesMissing++;
 
         const restaurantData = {
           user_id: user.id,
           city_id: cityId,
           name,
-          cuisine,
+          cuisine: cuisine ?? DEFAULT_RESTAURANT_CATEGORY,
           address,
           google_maps_url: googleMapsUrl,
           description,
@@ -763,7 +788,8 @@ export async function importCitiesFromExcel(
           } = await supabase
             .from("restaurants")
             .update({
-              cuisine,
+              // Solo se toca la categoría si el fichero trae valor.
+              ...(cuisine ? { cuisine } : {}),
               address,
               google_maps_url: googleMapsUrl,
               description,
@@ -779,7 +805,7 @@ export async function importCitiesFromExcel(
             })
             .eq("id", existingRestaurant.id)
             .eq("user_id", user.id)
-            .select("id")
+            .select("id,cuisine")
             .single();
 
           if (updateRestaurantError) {
@@ -789,6 +815,13 @@ export async function importCitiesFromExcel(
             continue;
           }
 
+          if (cuisine && updatedRestaurant?.cuisine !== cuisine) {
+            recordFailure(
+              `La categoría de ${name} no quedó guardada como «${cuisine}» (quedó «${updatedRestaurant?.cuisine ?? "sin valor"}»). Revisa que el script de categorías de restaurantes esté lanzado.`,
+            );
+          } else if (cuisine) {
+            categoriesUpdated++;
+          }
           console.log(
             "Restaurant updated successfully:",
             updatedRestaurant
@@ -800,7 +833,7 @@ export async function importCitiesFromExcel(
           } = await supabase
             .from("restaurants")
             .insert(restaurantData)
-            .select("id")
+            .select("id,cuisine")
             .single();
 
           if (insertRestaurantError) {
@@ -810,6 +843,9 @@ export async function importCitiesFromExcel(
             continue;
           }
 
+          if (cuisine && insertedRestaurant?.cuisine === cuisine) {
+            categoriesUpdated++;
+          }
           console.log(
             "Restaurant inserted successfully:",
             insertedRestaurant

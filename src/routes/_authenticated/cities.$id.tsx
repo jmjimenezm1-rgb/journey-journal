@@ -61,6 +61,11 @@ import {
   toPlaceCategory,
   type PlaceCategory,
 } from "@/lib/place-categories";
+import {
+  RESTAURANT_CATEGORIES,
+  normalizeRestaurantCategory,
+  restaurantCategoryLabel,
+} from "@/lib/restaurant-categories";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -1366,7 +1371,7 @@ function SiteDetailDialog({
               )}
               {siteType === "restaurant" && (site.cuisine || site.price_level) && (
                 <p className="text-sm text-muted-foreground">
-                  {[site.cuisine, site.price_level].filter(Boolean).join(" · ")}
+                  {[restaurantCategoryLabel(site.cuisine), site.price_level].filter(Boolean).join(" · ")}
                 </p>
               )}
               {site.notes && <p className="leading-relaxed text-foreground/85">{site.notes}</p>}
@@ -1551,7 +1556,7 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                           {r.name}
                         </button>
                         <p className="text-xs text-muted-foreground">
-                          {[r.cuisine, r.price_level].filter(Boolean).join(" · ")}
+                          {[restaurantCategoryLabel(r.cuisine), r.price_level].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1648,7 +1653,7 @@ function RestaurantForm({
     const fd = new FormData(e.currentTarget);
     const base: any = {
       name: String(fd.get("name") || "").slice(0, 160),
-      cuisine: String(fd.get("cuisine") || "").slice(0, 80) || null,
+      cuisine: normalizeRestaurantCategory(String(fd.get("cuisine") || "")),
       price_level: String(fd.get("price_level") || "").slice(0, 20) || null,
       address: String(fd.get("address") || "").slice(0, 240) || null,
       lat: fd.get("lat") ? Number(fd.get("lat")) : null,
@@ -1706,8 +1711,18 @@ function RestaurantForm({
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <Label>Cocina</Label>
-          <Input name="cuisine" maxLength={80} defaultValue={initial.cuisine ?? ""} />
+          <Label>Categoría</Label>
+          <select
+            name="cuisine"
+            defaultValue={normalizeRestaurantCategory(initial.cuisine)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          >
+            {RESTAURANT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <Label>Precio</Label>

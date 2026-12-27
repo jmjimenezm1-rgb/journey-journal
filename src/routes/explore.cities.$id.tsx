@@ -12,6 +12,7 @@ import { ArrowLeft, ExternalLink, Link as LinkIcon, MapPin, Phone, Sun, Coins, L
 import { groupByRelevance } from "@/lib/relevance";
 import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 import { placeCategoryLabel } from "@/lib/place-categories";
+import { restaurantCategoryLabel } from "@/lib/restaurant-categories";
 
 export const Route = createFileRoute("/explore/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -195,7 +196,7 @@ function PublicCityDetail() {
 
         <Section title="Restaurantes" icon={<Utensils className="h-5 w-5" />} items={restaurants ?? []} photoIds={siteMediaIds} mediaPreview={{ siteType: "restaurant", showPhotos: placeMediaSettings?.show_place_photos !== false, showPosts: placeMediaSettings?.show_place_posts !== false }} render={(r: any) => (
           <>
-            <p className="text-xs text-muted-foreground">{[r.cuisine, r.price_level].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-muted-foreground">{[restaurantCategoryLabel(r.cuisine), r.price_level].filter(Boolean).join(" · ")}</p>
             {r.notes && <p className="mt-2 text-sm text-foreground/80">{r.notes}</p>}
             {r.address && <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{r.address}</p>}
             <GoogleMeta item={r} />
