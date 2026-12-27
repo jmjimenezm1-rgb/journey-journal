@@ -511,36 +511,68 @@ function HomeFeatured({
           </div>
         </Link>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
-          {items.slice(0, 5).map((item, index) => {
+        (() => {
+          const featured = items.slice(0, 4);
+          const [main, ...side] = featured;
+          const renderCard = (item: FeaturedItem, big: boolean) => {
             const target = featuredTarget(item);
-            const big = index === 0;
             const card = (
               <article
-                className={`group relative h-full overflow-hidden rounded-3xl border border-border shadow-soft ${big ? "min-h-80 lg:min-h-96" : "min-h-56"}`}
+                className={`group relative h-full overflow-hidden rounded-3xl border border-border shadow-soft ${
+                  big ? "min-h-80 lg:min-h-[32rem]" : "min-h-36 lg:min-h-0"
+                }`}
               >
                 <FeaturedMedia item={item} className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.02]" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-cream">
-                  <h3 className={`font-display font-bold ${big ? "text-3xl md:text-4xl" : "text-xl"}`}>{item.name}</h3>
+                <div className={`absolute inset-x-0 bottom-0 text-cream ${big ? "p-6" : "p-3 lg:p-4"}`}>
+                  <h3
+                    className={`font-display font-bold ${
+                      big ? "text-3xl md:text-4xl" : "line-clamp-2 text-sm leading-snug lg:text-lg"
+                    }`}
+                  >
+                    {item.name}
+                  </h3>
                   {big && item.description && (
                     <p className="mt-2 line-clamp-2 max-w-2xl text-cream/85">{item.description}</p>
                   )}
                 </div>
               </article>
             );
-            const wrapperClass = big ? "lg:col-span-2 lg:row-span-2" : "";
             return target ? (
-              <Link key={item.id} to={target.to as never} params={target.params as never} search={target.search as never} className={wrapperClass}>
+              <Link
+                key={item.id}
+                to={target.to as never}
+                params={target.params as never}
+                search={target.search as never}
+                className="block h-full min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-3xl"
+              >
                 {card}
               </Link>
             ) : (
-              <div key={item.id} className={wrapperClass}>
+              <div key={item.id} className="h-full min-w-0">
                 {card}
               </div>
             );
-          })}
-        </div>
+          };
+          if (!main) return null;
+          if (side.length === 0) return <div>{renderCard(main, true)}</div>;
+          return (
+            <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
+              <div className="lg:col-span-2">{renderCard(main, true)}</div>
+              <div
+                className={`grid gap-4 lg:flex lg:flex-col lg:gap-5 ${
+                  side.length === 1 ? "grid-cols-1" : side.length === 2 ? "grid-cols-2" : "grid-cols-3"
+                }`}
+              >
+                {side.map((item) => (
+                  <div key={item.id} className="min-w-0 lg:min-h-0 lg:flex-1">
+                    {renderCard(item, false)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()
       )}
     </section>
   );
@@ -641,21 +673,6 @@ function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
                     <span className="block text-sm text-muted-foreground">{label}</span>
                     <span className="block text-xs text-muted-foreground">{detail}</span>
                   </span>
-                </div>
-              ))}
-            </div>
-            <div className="relative mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                { label: "Países", value: data.counters.countries },
-                { label: "Fotos públicas", value: data.totals.photos },
-                { label: "Km en avión", value: Math.round(data.totals.kmAvion) },
-                { label: "Días en ciudades", value: Math.round(data.totals.cityDays) },
-              ].map(({ label, value }) => (
-                <div key={label} className="rounded-2xl bg-card/60 p-3 text-center backdrop-blur">
-                  <span className="block font-display text-xl font-bold tabular-nums">
-                    {value.toLocaleString("es-ES")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{label}</span>
                 </div>
               ))}
             </div>
@@ -954,14 +971,23 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                   </h3>
                   <ol className="mt-3 space-y-2 text-sm">
                     {ranking.items.map((item, index) => (
-                      <li key={`${item.label}-${index}`} className="flex items-baseline gap-2">
-                        <span className="w-5 shrink-0 text-right font-display font-bold text-primary">
-                          {index + 1}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">{item.label}</span>
-                          <span className="text-muted-foreground">{item.detail}</span>
-                        </span>
+                      <li key={`${item.label}-${index}`}>
+                        <Link
+                          to={item.target.to as never}
+                          params={item.target.params as never}
+                          search={item.target.search as never}
+                          className="group -mx-2 flex items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                        >
+                          <span className="w-5 shrink-0 text-right font-display font-bold text-primary">
+                            {index + 1}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium group-hover:text-primary group-hover:underline">
+                              {item.label}
+                            </span>
+                            <span className="text-muted-foreground">{item.detail}</span>
+                          </span>
+                        </Link>
                       </li>
                     ))}
                   </ol>
@@ -1048,7 +1074,6 @@ function HomeSearch({ data }: { data?: HomeData }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"all" | "place" | "restaurant" | "hotel">("all");
   const [essentialOnly, setEssentialOnly] = useState(false);
-  const [withPhotoOnly, setWithPhotoOnly] = useState(false);
 
   const results = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("es");
@@ -1061,12 +1086,9 @@ function HomeSearch({ data }: { data?: HomeData }) {
     const essential = (row: any) =>
       !essentialOnly ||
       (row.relevance === "imprescindible" && (row.rating == null || Number(row.rating) === 5));
-    const withPhoto = (row: any) =>
-      !withPhotoOnly || Boolean(row.cover_url) || idx.photoSiteIds.has(row.id);
-
     const site = (kind: string, label: string, rows: any[]) =>
       rows
-        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .filter((r) => matches(r) && essential(r))
         .map((r) => ({
           key: `${kind}:${r.id}`,
           label,
@@ -1094,7 +1116,7 @@ function HomeSearch({ data }: { data?: HomeData }) {
 
     function tripsResults(rows: any[]) {
       return rows
-        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .filter((r) => matches(r) && essential(r))
         .map((r) => ({
           key: `trip:${r.id}`,
           label: "Viaje",
@@ -1107,7 +1129,7 @@ function HomeSearch({ data }: { data?: HomeData }) {
     }
     function cityResults(rows: any[]) {
       return rows
-        .filter((r) => matches(r) && essential(r) && withPhoto(r))
+        .filter((r) => matches(r) && essential(r))
         .map((r) => ({
           key: `city:${r.id}`,
           label: "Ciudad",
@@ -1118,7 +1140,7 @@ function HomeSearch({ data }: { data?: HomeData }) {
           search: { placeId: undefined },
         }));
     }
-  }, [data, query, type, essentialOnly, withPhotoOnly]);
+  }, [data, query, type, essentialOnly]);
 
   const inputClass =
     "rounded-full border border-cream/40 bg-ink/35 px-4 py-2 text-sm text-cream placeholder:text-cream/60 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream/70";
@@ -1159,14 +1181,6 @@ function HomeSearch({ data }: { data?: HomeData }) {
             onChange={(e) => setEssentialOnly(e.target.checked)}
           />
           Imprescindibles
-        </label>
-        <label className={`${inputClass} inline-flex cursor-pointer items-center gap-2`}>
-          <input
-            type="checkbox"
-            checked={withPhotoOnly}
-            onChange={(e) => setWithPhotoOnly(e.target.checked)}
-          />
-          Con foto
         </label>
       </div>
       {query.trim().length >= 2 && (

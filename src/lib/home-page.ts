@@ -192,7 +192,14 @@ export interface HomePageData {
   /** Todas las ciudades con lugares imprescindibles, para el buscador de un día. */
   oneDayAll: Array<{ city: any; places: any[] }>;
   collections: Array<{ name: string; count: number; samples: string[] }>;
-  rankings: Array<{ title: string; items: Array<{ label: string; detail: string }> }>;
+  rankings: Array<{
+    title: string;
+    items: Array<{
+      label: string;
+      detail: string;
+      target: { to: string; params?: Record<string, string>; search?: Record<string, unknown> };
+    }>;
+  }>;
   onThisDay: any[];
   /** Viaje cuya fecha de inicio está más cerca de hoy (mes/día), si no hay de hoy. */
   nearestTrip: any | null;
@@ -444,6 +451,11 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       items: countries.slice(0, 5).map((c) => ({
         label: c.country,
         detail: `${c.cities} ${c.cities === 1 ? "ciudad" : "ciudades"}`,
+        target: {
+          to: "/explore/countries/$country",
+          params: { country: c.country },
+          search: { view: "table", countryTab: "cities" },
+        },
       })),
     },
     {
@@ -451,6 +463,11 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       items: oneDayOptions.slice(0, 5).map((o) => ({
         label: o.city.name,
         detail: `${essentialByCity.get(o.city.id)?.length ?? o.places.length} lugares`,
+        target: {
+          to: "/explore/cities/$id",
+          params: { id: o.city.id },
+          search: { placeId: undefined },
+        },
       })),
     },
     {
@@ -459,7 +476,11 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         .filter((t: any) => Number(t.numero_dias) > 0)
         .sort((a: any, b: any) => Number(b.numero_dias) - Number(a.numero_dias))
         .slice(0, 5)
-        .map((t: any) => ({ label: t.name, detail: `${t.numero_dias} días` })),
+        .map((t: any) => ({
+          label: t.name,
+          detail: `${t.numero_dias} días`,
+          target: { to: "/explore/trips/$id", params: { id: t.id } },
+        })),
     },
     {
       title: "Lugares mejor valorados",
@@ -470,6 +491,10 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         .map((p: any) => ({
           label: p.name,
           detail: `${Number(p.google_rating).toLocaleString("es-ES")} en Google${cityNameById.get(p.city_id) ? ` · ${cityNameById.get(p.city_id)}` : ""}`,
+          target: {
+            to: "/explore/essential-places",
+            search: { placeId: p.id, cityId: p.city_id ?? undefined },
+          },
         })),
     },
   ].filter((ranking) => ranking.items.length > 0);
