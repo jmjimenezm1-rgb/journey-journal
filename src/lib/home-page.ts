@@ -541,9 +541,18 @@ export async function fetchHomePageData(
 
   // Cifras de Profile (modo público): mismo cálculo que explore.profile.tsx.
   let visitingDays = 0;
+  // Ciudades visitadas: las incluidas en viajes en curso o finalizados,
+  // mismo criterio que `useVisitedCities`. Si la consulta falla quedan
+  // null y los rankings de ciudades visitadas usan el total de ciudades
+  // por país y quedan sin viajes con escalas.
+  let visitedCityIds: Set<string> | null = null;
+  let visitedCitiesByTrip: Map<string, Set<string>> | null = null;
   try {
     const publicTripIds = new Set(trips.map((t: any) => t.id));
+    const tripStatusById = new Map(trips.map((t: any) => [t.id, t.status]));
     const tripCityIds = new Set<string>();
+    visitedCityIds = new Set<string>();
+    visitedCitiesByTrip = new Map<string, Set<string>>();
     if (publicTripIds.size) {
       for (let offset = 0; ; offset += PAGE_SIZE) {
         const { data, error } = await supabase
@@ -552,7 +561,16 @@ export async function fetchHomePageData(
           .in("trip_id", [...publicTripIds])
           .range(offset, offset + PAGE_SIZE - 1);
         if (error) throw error;
-        for (const link of data ?? []) tripCityIds.add(link.city_id);
+        for (const link of data ?? []) {
+          tripCityIds.add(link.city_id);
+          const status = tripStatusById.get(link.trip_id);
+          if (status === "finished" || status === "ongoing") {
+            visitedCityIds.add(link.city_id);
+            const tripCities = visitedCitiesByTrip.get(link.trip_id) ?? new Set<string>();
+            tripCities.add(link.city_id);
+            visitedCitiesByTrip.set(link.trip_id, tripCities);
+          }
+        }
         if (!data || data.length < PAGE_SIZE) break;
       }
     }
@@ -575,6 +593,8 @@ export async function fetchHomePageData(
       return sum + Math.max(0, total - residence);
     }, 0);
   } catch {
+    visitedCityIds = null;
+    visitedCitiesByTrip = null;
     failures.push("días visitando");
   }
   const transports = [
@@ -638,27 +658,49 @@ export async function fetchHomePageData(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
     .slice(0, 8);
 
-  // Duración del viaje para el ranking: `numero_dias` si consta; si no,
-  // los días entre inicio y fin (ambos incluidos), para poder mostrar
-  // hasta cinco viajes aunque alguno no tenga el dato registrado.
-  const tripDays = (t: any): number => {
-    const recorded = Number(t.numero_dias);
-    if (recorded > 0) return recorded;
-    const start = t.start_date ? new Date(t.start_date).getTime() : NaN;
-    const end = t.end_date ? new Date(t.end_date).getTime() : NaN;
-    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
-      return Math.round((end - start) / 86400000) + 1;
+  // Países con más ciudades visitadas: ciudades públicas del ámbito
+  // todos/un viajero incluidas en viajes en curso o finalizados. Si la
+  // consulta de enlaces falló, se degrada al total de ciudades por país.
+  const visitedCitiesByCountry = new Map<string, number>();
+  if (visitedCityIds) {
+    for (const city of cities) {
+      if (!city.country || !visitedCityIds.has(city.id)) continue;
+      visitedCitiesByCountry.set(
+        city.country,
+        (visitedCitiesByCountry.get(city.country) ?? 0) + 1,
+      );
     }
-    return 0;
-  };
+  }
+  const countriesByVisitedCities = visitedCityIds
+    ? [...visitedCitiesByCountry.entries()]
+        .map(([country, count]) => ({ country, count }))
+        .sort((a, b) => b.count - a.count || a.country.localeCompare(b.country, "es"))
+    : countries.map((c) => ({ country: c.country, count: c.cities }));
+
+  // Viajes con más escalas: ciudades visitadas distintas en cada viaje
+  // en curso o finalizado, contando solo ciudades públicas del ámbito.
+  const publicCityIds = new Set(cities.map((c: any) => c.id));
+  const tripsByStops = trips
+    .map((t: any) => ({
+      trip: t,
+      stops: [...(visitedCitiesByTrip?.get(t.id) ?? [])].filter((id) =>
+        publicCityIds.has(id),
+      ).length,
+    }))
+    .filter(({ stops }) => stops > 0)
+    .sort(
+      (a, b) =>
+        b.stops - a.stops || String(a.trip.name ?? "").localeCompare(String(b.trip.name ?? ""), "es"),
+    )
+    .slice(0, 5);
 
   const rankings: HomePageData["rankings"] = [
     {
-      title: "Países con más ciudades",
-      items: countries.slice(0, 5).map((c) => ({
+      title: "Países con más ciudades visitadas",
+      items: countriesByVisitedCities.slice(0, 5).map((c) => ({
         label: c.country,
         country: c.country,
-        detail: `${c.cities} ${c.cities === 1 ? "ciudad" : "ciudades"}`,
+        detail: `${c.count} ${c.count === 1 ? "ciudad" : "ciudades"}`,
         target: {
           to: "/explore/countries/$country",
           params: { country: c.country },
@@ -680,18 +722,13 @@ export async function fetchHomePageData(
       })),
     },
     {
-      title: "Viajes más largos",
-      items: [...trips]
-        .map((t: any) => ({ trip: t, days: tripDays(t) }))
-        .filter(({ days }) => days > 0)
-        .sort((a, b) => b.days - a.days)
-        .slice(0, 5)
-        .map(({ trip: t, days }) => ({
-          label: t.name,
-          country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
-          detail: `${days} ${days === 1 ? "día" : "días"}`,
-          target: { to: "/explore/trips/$id", params: { id: t.id } },
-        })),
+      title: "Viajes con más escalas",
+      items: tripsByStops.map(({ trip: t, stops }) => ({
+        label: t.name,
+        country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
+        detail: `${stops} ${stops === 1 ? "ciudad" : "ciudades"}`,
+        target: { to: "/explore/trips/$id", params: { id: t.id } },
+      })),
     },
     {
       title: "Lugares mejor valorados",
