@@ -618,6 +618,8 @@ function HomeFeaturedCities({ data, loading }: { data?: HomeData; loading: boole
 
 function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  const selectedRow = data?.countries.find((row) => row.country === selectedCountry) ?? null;
+  const selectedFlag = selectedRow ? countryFlagUrl(selectedRow.country) : null;
   const stats = data
     ? [
         {
@@ -696,6 +698,48 @@ function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
           {/* Mapamundi incrustado a la izquierda y filtros de país a la derecha. */}
           <div className="mt-5 grid gap-5 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
+              {/* En móvil, la tarjeta del país va encima del mapa y fuera de él,
+                  para que no se superponga al país; en web sigue sobre el mapa. */}
+              {selectedRow && (
+                <div className="mb-4 w-full min-w-0 rounded-3xl border border-border bg-card p-4 shadow-soft lg:hidden">
+                  <p className="flex min-w-0 items-center gap-2 font-display text-lg font-bold">
+                    {selectedFlag && (
+                      <img
+                        src={selectedFlag}
+                        alt={`Bandera de ${selectedRow.country}`}
+                        className="h-4 w-6 shrink-0 rounded-sm object-cover shadow-sm"
+                      />
+                    )}
+                    <span className="min-w-0 truncate">{selectedRow.country}</span>
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {selectedRow.cities} {selectedRow.cities === 1 ? "ciudad" : "ciudades"} ·{" "}
+                    {selectedRow.trips} {selectedRow.trips === 1 ? "viaje" : "viajes"} ·{" "}
+                    {Math.round(selectedRow.visits)}{" "}
+                    {Math.round(selectedRow.visits) === 1 ? "vez" : "veces"}
+                    {selectedRow.days > 0
+                      ? ` · ${Math.round(selectedRow.days).toLocaleString("es-ES")} días`
+                      : ""}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      to="/explore/countries/$country"
+                      params={{ country: selectedRow.country }}
+                      search={{ view: "table", countryTab: "cities" }}
+                      className="rounded-full bg-primary px-3.5 py-1.5 text-sm font-medium text-primary-foreground transition hover:brightness-110"
+                    >
+                      Ver {selectedRow.country}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCountry(null)}
+                      className="rounded-full border border-border bg-secondary/60 px-3.5 py-1.5 text-sm font-medium transition hover:bg-secondary"
+                    >
+                      Vista general
+                    </button>
+                  </div>
+                </div>
+              )}
               {data.countries.length === 0 ? (
                 <SectionEmpty text="Todavía no hay países públicos que mostrar en el mapa." />
               ) : (
@@ -961,17 +1005,34 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
   );
 }
 
+/** Bandera del país del elemento, fija a la derecha sin encoger. */
+function CountryFlag({ country }: { country?: string | null }) {
+  const flag = country ? countryFlagUrl(country) : null;
+  if (!flag) return null;
+  return (
+    <img
+      src={flag}
+      alt={`Bandera de ${country}`}
+      title={country ?? undefined}
+      className="h-4 w-6 shrink-0 self-center rounded-sm object-cover shadow-sm"
+      loading="lazy"
+    />
+  );
+}
+
 function FavoriteCard({
   title,
   icon: Icon,
   rows,
   render,
+  countryOf,
   emptyText = "Sin favoritos públicos todavía.",
 }: {
   title: string;
   icon: typeof Star;
   rows: any[];
   render: (row: any) => React.ReactNode;
+  countryOf?: (row: any) => string | null | undefined;
   emptyText?: string;
 }) {
   return (
@@ -984,11 +1045,12 @@ function FavoriteCard({
       ) : (
         <ol className="mt-3 space-y-1.5 text-sm">
           {rows.map((row, index) => (
-            <li key={row.id} className="flex min-w-0 items-baseline gap-2">
+            <li key={row.id} className="flex w-full min-w-0 items-baseline gap-2">
               <span className="w-5 shrink-0 text-right tabular-nums text-muted-foreground">
                 {index + 1}.
               </span>
               {render(row)}
+              <CountryFlag country={countryOf?.(row)} />
             </li>
           ))}
         </ol>
@@ -1000,12 +1062,13 @@ function FavoriteCard({
 function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean }) {
   const fav = data?.favorites;
   const cityName = (row: any) => data?.searchIndex.cityNameById.get(row.city_id);
+  const cityCountry = (row: any) => data?.searchIndex.cityCountryById.get(row.city_id);
   const siteLink = (row: any, kind: "place" | "restaurant" | "hotel") =>
     kind === "place" ? (
       <Link
         to="/explore/essential-places"
         search={{ placeId: row.id, cityId: row.city_id }}
-        className="min-w-0 truncate hover:text-primary"
+        className="min-w-0 flex-1 truncate hover:text-primary"
       >
         {row.name}
         {cityName(row) && <span className="text-muted-foreground"> · {cityName(row)}</span>}
@@ -1015,13 +1078,13 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
         to="/explore/cities/$id"
         params={{ id: row.city_id }}
         search={{ placeId: undefined }}
-        className="min-w-0 truncate hover:text-primary"
+        className="min-w-0 flex-1 truncate hover:text-primary"
       >
         {row.name}
         {cityName(row) && <span className="text-muted-foreground"> · {cityName(row)}</span>}
       </Link>
     ) : (
-      <span className="min-w-0 truncate">{row.name}</span>
+      <span className="min-w-0 flex-1 truncate">{row.name}</span>
     );
   return (
     <section className="mt-16" aria-label="Favoritos">
@@ -1038,8 +1101,9 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
             title="Viajes favoritos"
             icon={Plane}
             rows={fav?.trips ?? []}
+            countryOf={(t) => t.countries?.[0]}
             render={(t) => (
-              <Link to="/explore/trips/$id" params={{ id: t.id }} className="min-w-0 truncate hover:text-primary">
+              <Link to="/explore/trips/$id" params={{ id: t.id }} className="min-w-0 flex-1 truncate hover:text-primary">
                 {t.name}
                 {t.countries?.[0] && <span className="text-muted-foreground"> · {t.countries[0]}</span>}
               </Link>
@@ -1049,32 +1113,34 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
             title="Ciudades favoritas"
             icon={MapPin}
             rows={fav?.cities ?? []}
+            countryOf={(c) => c.country}
             render={(c) => (
               <Link
                 to="/explore/cities/$id"
                 params={{ id: c.id }}
                 search={{ placeId: undefined }}
-                className="min-w-0 truncate hover:text-primary"
+                className="min-w-0 flex-1 truncate hover:text-primary"
               >
                 {c.name}
                 {c.country && <span className="text-muted-foreground"> · {c.country}</span>}
               </Link>
             )}
           />
-          <FavoriteCard title="Lugares favoritos" icon={Landmark} rows={fav?.places ?? []} render={(r) => siteLink(r, "place")} />
-          <FavoriteCard title="Restaurantes favoritos" icon={UtensilsCrossed} rows={fav?.restaurants ?? []} render={(r) => siteLink(r, "restaurant")} />
-          <FavoriteCard title="Hoteles favoritos" icon={BedDouble} rows={fav?.hotels ?? []} render={(r) => siteLink(r, "hotel")} />
+          <FavoriteCard title="Lugares favoritos" icon={Landmark} rows={fav?.places ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "place")} />
+          <FavoriteCard title="Restaurantes favoritos" icon={UtensilsCrossed} rows={fav?.restaurants ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "restaurant")} />
+          <FavoriteCard title="Hoteles favoritos" icon={BedDouble} rows={fav?.hotels ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "hotel")} />
           <FavoriteCard
             title="Países más visitados"
             icon={Plane}
             rows={(data?.mostVisitedCountries ?? []).map((c) => ({ id: c.country, ...c }))}
+            countryOf={(c) => c.country}
             emptyText="Sin países visitados todavía."
             render={(c) => (
               <Link
                 to="/explore/countries/$country"
                 params={{ country: c.country }}
                 search={{ view: "table", countryTab: "cities" }}
-                className="min-w-0 truncate hover:text-primary"
+                className="min-w-0 flex-1 truncate hover:text-primary"
               >
                 {c.country}
                 <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "vez" : "veces"}</span>
@@ -1111,17 +1177,18 @@ function HomeRankings({ data, loading }: { data?: HomeData; loading: boolean }) 
                           to={item.target.to as never}
                           params={item.target.params as never}
                           search={item.target.search as never}
-                          className="group -mx-2 flex items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="group -mx-2 flex w-full min-w-0 items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                         >
                           <span className="w-5 shrink-0 text-right font-display font-bold text-primary">
                             {index + 1}
                           </span>
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium group-hover:text-primary group-hover:underline">
                               {item.label}
                             </span>
-                            <span className="text-muted-foreground">{item.detail}</span>
+                            <span className="block truncate text-muted-foreground">{item.detail}</span>
                           </span>
+                          <CountryFlag country={item.country} />
                         </Link>
                       </li>
                     ))}

@@ -207,6 +207,7 @@ export interface HomePageData {
     hotels: any[];
     photoSiteIds: Set<string>;
     cityNameById: Map<string, string>;
+    cityCountryById: Map<string, string>;
   };
   /** Ciudades con más lugares imprescindibles, para «Si solo tienes un día». */
   oneDayOptions: Array<{ city: any; places: any[] }>;
@@ -218,6 +219,8 @@ export interface HomePageData {
     items: Array<{
       label: string;
       detail: string;
+      /** País del elemento, para mostrar su bandera a la derecha. */
+      country?: string | null;
       target: { to: string; params?: Record<string, string>; search?: Record<string, unknown> };
     }>;
   }>;
@@ -298,6 +301,9 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
   const [cities, trips, places, restaurants, hotels, photos, profiles] = rows;
 
   const cityNameById = new Map(cities.map((c: any) => [c.id, c.name]));
+  const cityCountryById = new Map(
+    cities.filter((c: any) => c.country).map((c: any) => [c.id, c.country]),
+  );
   const photoSiteIds = new Set(photos.map((p: any) => p.site_id).filter(Boolean) as string[]);
   const photoByCity = new Map<string, string>();
   const photoByTrip = new Map<string, string>();
@@ -563,6 +569,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       title: "Países con más ciudades",
       items: countries.slice(0, 5).map((c) => ({
         label: c.country,
+        country: c.country,
         detail: `${c.cities} ${c.cities === 1 ? "ciudad" : "ciudades"}`,
         target: {
           to: "/explore/countries/$country",
@@ -575,6 +582,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
       title: "Ciudades con más imprescindibles",
       items: oneDayOptions.slice(0, 5).map((o) => ({
         label: o.city.name,
+        country: o.city.country ?? null,
         detail: `${essentialByCity.get(o.city.id)?.length ?? o.places.length} lugares`,
         target: {
           to: "/explore/cities/$id",
@@ -591,6 +599,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         .slice(0, 5)
         .map((t: any) => ({
           label: t.name,
+          country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
           detail: `${t.numero_dias} días`,
           target: { to: "/explore/trips/$id", params: { id: t.id } },
         })),
@@ -603,6 +612,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
         .slice(0, 5)
         .map((p: any) => ({
           label: p.name,
+          country: cityCountryById.get(p.city_id) ?? null,
           detail: `${Number(p.google_rating).toLocaleString("es-ES")} en Google${cityNameById.get(p.city_id) ? ` · ${cityNameById.get(p.city_id)}` : ""}`,
           target: {
             to: "/explore/essential-places",
@@ -647,7 +657,7 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     mostVisitedCountries,
     featuredCities,
     countries,
-    searchIndex: { trips, cities, places, restaurants, hotels, photoSiteIds, cityNameById },
+    searchIndex: { trips, cities, places, restaurants, hotels, photoSiteIds, cityNameById, cityCountryById },
     oneDayOptions,
     oneDayAll,
     profileStats,
