@@ -242,7 +242,12 @@ export interface HomePageData {
   oneDayOptions: Array<{ city: any; places: any[] }>;
   /** Todas las ciudades con lugares imprescindibles, para el buscador de un día. */
   oneDayAll: Array<{ city: any; places: any[] }>;
-  collections: Array<{ name: string; count: number; samples: string[] }>;
+  collections: Array<{
+    name: string;
+    count: number;
+    /** Lugares de ejemplo, clicables hacia su pantalla de lugar. */
+    samples: Array<{ id: string; name: string; cityId?: string | null }>;
+  }>;
   rankings: Array<{
     title: string;
     items: Array<{
@@ -594,13 +599,18 @@ export async function fetchHomePageData(
     travellingKm: movement.travellingKm,
   };
 
-  const collectionMap = new Map<string, { count: number; samples: string[] }>();
+  const collectionMap = new Map<
+    string,
+    { count: number; samples: Array<{ id: string; name: string; cityId?: string | null }> }
+  >();
   for (const place of places) {
     const name = normalizePlaceCategory(place.categoria) ?? normalizePlaceCategory(place.category) ?? "";
     if (!name) continue;
     const entry = collectionMap.get(name) ?? { count: 0, samples: [] };
     entry.count += 1;
-    if (entry.samples.length < 3 && place.name) entry.samples.push(place.name);
+    if (entry.samples.length < 3 && place.name && place.id) {
+      entry.samples.push({ id: place.id, name: place.name, cityId: place.city_id ?? null });
+    }
     collectionMap.set(name, entry);
   }
   const collections = [...collectionMap.entries()]
