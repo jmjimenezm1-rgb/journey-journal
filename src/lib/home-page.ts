@@ -360,10 +360,22 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     .sort((a, b) => b.times - a.times || a.country.localeCompare(b.country, "es"))
     .slice(0, 5);
 
-  const featuredCities = [...favorites.cities]
+  // Ciudades destacadas: de las favoritas (imprescindibles), las cuatro
+  // con más lugares imprescindibles públicos en el mismo ámbito
+  // (todos/un viajero); desempate por foto de portada y país/nombre.
+  const essentialPlacesByCity = new Map<string, number>();
+  for (const place of places.filter(isEssential)) {
+    if (!place.city_id) continue;
+    essentialPlacesByCity.set(place.city_id, (essentialPlacesByCity.get(place.city_id) ?? 0) + 1);
+  }
+  const featuredCities = cities
+    .filter(isEssential)
+    .map((c: any) => withImage(c, photoByCity))
     .sort(
       (a: any, b: any) =>
-        Number(Boolean(b.cover_url || b.imagePath)) - Number(Boolean(a.cover_url || a.imagePath)),
+        (essentialPlacesByCity.get(b.id) ?? 0) - (essentialPlacesByCity.get(a.id) ?? 0) ||
+        Number(Boolean(b.cover_url || b.imagePath)) - Number(Boolean(a.cover_url || a.imagePath)) ||
+        byCountryName(a, b),
     )
     .slice(0, 4);
 
