@@ -1,6 +1,12 @@
 import * as XLSX from "xlsx";
 import { supabase } from "@/integrations/supabase/client";
-import { placeCategoryLabel, toPlaceCategory } from "@/lib/place-categories"; 
+import {
+  DEFAULT_PLACE_CATEGORY,
+  normalizePlaceCategory,
+  placeCategoryLabel,
+  toPlaceCategory,
+  type PlaceCategory,
+} from "@/lib/place-categories"; 
 
 type CityRow = {
   tipo: "ciudad" | "lugar" | "restaurante" | "hotel";
@@ -25,6 +31,88 @@ type CityRow = {
   lat: number | string;
   lng: number | string;
 };
+
+
+/**
+ * Cabeceras del Excel normalizadas: sin acentos, en minúsculas y con
+ * guiones bajos. Así «Categoría», «Categoria», «CATEGORÍA» o «category»
+ * se leen igual que la cabecera exportada «categoria». Antes solo se
+ * reconocía la forma exacta exportada y cualquier variante se leía
+ * como celda vacía.
+ */
+export function normalizeExcelHeader(header: unknown): string {
+  return String(header ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+const IMPORT_HEADER_ALIASES: Record<string, string> = {
+  category: "categoria",
+  tipo_categoria: "categoria",
+  type: "tipo",
+  city: "ciudad",
+  country: "pais",
+  description: "descripcion",
+  name: "nombre_item",
+  nombre: "nombre_item",
+  item: "nombre_item",
+  address: "direccion",
+  visited: "visitado",
+  visibility: "visibilidad",
+  relevance: "relevancia",
+  google_rating: "calificacion_google",
+  calificacion: "calificacion_google",
+  phone: "telefono",
+  website: "sitio_web",
+  web: "sitio_web",
+  latitude: "lat",
+  latitud: "lat",
+  longitude: "lng",
+  longitud: "lng",
+  lon: "lng",
+  long: "lng",
+  best_season: "mejor_epoca",
+  climate: "clima",
+  currency: "moneda",
+  days: "dias",
+};
+
+/** Fila del Excel con las cabeceras normalizadas y alias resueltos. */
+export function normalizeImportRow(
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const normalized: Record<string, unknown> = {};
+  for (const [header, value] of Object.entries(row)) {
+    const key = normalizeExcelHeader(header);
+    if (!key) continue;
+    const canonical = IMPORT_HEADER_ALIASES[key] ?? key;
+    if (
+      normalized[canonical] === undefined ||
+      String(normalized[canonical] ?? "").trim() === ""
+    ) {
+      normalized[canonical] = value;
+    }
+  }
+  return normalized;
+}
+
+/**
+ * Categoría de un lugar según la celda del Excel: normaliza los valores
+ * nuevos en español y los antiguos en inglés. Si la celda viene vacía o
+ * la columna no existe, devuelve null para no pisar la categoría que el
+ * lugar ya tuviera (antes caía en «Otro»).
+ */
+export function resolveImportedPlaceCategory(
+  value: unknown,
+): PlaceCategory | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  return normalizePlaceCategory(text) ?? toPlaceCategory(text);
+}
 
 const EXPORT_PAGE_SIZE = 1000;
 
@@ -230,7 +318,12 @@ export async function exportCitiesToExcel() {
 
 export async function importCitiesFromExcel(
   file: File
-): Promise<{ cities: number; items: number }> {
+): Promise<{
+  cities: number;
+  items: number;
+  failures: number;
+  failureMessages: string[];
+}> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -240,7 +333,9 @@ export async function importCitiesFromExcel(
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array" });
   const sheet = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+  const rows = XLSX.utils
+    .sheet_to_json<Record<string, unknown>>(sheet)
+    .map(normalizeImportRow);
 
   console.log("=== IMPORT STARTED ===");
   console.log("Total rows to process:", rows.length);
@@ -249,6 +344,14 @@ export async function importCitiesFromExcel(
 
   let created = 0;
   let items = 0;
+  // Los errores por fila antes solo iban a la consola y la carga parecía
+  // correcta aunque no se hubiera actualizado nada (p. ej. si la BD aún
+  // rechazaba las categorías en español). Ahora se cuentan y se devuelven.
+  const failureMessages: string[] = [];
+  const recordFailure = (message: string) => {
+    failureMessages.push(message);
+    console.error(message);
+  };
 
   const normalizeText = (value: unknown): string => {
     return String(value ?? "").trim();
@@ -425,7 +528,7 @@ export async function importCitiesFromExcel(
           .single();
 
         if (cityError) {
-          console.error(`Error creating city ${cityName}:`, cityError);
+          recordFailure(`Error creando la ciudad ${cityName}: ${cityError.message}`);
           continue;
         }
 
@@ -444,7 +547,7 @@ export async function importCitiesFromExcel(
           .eq("user_id", user.id);
 
         if (updateCityError) {
-          console.error(`Error updating city ${cityName}:`, updateCityError);
+          recordFailure(`Error actualizando la ciudad ${cityName}: ${updateCityError.message}`);
           continue;
         }
 
@@ -491,13 +594,14 @@ export async function importCitiesFromExcel(
 
     try {
       if (tipo === "lugar" || tipo === "place") {
-        const category = toPlaceCategory(normalizeText(r.categoria));
+        const category = resolveImportedPlaceCategory(r.categoria);
 
         const placeData = {
           user_id: user.id,
           city_id: cityId,
           name,
-          category: category as any,
+          category: (category ?? DEFAULT_PLACE_CATEGORY) as any,
+          categoria: category ?? DEFAULT_PLACE_CATEGORY,
           address,
           google_maps_url: googleMapsUrl,
           description,
@@ -516,14 +620,16 @@ export async function importCitiesFromExcel(
         const { data: existingPlace, error: existingPlaceError } =
           await supabase
             .from("places")
-            .select("id")
+            .select("id,category,categoria")
             .eq("user_id", user.id)
             .eq("city_id", cityId)
             .ilike("name", name)
             .maybeSingle();
 
         if (existingPlaceError) {
-          console.error(`Error looking up place ${name}:`, existingPlaceError);
+          recordFailure(
+            `Error buscando el lugar ${name}: ${existingPlaceError.message}`,
+          );
           continue;
         }
 
@@ -532,7 +638,12 @@ export async function importCitiesFromExcel(
             await supabase
               .from("places")
               .update({
-                category: category as any,
+                // Solo se toca la categoría si el fichero trae valor;
+                // se sincroniza la columna libre `categoria`, que es la
+                // que miran primero las colecciones de la portada.
+                ...(category
+                  ? { category: category as any, categoria: category }
+                  : {}),
                 address,
                 google_maps_url: googleMapsUrl,
                 description,
@@ -551,7 +662,9 @@ export async function importCitiesFromExcel(
               .single();
 
           if (updatePlaceError) {
-            console.error(`Error updating place ${name}:`, updatePlaceError);
+            recordFailure(
+              `Error actualizando el lugar ${name}: ${updatePlaceError.message}`,
+            );
             continue;
           }
 
@@ -565,7 +678,9 @@ export async function importCitiesFromExcel(
               .single();
 
           if (insertPlaceError) {
-            console.error(`Error importing place ${name}:`, insertPlaceError);
+            recordFailure(
+              `Error importando el lugar ${name}: ${insertPlaceError.message}`,
+            );
             continue;
           }
 
@@ -609,9 +724,8 @@ export async function importCitiesFromExcel(
           .maybeSingle();
 
         if (existingRestaurantError) {
-          console.error(
-            `Error looking up restaurant ${name}:`,
-            existingRestaurantError
+          recordFailure(
+            `Error buscando el restaurante ${name}: ${existingRestaurantError.message}`,
           );
           continue;
         }
@@ -643,9 +757,8 @@ export async function importCitiesFromExcel(
             .single();
 
           if (updateRestaurantError) {
-            console.error(
-              `Error updating restaurant ${name}:`,
-              updateRestaurantError
+            recordFailure(
+              `Error actualizando el restaurante ${name}: ${updateRestaurantError.message}`,
             );
             continue;
           }
@@ -665,9 +778,8 @@ export async function importCitiesFromExcel(
             .single();
 
           if (insertRestaurantError) {
-            console.error(
-              `Error importing restaurant ${name}:`,
-              insertRestaurantError
+            recordFailure(
+              `Error importando el restaurante ${name}: ${insertRestaurantError.message}`,
             );
             continue;
           }
@@ -708,7 +820,7 @@ export async function importCitiesFromExcel(
             .maybeSingle();
 
         if (existingHotelError) {
-          console.error(`Error looking up hotel ${name}:`, existingHotelError);
+          recordFailure(`Error buscando el hotel ${name}: ${existingHotelError.message}`);
           continue;
         }
 
@@ -734,7 +846,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (updateHotelError) {
-            console.error(`Error updating hotel ${name}:`, updateHotelError);
+            recordFailure(`Error actualizando el hotel ${name}: ${updateHotelError.message}`);
             continue;
           }
 
@@ -748,7 +860,7 @@ export async function importCitiesFromExcel(
               .single();
 
           if (insertHotelError) {
-            console.error(`Error importing hotel ${name}:`, insertHotelError);
+            recordFailure(`Error importando el hotel ${name}: ${insertHotelError.message}`);
             continue;
           }
 
@@ -760,12 +872,19 @@ export async function importCitiesFromExcel(
         console.log("Skipping: unknown tipo", tipo);
       }
     } catch (err) {
-      console.error(`Unexpected error importing ${tipo} ${name}:`, err);
+      recordFailure(
+        `Error inesperado importando ${tipo} ${name}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
   console.log("=== IMPORT COMPLETED ===");
   console.log("Cities created:", created, "Items imported or updated:", items);
 
-  return { cities: created, items };
+  return {
+    cities: created,
+    items,
+    failures: failureMessages.length,
+    failureMessages: failureMessages.slice(0, 5),
+  };
 }
