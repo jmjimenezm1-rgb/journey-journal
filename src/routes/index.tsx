@@ -15,7 +15,7 @@ import {
   Footprints,
   Bus,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
 import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
@@ -26,6 +26,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { OriginalHomePage } from "@/components/home/OriginalHomePage";
 import { WelcomeGuideButtons } from "@/components/home/WelcomeGuideButtons";
+import { countryFlagUrl } from "@/lib/country-flags";
+
+// Mapamundi incrustado, en carga diferida para no penalizar el hero.
+const HomeWorldMap = lazy(() => import("@/components/home/HomeWorldMap"));
 import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
@@ -139,8 +143,8 @@ function NewHomePage() {
     <div
       className={
         darkHome
-          ? "dark min-h-screen bg-background text-foreground"
-          : "min-h-screen bg-background text-foreground"
+          ? "dark min-h-screen max-w-full overflow-x-clip bg-background text-foreground"
+          : "min-h-screen max-w-full overflow-x-clip bg-background text-foreground"
       }
     >
       <SiteHeader brand="Travesías" homeMenu />
@@ -613,100 +617,212 @@ function HomeFeaturedCities({ data, loading }: { data?: HomeData; loading: boole
 }
 
 function HomeWorld({ data, loading }: { data?: HomeData; loading: boolean }) {
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  const stats = data
+    ? [
+        {
+          icon: Globe2,
+          label: "vueltas al mundo",
+          value: data.profileStats.worldRounds.toLocaleString("es-ES", {
+            maximumFractionDigits: 2,
+          }),
+          detail: `${Math.round(data.profileStats.totalKm).toLocaleString("es-ES")} km recorridos`,
+        },
+        {
+          icon: Footprints,
+          label: "vueltas al mundo andando",
+          value: data.profileStats.walkingWorldRounds.toLocaleString("es-ES", {
+            maximumFractionDigits: 2,
+          }),
+          detail: `${Math.round(data.profileStats.walkingKm).toLocaleString("es-ES")} km andando`,
+        },
+        {
+          icon: Landmark,
+          label: "días visitando",
+          value: Math.round(data.profileStats.visitingDays).toLocaleString("es-ES"),
+          detail: `(${(data.profileStats.visitingDays / 365.25).toLocaleString("es-ES", { maximumFractionDigits: 2 })} años)`,
+        },
+        {
+          icon: Bus,
+          label: "días a bordo",
+          value: data.profileStats.travellingDays.toLocaleString("es-ES", {
+            maximumFractionDigits: 1,
+          }),
+          detail: `${Math.round(data.profileStats.travellingKm).toLocaleString("es-ES")} km`,
+        },
+      ]
+    : [];
   return (
     <section id="mapamundi" className="mt-16 scroll-mt-24" aria-label="Mi mundo en cifras">
       <SectionHeading
         eyebrow="Mapamundi"
         title="Mi mundo en cifras"
-        text="Todos los países del diario, con sus ciudades. Toca un país o abre el mapamundi completo."
+        text="Los países visitados, coloreados en el mapa con sus banderas y datos. Pincha un país en los filtros para centrarlo."
       />
       {loading ? (
         <SectionSkeleton label="Cargando países" />
       ) : !data ? (
         <SectionEmpty text="Sin datos de países por ahora." />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary via-card to-accent/30 p-6 shadow-soft lg:col-span-2">
-            <Globe2 className="absolute -right-8 -top-8 h-48 w-48 text-primary/10" aria-hidden="true" />
-            <div className="relative grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-              {[
-                {
-                  icon: Globe2,
-                  label: "vueltas al mundo",
-                  value: data.profileStats.worldRounds.toLocaleString("es-ES", {
-                    maximumFractionDigits: 2,
-                  }),
-                  detail: `${Math.round(data.profileStats.totalKm).toLocaleString("es-ES")} km recorridos`,
-                },
-                {
-                  icon: Footprints,
-                  label: "vueltas al mundo andando",
-                  value: data.profileStats.walkingWorldRounds.toLocaleString("es-ES", {
-                    maximumFractionDigits: 2,
-                  }),
-                  detail: `${Math.round(data.profileStats.walkingKm).toLocaleString("es-ES")} km andando`,
-                },
-                {
-                  icon: Landmark,
-                  label: "días visitando",
-                  value: Math.round(data.profileStats.visitingDays).toLocaleString("es-ES"),
-                  detail: `(${(data.profileStats.visitingDays / 365.25).toLocaleString("es-ES", { maximumFractionDigits: 2 })} años)`,
-                },
-                {
-                  icon: Bus,
-                  label: "días a bordo",
-                  value: data.profileStats.travellingDays.toLocaleString("es-ES", {
-                    maximumFractionDigits: 1,
-                  }),
-                  detail: `${Math.round(data.profileStats.travellingKm).toLocaleString("es-ES")} km`,
-                },
-              ].map(({ icon: Icon, label, value, detail }) => (
+        <>
+          {/* Cabecera de la sección: las cuatro estadísticas de Profile. */}
+          <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary via-card to-accent/30 p-4 shadow-soft sm:p-6">
+            <Globe2
+              className="absolute -right-8 -top-8 h-48 w-48 text-primary/10"
+              aria-hidden="true"
+            />
+            <div className="relative grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+              {stats.map(({ icon: Icon, label, value, detail }) => (
                 <div
                   key={label}
-                  className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-card/80 p-4 backdrop-blur"
+                  className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-card/80 p-3 backdrop-blur sm:p-4"
                 >
-                  <Icon className="h-9 w-9 shrink-0 text-primary" aria-hidden="true" />
+                  <Icon
+                    className="h-8 w-8 shrink-0 text-primary sm:h-9 sm:w-9"
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0">
-                    <span className="block font-display text-2xl font-bold tabular-nums">
+                    <span className="block font-display text-xl font-bold tabular-nums sm:text-2xl">
                       {value}
                     </span>
-                    <span className="block text-sm text-muted-foreground">{label}</span>
+                    <span className="block text-xs text-muted-foreground sm:text-sm">{label}</span>
                     <span className="block text-xs text-muted-foreground">{detail}</span>
                   </span>
                 </div>
               ))}
             </div>
-            <Link
-              to="/explore/countries"
-              search={{ view: "map" } as never}
-              className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-medium text-primary-foreground transition hover:brightness-110"
-            >
-              <Globe2 className="h-4 w-4" /> Abrir el mapamundi
-            </Link>
           </div>
-          <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <h3 className="font-display text-xl font-bold">Índice por país</h3>
-            {data.countries.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">Todavía no hay países públicos.</p>
-            ) : (
-              <ul className="mt-4 flex max-h-72 flex-wrap gap-2 overflow-y-auto pr-1">
-                {data.countries.map(({ country, cities }) => (
-                  <li key={country}>
-                    <Link
-                      to="/explore/countries/$country"
-                      params={{ country }}
-                      search={{ view: "map" } as never}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-sm transition hover:bg-secondary"
+
+          {/* Mapamundi incrustado a la izquierda y filtros de país a la derecha. */}
+          <div className="mt-5 grid gap-5 lg:grid-cols-3">
+            <div className="min-w-0 lg:col-span-2">
+              {data.countries.length === 0 ? (
+                <SectionEmpty text="Todavía no hay países públicos que mostrar en el mapa." />
+              ) : (
+                <Suspense
+                  fallback={
+                    <div
+                      className="grid h-[380px] w-full place-items-center rounded-3xl border border-border bg-secondary text-sm text-muted-foreground lg:h-[520px]"
+                      aria-busy="true"
                     >
-                      {country}
-                      <span className="tabular-nums text-muted-foreground">{cities}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <span className="inline-flex items-center gap-2">
+                        <Globe2 className="h-5 w-5 animate-pulse text-primary" aria-hidden="true" />
+                        Cargando el mapamundi…
+                      </span>
+                    </div>
+                  }
+                >
+                  <HomeWorldMap
+                    rows={data.countries}
+                    selectedCountry={selectedCountry}
+                    onSelectCountry={setSelectedCountry}
+                  />
+                </Suspense>
+              )}
+              <p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                <span>
+                  <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-red-600" />
+                  Visitados
+                </span>
+                <span>
+                  <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-blue-600" />
+                  Planificados
+                </span>
+                <span>
+                  <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-green-600" />
+                  En curso
+                </span>
+                {selectedCountry && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCountry(null)}
+                    className="font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    Volver a la vista general
+                  </button>
+                )}
+              </p>
+            </div>
+            <div className="min-w-0 rounded-3xl border border-border bg-card p-5 shadow-soft sm:p-6">
+              <h3 className="font-display text-xl font-bold">Países</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Pincha un país y el mapamundi se centra en él.
+              </p>
+              {data.countries.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Todavía no hay países públicos.
+                </p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCountry(null)}
+                    aria-pressed={selectedCountry === null}
+                    className={`mt-4 flex w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
+                      selectedCountry === null
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary/60 hover:bg-secondary"
+                    }`}
+                  >
+                    <Globe2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Vista general
+                    <span
+                      className={`ml-auto tabular-nums ${
+                        selectedCountry === null
+                          ? "text-primary-foreground/80"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {data.countries.length}
+                    </span>
+                  </button>
+                  <ul className="mt-2 flex max-h-80 flex-col gap-1 overflow-y-auto pr-1 lg:max-h-[400px]">
+                    {data.countries.map((row) => {
+                      const flag = countryFlagUrl(row.country);
+                      const active = row.country === selectedCountry;
+                      return (
+                        <li key={row.country}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCountry(active ? null : row.country)}
+                            aria-pressed={active}
+                            className={`flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left text-sm transition ${
+                              active
+                                ? "bg-primary font-medium text-primary-foreground"
+                                : "bg-secondary/40 hover:bg-secondary"
+                            }`}
+                          >
+                            {flag ? (
+                              <img
+                                src={flag}
+                                alt=""
+                                className="h-4 w-6 shrink-0 rounded-sm object-cover shadow-sm"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span
+                                className="h-4 w-6 shrink-0 rounded-sm bg-secondary"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="min-w-0 truncate">{row.country}</span>
+                            <span
+                              className={`ml-auto shrink-0 tabular-nums ${
+                                active ? "text-primary-foreground/80" : "text-muted-foreground"
+                              }`}
+                            >
+                              {row.cities} {row.cities === 1 ? "ciudad" : "ciudades"}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </section>
   );

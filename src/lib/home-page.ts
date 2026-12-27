@@ -156,6 +156,19 @@ export interface HomeFavoriteLists {
   hotels: any[];
 }
 
+/** Fila de país para el mapamundi incrustado de la portada. */
+export interface HomeCountryRow {
+  country: string;
+  cities: number;
+  trips: number;
+  visits: number;
+  days: number;
+  livedYears: number;
+  lat: number | null;
+  lng: number | null;
+  status: "visited" | "planned" | "ongoing";
+}
+
 export interface HomePageData {
   counters: { countries: number; trips: number; cities: number; places: number };
   totals: { photos: number; kmAvion: number; cityDays: number };
@@ -184,7 +197,8 @@ export interface HomePageData {
   mostVisitedCountries: Array<{ country: string; times: number }>;
   /** Ciudades favoritas/destacadas con foto para tarjetas. */
   featuredCities: any[];
-  countries: Array<{ country: string; cities: number }>;
+  /** Países para el mapamundi de la portada, con datos de visitas. */
+  countries: HomeCountryRow[];
   searchIndex: {
     trips: any[];
     cities: any[];
@@ -266,8 +280,8 @@ async function fetchProfilesForStats(userId: string | null) {
 
 export async function fetchHomePageData(userId: string | null): Promise<HomePageData> {
   const specs: Array<[string, Promise<any[]>]> = [
-    ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url", userId)],
-    ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado", userId)],
+    ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url,lat,lng", userId)],
+    ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado,status", userId)],
     ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
     ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
     ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
@@ -353,12 +367,77 @@ export async function fetchHomePageData(userId: string | null): Promise<HomePage
     )
     .slice(0, 4);
 
-  const countryCounts = new Map<string, number>();
-  for (const city of cities) {
-    if (city.country) countryCounts.set(city.country, (countryCounts.get(city.country) ?? 0) + 1);
+  // Países del mapamundi: mismo criterio público que la «vista mapa» de
+  // Países (visitas, estado y centro medio de sus ciudades), sobre los
+  // datos ya filtrados por el parámetro todos/un viajero.
+  const countryMap = new Map<
+    string,
+    {
+      cities: number;
+      trips: number;
+      visits: number;
+      days: number;
+      pts: Array<{ lat: number; lng: number }>;
+      visited: boolean;
+      planned: boolean;
+      ongoing: boolean;
+    }
+  >();
+  const countryEntry = (country: string) => {
+    const key = country.trim();
+    if (!countryMap.has(key))
+      countryMap.set(key, {
+        cities: 0,
+        trips: 0,
+        visits: 0,
+        days: 0,
+        pts: [],
+        visited: false,
+        planned: false,
+        ongoing: false,
+      });
+    return countryMap.get(key)!;
+  };
+  for (const trip of trips) {
+    for (const country of Array.isArray(trip.countries) ? trip.countries : []) {
+      if (!country) continue;
+      const entry = countryEntry(country);
+      const times = Number(trip.veces_visitado ?? 0) || 0;
+      entry.trips += 1;
+      entry.visits += Math.max(0, times || (trip.status === "finished" ? 1 : 0));
+      entry.visited ||= times > 0 || trip.status === "finished";
+      entry.planned ||= trip.status === "planned";
+      entry.ongoing ||= trip.status === "ongoing";
+    }
   }
-  const countries = [...countryCounts.entries()]
-    .map(([country, count]) => ({ country, cities: count }))
+  for (const city of cities) {
+    if (!city.country) continue;
+    const entry = countryEntry(city.country);
+    entry.cities += 1;
+    entry.days += Math.max(0, Number(city.dias ?? 0) || 0);
+    if (city.lat != null && city.lng != null)
+      entry.pts.push({ lat: Number(city.lat), lng: Number(city.lng) });
+  }
+  const countries: HomeCountryRow[] = [...countryMap.entries()]
+    .map(([country, entry]) => ({
+      country,
+      cities: entry.cities,
+      trips: entry.trips,
+      visits: entry.visits,
+      days: entry.days,
+      livedYears: entry.days / 365.25,
+      lat: entry.pts.length
+        ? entry.pts.reduce((sum, point) => sum + point.lat, 0) / entry.pts.length
+        : null,
+      lng: entry.pts.length
+        ? entry.pts.reduce((sum, point) => sum + point.lng, 0) / entry.pts.length
+        : null,
+      status: (entry.ongoing
+        ? "ongoing"
+        : entry.visited
+          ? "visited"
+          : "planned") as HomeCountryRow["status"],
+    }))
     .sort((a, b) => b.cities - a.cities || a.country.localeCompare(b.country, "es"));
 
   const essentialByCity = new Map<string, any[]>();
