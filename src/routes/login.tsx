@@ -16,8 +16,19 @@ import {
   type PublicCopyMatch,
 } from "@/lib/public-copy";
 import { PublicCopyReviewDialog } from "@/components/PublicCopyReviewDialog";
+import {
+  loginRedirectNavigateOptions,
+  rememberLoginRedirect,
+  safeLoginRedirect,
+  takeRememberedLoginRedirect,
+} from "@/lib/login-redirect";
 
-const searchSchema = z.object({ mode: z.enum(["signin", "signup"]).optional() });
+const searchSchema = z.object({
+  mode: z.enum(["signin", "signup"]).optional(),
+  // Destino privado tras el login (menú «Inicio» de la portada). Solo se
+  // aceptan rutas internas de la lista blanca de `@/lib/login-redirect`.
+  redirect: z.string().optional(),
+});
 
 export const Route = createFileRoute("/login")({
   validateSearch: searchSchema,
@@ -31,7 +42,8 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { mode } = Route.useSearch();
+  const { mode, redirect: redirectParam } = Route.useSearch();
+  const redirectDestination = safeLoginRedirect(redirectParam);
   const navigate = useNavigate();
   const [isSignup, setIsSignup] = useState(mode === "signup");
   const [email, setEmail] = useState("");
@@ -64,9 +76,18 @@ function LoginPage() {
         await navigate({ to: "/", replace: true });
         return;
       }
+      const destination = redirectDestination ?? takeRememberedLoginRedirect();
+      if (destination) {
+        await navigate(loginRedirectNavigateOptions(destination) as never);
+        return;
+      }
       const pending = takePendingPublicCopy();
       if (!pending) {
-        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
+        await navigate({
+          to: "/dashboard",
+          replace: true,
+          search: { start: false, allowEmpty: false },
+        });
         return;
       }
       try {
@@ -88,7 +109,11 @@ function LoginPage() {
         });
       } catch (error: any) {
         toast.error(error?.message ?? "No se pudo copiar el contenido");
-        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
+        await navigate({
+          to: "/dashboard",
+          replace: true,
+          search: { start: false, allowEmpty: false },
+        });
       }
     };
 
@@ -105,7 +130,7 @@ function LoginPage() {
       });
     }
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, redirectDestination]);
 
   const confirmPendingCopy = async (newSourceIds: string[]) => {
     if (!pendingCopy || !pendingUserId) return;
@@ -144,7 +169,7 @@ function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Bienvenido de vuelta");
-        await navigate({ to: "/dashboard", replace: true, search: { start: false, allowEmpty: false } });
+        await navigate(loginRedirectNavigateOptions(redirectDestination ?? "/dashboard") as never);
       }
     } catch (err: any) {
       toast.error(err.message || "Algo ha ido mal");
@@ -155,8 +180,11 @@ function LoginPage() {
 
   const handleGoogle = async () => {
     setLoading(true);
+    rememberLoginRedirect(redirectDestination);
     const res = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: `${window.location.origin}/login`,
+      redirect_uri: redirectDestination
+        ? `${window.location.origin}/login?redirect=${encodeURIComponent(redirectDestination)}`
+        : `${window.location.origin}/login`,
       extraParams: { prompt: "select_account" },
     });
     if (res.error) {

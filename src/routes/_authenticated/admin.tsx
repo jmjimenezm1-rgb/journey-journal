@@ -1,4 +1,5 @@
 import { NotificationSettings } from "@/components/admin/NotificationSettings";
+import { HomePageSettings } from "@/components/admin/HomePageSettings";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -908,6 +909,8 @@ function AdminPage() {
           </div>
         )}
       </section>
+
+      <HomePageSettings />
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">

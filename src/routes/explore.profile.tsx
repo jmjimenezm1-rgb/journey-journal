@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { BackButton } from "@/components/BackButton";
 import { ProfileDashboard, type ProfileDashboardData } from "@/routes/_authenticated/profile";
 import { cityDaysMap, norm } from "@/lib/profile-stats";
+import { fetchPublicTravelerId } from "@/lib/home-page";
 
 export const Route = createFileRoute("/explore/profile")({
   head: () => ({ meta: [{ title: "Diario de nuestros viajeros · Travesías" }] }),
@@ -206,11 +207,20 @@ async function loadPublicDashboard(userId?: string) {
 
 function PublicProfilePage() {
   const { userId } = Route.useSearch();
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["public-profile-dashboard", userId],
-    queryFn: () => loadPublicDashboard(userId),
+  // Coherencia con la portada: sin viajero explícito en la URL, se aplica
+  // el parámetro de Admin (un viajero concreto o todos los viajeros).
+  const { data: adminTravelerId, isLoading: travelerLoading } = useQuery({
+    queryKey: ["public-traveler-id"],
+    queryFn: fetchPublicTravelerId,
+    enabled: !userId,
   });
-  if (isLoading)
+  const effectiveUserId = userId ?? adminTravelerId ?? undefined;
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["public-profile-dashboard", effectiveUserId],
+    queryFn: () => loadPublicDashboard(effectiveUserId),
+    enabled: Boolean(userId) || !travelerLoading,
+  });
+  if (isLoading || (!userId && travelerLoading))
     return (
       <>
         <SiteHeader showBack={false} />

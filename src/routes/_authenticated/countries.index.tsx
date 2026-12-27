@@ -30,6 +30,7 @@ import { getHeicPreview, isHeicSource } from "@/lib/heic";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { cityDaysMap, countryDaysMap, daysLived, pct, yearsRange, type ProfileLite } from "@/lib/profile-stats";
 import { countryFigure, type CountryFigureSettings } from "@/lib/country-figures";
+import { fetchPublicTravelerId } from "@/lib/home-page";
 import visitedStamp from "@/assets/visitado.jpg";
 import publicPassportTraveler from "@/assets/public-passport-traveler.jpg";
 
@@ -89,6 +90,156 @@ const normCountry = (value?: string | null) =>
 
 export type CountriesOverviewView = "table" | "map" | "data" | "passport" | "journey" | "timeline";
 
+function buildCountryRows({
+  trips,
+  cities,
+  essentialPlaces,
+  profile,
+  publicMode,
+  publicTripIds,
+  publicTripCities,
+}: {
+  trips: any[];
+  cities: any[];
+  essentialPlaces: any[];
+  profile: any;
+  publicMode: boolean;
+  publicTripIds: string[];
+  publicTripCities: Array<{ trip_id: string; city_id: string }>;
+}): CountryRow[] {
+  const map = new Map<
+    string,
+    {
+      trips: number;
+      visits: number;
+      cities: number;
+      years: Set<string>;
+      km: number;
+      pts: Array<{ lat: number; lng: number }>;
+      visited: boolean;
+      planned: boolean;
+      ongoing: boolean;
+      days: number;
+      firstVisit: string | null;
+      lastVisit: string | null;
+    }
+  >();
+  const get = (c: string) => {
+    const key = c.trim();
+    if (!map.has(key))
+      map.set(key, {
+        trips: 0,
+        visits: 0,
+        cities: 0,
+        years: new Set(),
+        km: 0,
+        pts: [],
+        visited: false,
+        planned: false,
+        ongoing: false,
+        days: 0,
+        firstVisit: null,
+        lastVisit: null,
+      });
+    return map.get(key)!;
+  };
+  for (const t of (trips ?? []) as any[]) {
+    for (const c of t.countries ?? []) {
+      if (!c) continue;
+      const e = get(c);
+      const visits = Number(t.veces_visitado ?? 0) || 0;
+      e.trips += visits;
+      e.visits += Math.max(0, visits || (t.status === "finished" ? 1 : 0));
+      e.visited ||= visits > 0 || t.status === "finished";
+      e.planned ||= t.status === "planned";
+      e.ongoing ||= t.status === "ongoing";
+      e.km += Number(t.km_avion ?? 0);
+      if (t.start_date) e.years.add(String(new Date(t.start_date).getFullYear()));
+      if (t.start_date && (!e.firstVisit || t.start_date < e.firstVisit)) e.firstVisit = t.start_date;
+      const tripEnd = t.end_date || t.start_date;
+      if (tripEnd && (!e.lastVisit || tripEnd > e.lastVisit)) e.lastVisit = tripEnd;
+    }
+  }
+  for (const c of (cities ?? []) as any[]) {
+    if (!c.country) continue;
+    if (
+      publicMode &&
+      (publicTripIds.length === 0 ||
+        !(publicTripCities ?? []).some((link: any) => link.city_id === c.id))
+    )
+      continue;
+    const e = get(c.country);
+    e.cities += 1;
+    e.days += Math.max(0, Number(c.dias ?? 0) || 0);
+    if (c.lat != null && c.lng != null) e.pts.push({ lat: Number(c.lat), lng: Number(c.lng) });
+  }
+  const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
+  const essentialByCountry = new Map<string, number>();
+  const topEssentialByCountry = new Map<string, Array<{ name: string; rating: number }>>();
+  for (const place of (essentialPlaces ?? []) as any[]) {
+    const country = cityCountryMap.get(place.city_id);
+    if (country) {
+      essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
+      const rating = Number(place.rating ?? 0) || 0;
+      const current = topEssentialByCountry.get(country) ?? [];
+      current.push({ name: String(place.name ?? ""), rating });
+      current.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "es"));
+      topEssentialByCountry.set(country, current.slice(0, 3));
+    }
+  }
+  const dayMap = countryDaysMap(
+    ((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })),
+    profile ?? undefined,
+  );
+  const cityDayMap = cityDaysMap(
+    ((cities ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
+    profile ?? undefined,
+  );
+  const topCitiesByCountry = new Map<string, Array<{ name: string; days: number }>>();
+  for (const city of (cities ?? []) as any[]) {
+    const days = publicMode
+      ? Math.max(0, Number(city.dias ?? 0) || 0)
+      : Math.max(0, Number(cityDayMap.get(city.id) ?? 0));
+    if (!city.country || !city.name || days <= 0) continue;
+    const key = normCountry(city.country);
+    const current = topCitiesByCountry.get(key) ?? [];
+    const existing = current.find((item) => normCountry(item.name) === normCountry(city.name));
+    if (existing) existing.days += days;
+    else current.push({ name: String(city.name), days });
+    current.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "es"));
+    topCitiesByCountry.set(key, current.slice(0, 3));
+  }
+  return (
+    [...map.entries()]
+      .map(([country, e]) => ({
+        country,
+        trips: e.trips,
+        visits: e.visits,
+        cities: e.cities,
+        essentialPlaces: essentialByCountry.get(country) ?? 0,
+        topEssentialPlaces: (topEssentialByCountry.get(country) ?? [])
+          .map((place) => place.name)
+          .filter(Boolean),
+        topCities: topCitiesByCountry.get(normCountry(country)) ?? [],
+        years: yearsRange(e.years),
+        livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
+        km: e.km,
+        days: publicMode ? e.days : (dayMap.get(country) ?? 0),
+        firstVisit: e.firstVisit,
+        lastVisit: e.lastVisit,
+        lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
+        lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
+        status: (e.ongoing
+          ? "ongoing"
+          : e.visited
+            ? "visited"
+            : "planned") as CountryRow["status"],
+      }))
+      //.sort((a, b) => a.country.localeCompare(b.country));
+      .sort((a, b) => b.trips - a.trips)
+  );
+}
+
 export function CountriesPage({
   publicMode = false,
   initialView = "map",
@@ -106,6 +257,14 @@ export function CountriesPage({
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
     staleTime: 5 * 60 * 1000,
   });
+  // Viajero del pasaporte público: el de la URL si viene, si no el
+  // seleccionado en Admin para la portada (null = todos los viajeros).
+  const { data: adminTravelerId } = useQuery({
+    queryKey: ["public-traveler-id"],
+    queryFn: fetchPublicTravelerId,
+    enabled: publicMode && !publicProfileId,
+  });
+  const effectivePublicProfileId = publicProfileId ?? adminTravelerId ?? undefined;
   const [metrics, setMetrics] = useState<Set<DisplayMetric>>(() => new Set(["visits", "lived"]));
   const [showFlags, setShowFlags] = useState(true);
   const navigate = useNavigate();
@@ -154,7 +313,7 @@ export function CountriesPage({
     queryFn: async () => {
       let query = supabase
         .from("trips")
-        .select("id,name,countries,start_date,end_date,veces_visitado,km_avion,status,cover_url,copied_from_trip_id");
+        .select("id,user_id,name,countries,start_date,end_date,veces_visitado,km_avion,status,cover_url,copied_from_trip_id");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
         if (!currentUserId) return [];
@@ -172,7 +331,7 @@ export function CountriesPage({
     queryFn: async () => {
       let query = supabase
         .from("cities")
-        .select("id,name,country,lat,lng,dias,cover_url,copied_from_city_id");
+        .select("id,user_id,name,country,lat,lng,dias,cover_url,copied_from_city_id");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
         if (!currentUserId) return [];
@@ -241,11 +400,11 @@ export function CountriesPage({
     },
   });
   const { data: profile } = useQuery({
-    queryKey: ["profile-basics", publicMode, publicProfileId],
-    enabled: (!publicMode && Boolean(currentUserId)) || (publicMode && view === "passport" && Boolean(publicProfileId)),
+    queryKey: ["profile-basics", publicMode, effectivePublicProfileId],
+    enabled: (!publicMode && Boolean(currentUserId)) || (publicMode && view === "passport" && Boolean(effectivePublicProfileId)),
     queryFn: async () => {
-      if ((!publicMode && !currentUserId) || (publicMode && !publicProfileId)) return null;
-      const profileId = publicMode ? publicProfileId : currentUserId;
+      if ((!publicMode && !currentUserId) || (publicMode && !effectivePublicProfileId)) return null;
+      const profileId = publicMode ? effectivePublicProfileId : currentUserId;
       if (!profileId) return null;
       return (
         await supabase
@@ -259,11 +418,11 @@ export function CountriesPage({
     },
   });
   const { data: profileAvatarPhoto } = useQuery({
-    queryKey: ["passport-avatar-photo", publicMode, publicProfileId, (profile as any)?.avatar_url],
-    enabled: view === "passport" && Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(publicProfileId)),
+    queryKey: ["passport-avatar-photo", publicMode, effectivePublicProfileId, (profile as any)?.avatar_url],
+    enabled: view === "passport" && Boolean((profile as any)?.avatar_url) && (!publicMode || Boolean(effectivePublicProfileId)),
     queryFn: async () => {
       const avatarUrl = (profile as any)?.avatar_url as string | undefined;
-      const ownerId = publicMode ? publicProfileId : currentUserId;
+      const ownerId = publicMode ? effectivePublicProfileId : currentUserId;
       if (!ownerId || !avatarUrl) return null;
       for (let from = 0; ; from += 1000) {
         let photosQuery = supabase
@@ -291,7 +450,7 @@ export function CountriesPage({
     queryFn: async () => {
       let query = supabase
         .from("places")
-        .select("city_id,name,rating,relevance")
+        .select("user_id,city_id,name,rating,relevance")
         .eq("relevance", "imprescindible");
       if (publicMode) query = query.eq("visibility", "public");
       if (!publicMode) {
@@ -305,139 +464,42 @@ export function CountriesPage({
   });
   const lived = daysLived(profile ?? undefined);
 
-  const rows = useMemo<CountryRow[]>(() => {
-    const map = new Map<
-      string,
-      {
-        trips: number;
-        visits: number;
-        cities: number;
-        years: Set<string>;
-        km: number;
-        pts: Array<{ lat: number; lng: number }>;
-        visited: boolean;
-        planned: boolean;
-        ongoing: boolean;
-        days: number;
-        firstVisit: string | null;
-        lastVisit: string | null;
-      }
-    >();
-    const get = (c: string) => {
-      const key = c.trim();
-      if (!map.has(key))
-        map.set(key, {
-          trips: 0,
-          visits: 0,
-          cities: 0,
-          years: new Set(),
-          km: 0,
-          pts: [],
-          visited: false,
-          planned: false,
-          ongoing: false,
-          days: 0,
-          firstVisit: null,
-          lastVisit: null,
-        });
-      return map.get(key)!;
-    };
-    for (const t of (trips ?? []) as any[]) {
-      for (const c of t.countries ?? []) {
-        if (!c) continue;
-        const e = get(c);
-        const visits = Number(t.veces_visitado ?? 0) || 0;
-        e.trips += visits;
-        e.visits += Math.max(0, visits || (t.status === "finished" ? 1 : 0));
-        e.visited ||= visits > 0 || t.status === "finished";
-        e.planned ||= t.status === "planned";
-        e.ongoing ||= t.status === "ongoing";
-        e.km += Number(t.km_avion ?? 0);
-        if (t.start_date) e.years.add(String(new Date(t.start_date).getFullYear()));
-        if (t.start_date && (!e.firstVisit || t.start_date < e.firstVisit)) e.firstVisit = t.start_date;
-        const tripEnd = t.end_date || t.start_date;
-        if (tripEnd && (!e.lastVisit || tripEnd > e.lastVisit)) e.lastVisit = tripEnd;
-      }
-    }
-    for (const c of (cities ?? []) as any[]) {
-      if (!c.country) continue;
-      if (
-        publicMode &&
-        (publicTripIds.length === 0 ||
-          !(publicTripCities ?? []).some((link: any) => link.city_id === c.id))
-      )
-        continue;
-      const e = get(c.country);
-      e.cities += 1;
-      e.days += Math.max(0, Number(c.dias ?? 0) || 0);
-      if (c.lat != null && c.lng != null) e.pts.push({ lat: Number(c.lat), lng: Number(c.lng) });
-    }
-    const cityCountryMap = new Map(((cities ?? []) as any[]).map((c) => [c.id, c.country]));
-    const essentialByCountry = new Map<string, number>();
-    const topEssentialByCountry = new Map<string, Array<{ name: string; rating: number }>>();
-    for (const place of (essentialPlaces ?? []) as any[]) {
-      const country = cityCountryMap.get(place.city_id);
-      if (country) {
-        essentialByCountry.set(country, (essentialByCountry.get(country) ?? 0) + 1);
-        const rating = Number(place.rating ?? 0) || 0;
-        const current = topEssentialByCountry.get(country) ?? [];
-        current.push({ name: String(place.name ?? ""), rating });
-        current.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, "es"));
-        topEssentialByCountry.set(country, current.slice(0, 3));
-      }
-    }
-    const dayMap = countryDaysMap(
-      ((cities ?? []) as any[]).map((c) => ({ name: c.name, country: c.country, dias: c.dias })),
-      profile ?? undefined,
-    );
-    const cityDayMap = cityDaysMap(
-      ((cities ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, country: c.country, dias: c.dias })),
-      profile ?? undefined,
-    );
-    const topCitiesByCountry = new Map<string, Array<{ name: string; days: number }>>();
-    for (const city of (cities ?? []) as any[]) {
-      const days = publicMode
-        ? Math.max(0, Number(city.dias ?? 0) || 0)
-        : Math.max(0, Number(cityDayMap.get(city.id) ?? 0));
-      if (!city.country || !city.name || days <= 0) continue;
-      const key = normCountry(city.country);
-      const current = topCitiesByCountry.get(key) ?? [];
-      const existing = current.find((item) => normCountry(item.name) === normCountry(city.name));
-      if (existing) existing.days += days;
-      else current.push({ name: String(city.name), days });
-      current.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "es"));
-      topCitiesByCountry.set(key, current.slice(0, 3));
-    }
-    return (
-      [...map.entries()]
-        .map(([country, e]) => ({
-          country,
-          trips: e.trips,
-          visits: e.visits,
-          cities: e.cities,
-          essentialPlaces: essentialByCountry.get(country) ?? 0,
-          topEssentialPlaces: (topEssentialByCountry.get(country) ?? [])
-            .map((place) => place.name)
-            .filter(Boolean),
-          topCities: topCitiesByCountry.get(normCountry(country)) ?? [],
-          years: yearsRange(e.years),
-          livedYears: (publicMode ? e.days : (dayMap.get(country) ?? 0)) / 365.25,
-          km: e.km,
-          days: publicMode ? e.days : (dayMap.get(country) ?? 0),
-          firstVisit: e.firstVisit,
-          lastVisit: e.lastVisit,
-          lat: e.pts.length ? e.pts.reduce((s, p) => s + p.lat, 0) / e.pts.length : null,
-          lng: e.pts.length ? e.pts.reduce((s, p) => s + p.lng, 0) / e.pts.length : null,
-          status: (e.ongoing
-            ? "ongoing"
-            : e.visited
-              ? "visited"
-              : "planned") as CountryRow["status"],
-        }))
-        //.sort((a, b) => a.country.localeCompare(b.country));
-        .sort((a, b) => b.trips - a.trips)
-    );
-  }, [trips, cities, profile, essentialPlaces, publicMode, publicProfileId, publicTripIds, publicTripCities]);
+  const rows = useMemo<CountryRow[]>(
+    () =>
+      buildCountryRows({
+        trips: (trips ?? []) as any[],
+        cities: (cities ?? []) as any[],
+        essentialPlaces: (essentialPlaces ?? []) as any[],
+        profile,
+        publicMode,
+        publicTripIds,
+        publicTripCities: (publicTripCities ?? []) as any[],
+      }),
+    [trips, cities, profile, essentialPlaces, publicMode, publicTripIds, publicTripCities],
+  );
+  // Pasaporte público coherente con la portada: si Admin ha seleccionado
+  // un viajero concreto (o la URL trae profileId), sus datos son solo los
+  // de ese viajero; con «todos» se mantiene lo público de todos. El resto
+  // de vistas de Países no cambia.
+  const passportRows = useMemo<CountryRow[]>(() => {
+    if (!publicMode || !effectivePublicProfileId) return rows;
+    const ownTrips = ((trips ?? []) as any[]).filter((t) => t.user_id === effectivePublicProfileId);
+    const ownTripIds = ownTrips.map((t) => t.id);
+    return buildCountryRows({
+      trips: ownTrips,
+      cities: ((cities ?? []) as any[]).filter((c) => c.user_id === effectivePublicProfileId),
+      essentialPlaces: ((essentialPlaces ?? []) as any[]).filter(
+        (place) => place.user_id === effectivePublicProfileId,
+      ),
+      profile,
+      publicMode,
+      publicTripIds: ownTripIds,
+      publicTripCities: ((publicTripCities ?? []) as any[]).filter((link) =>
+        ownTripIds.includes(link.trip_id),
+      ),
+    });
+  }, [rows, trips, cities, essentialPlaces, profile, publicMode, effectivePublicProfileId, publicTripCities]);
+  const displayRows = visibleView === "passport" ? passportRows : rows;
 
   const countryRoute = publicMode ? "/explore/countries/$country" : "/countries/$country";
   const openCountry = (country: string, countryTab: "trips" | "cities" | "places") => {
@@ -455,9 +517,9 @@ export function CountriesPage({
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Travesías</p>
           <h1 className="truncate font-display text-3xl font-bold">Países visitados</h1>
           <p className="text-sm text-muted-foreground">
-            {rows.length} países · {rows.reduce((s, r) => s + r.cities, 0)} ciudades ·{" "}
-            {rows.reduce((s, r) => s + r.trips, 0)} viajes ·{" "}
-            {rows.reduce((s, r) => s + r.km, 0).toLocaleString()} km en avión
+            {displayRows.length} países · {displayRows.reduce((s, r) => s + r.cities, 0)} ciudades ·{" "}
+            {displayRows.reduce((s, r) => s + r.trips, 0)} viajes ·{" "}
+            {displayRows.reduce((s, r) => s + r.km, 0).toLocaleString()} km en avión
           </p>
         </div>
         <div className="flex w-fit max-w-full shrink-0 flex-wrap rounded-md border border-input p-0.5">
@@ -522,7 +584,7 @@ export function CountriesPage({
 
       {visibleView === "passport" ? (
         <PassportView
-          rows={rows}
+          rows={passportRows}
           profile={profile as any}
           profileAvatarPhoto={profileAvatarPhoto ?? null}
           countryRoute={countryRoute}
@@ -553,7 +615,7 @@ export function CountriesPage({
         />
       ) : null}
 
-      {rows.length === 0 && visibleView !== "timeline" ? (
+      {displayRows.length === 0 && visibleView !== "timeline" ? (
         <div className="rounded-2xl border border-dashed border-border p-16 text-center">
           <Globe2 className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-4 text-muted-foreground">Aún no hay países registrados en tus viajes.</p>
@@ -1705,7 +1767,7 @@ function PassportView({
   const expiryDate = issueDate
     ? new Date(new Date(issueDate).setFullYear(new Date(issueDate).getFullYear() + 10))
     : null;
-  const profileName = publicMode ? profile?.display_name || "Chiquita de Candelaria" : profile?.display_name || "Viajero";
+  const profileName = publicMode ? "Pepa de Candelaria" : profile?.display_name || "Viajero";
   const birthCity = publicMode ? profile?.birth_city || "Bogotá" : profile?.birth_city || "—";
   const residenceCity = publicMode
     ? profile?.residence_city || "Bogotá"
@@ -1841,7 +1903,7 @@ function PassportIdentity({
           ) : publicMode ? (
             <img
               src={publicPassportTraveler}
-              alt="Chiquita de Candelaria"
+              alt="Pepa de Candelaria"
               className="h-full w-full object-cover"
               loading="eager"
             />
