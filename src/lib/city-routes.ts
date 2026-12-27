@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
+import { placeCategoryLabel } from "@/lib/place-categories";
 
 export type StopKind = "place" | "restaurant" | "hotel";
 
@@ -241,7 +242,7 @@ export function exportRoutePDF(route: CityRoute, cityName: string) {
       if (s.hora_prevista) meta.push(`Hora: ${s.hora_prevista}`);
       if (s.duracion_min) meta.push(`Duración: ${formatMinutes(s.duracion_min)}`);
       if (s.coste_estimado) meta.push(`Coste: ${s.coste_estimado}`);
-      if (t2?.category) meta.push(`Categoría: ${t2.category}`);
+      if (t2?.category) meta.push(`Categoría: ${placeCategoryLabel(t2.category)}`);
       if (t2?.horario) meta.push(`Horario: ${t2.horario}`);
       if (meta.length) write(meta.join(" · "), 9);
       if (t2?.address) write(`Dirección: ${t2.address}`, 9);

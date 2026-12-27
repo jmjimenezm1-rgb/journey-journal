@@ -53,6 +53,14 @@ import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { hasAiAccess } from "@/lib/ai-access";
 import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
+import {
+  DEFAULT_PLACE_CATEGORY,
+  PLACE_CATEGORIES,
+  normalizePlaceCategory,
+  placeCategoryLabel,
+  toPlaceCategory,
+  type PlaceCategory,
+} from "@/lib/place-categories";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -67,19 +75,8 @@ export const Route = createFileRoute("/_authenticated/cities/$id")({
   component: CityDetail,
 });
 
-const PLACE_CATS = [
-  "monument",
-  "museum",
-  "viewpoint",
-  "park",
-  "beach",
-  "market",
-  "nightlife",
-  "shop",
-  "experience",
-  "other",
-] as const;
-type PlaceCat = (typeof PLACE_CATS)[number];
+const PLACE_CATS = PLACE_CATEGORIES;
+type PlaceCat = PlaceCategory;
 
 function useUserId() {
   const { data } = useQuery({
@@ -1051,7 +1048,7 @@ function PlacesSection({
                               {p.name}
                             </Link>
                             <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                              {p.category}
+                              {placeCategoryLabel(p.category)}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1152,7 +1149,7 @@ function PlaceForm({
     const fd = new FormData(e.currentTarget);
     const base: any = {
       name: String(fd.get("name") || "").slice(0, 160),
-      category: String(fd.get("category") || "other") as PlaceCat,
+      category: toPlaceCategory(String(fd.get("category") || DEFAULT_PLACE_CATEGORY)),
       description: String(fd.get("description") || "").slice(0, 1000) || null,
       address: String(fd.get("address") || "").slice(0, 240) || null,
       lat: fd.get("lat") ? Number(fd.get("lat")) : null,
@@ -1213,7 +1210,7 @@ function PlaceForm({
           <Label>Categoría</Label>
           <select
             name="category"
-            defaultValue={initial.category ?? "other"}
+            defaultValue={normalizePlaceCategory(initial.category) ?? DEFAULT_PLACE_CATEGORY}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             {PLACE_CATS.map((c) => (

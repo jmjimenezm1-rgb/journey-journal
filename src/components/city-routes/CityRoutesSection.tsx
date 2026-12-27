@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { DEFAULT_PLACE_CATEGORY, placeCategoryLabel } from "@/lib/place-categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,7 +59,7 @@ export function CityRoutesSection({
         supabase.from("hotels").select("id, name").eq("city_id", cityId).order("name"),
       ]);
       return [
-        ...((p.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "place" as const, category: x.category })),
+        ...((p.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "place" as const, category: placeCategoryLabel(x.category) })),
         ...((r.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "restaurant" as const, category: x.cuisine })),
         ...((h.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "hotel" as const })),
       ];
@@ -528,7 +529,7 @@ async function replaceRouteContent(
       index.set(key, data.id); return { kind, id: data.id };
     }
     const { data } = await supabase.from("places").insert({
-      ...base, visibility: "public", category: "other", description: p.descripcion ?? null,
+      ...base, visibility: "public", category: DEFAULT_PLACE_CATEGORY, description: p.descripcion ?? null,
       horario_visita: p.horario ?? null, motivo_visita: p.motivo_visita ?? null,
     }).select("id").single();
     if (!data) return null;

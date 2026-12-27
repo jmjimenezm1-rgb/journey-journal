@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { normalizePlaceCategory } from "@/lib/place-categories";
 import { HeicImage } from "@/components/HeicImage";
 import { PublicEngagement } from "@/components/PublicEngagement";
 import { MediaViewerDialog } from "@/components/MediaViewer";
@@ -19,6 +20,9 @@ import {
 } from "@/components/ui/select";
 import {
   Camera,
+  Footprints,
+  Plane,
+  TrainFront,
   CheckCircle2,
   Eye,
   ExternalLink,
@@ -664,18 +668,25 @@ function EssentialPlaceCard({
 }
 
 function categoryIcon(category: string | null | undefined) {
+  const normalized = normalizePlaceCategory(category);
   const Icon = {
-    monument: Landmark,
-    museum: Landmark,
-    viewpoint: Eye,
-    park: Trees,
-    beach: Umbrella,
-    market: Store,
-    nightlife: MoonStar,
-    shop: Store,
-    experience: Sparkles,
-  }[category ?? ""];
-  return Icon ? <Icon className="h-5 w-5" aria-label={category ?? undefined} /> : null;
+    Aeropuerto: Plane,
+    Comercio: Store,
+    "Estación": TrainFront,
+    Mercado: Store,
+    Mirador: Eye,
+    Monumento: Landmark,
+    Museo: Landmark,
+    Naturaleza: Trees,
+    "Ocio nocturno": MoonStar,
+    Otro: Sparkles,
+    Parque: Trees,
+    Playa: Umbrella,
+    Templos: Landmark,
+    "Zona arqueológica": Landmark,
+    "Paseos y plazas": Footprints,
+  }[normalized ?? "Otro"];
+  return <Icon className="h-5 w-5" aria-label={normalized ?? undefined} />;
 }
 
 export function PlaceDetail({

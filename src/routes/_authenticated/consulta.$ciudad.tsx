@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { DEFAULT_PLACE_CATEGORY } from "@/lib/place-categories";
 import { Loader2, Sparkles, Search, MapPin, UtensilsCrossed, Route as RouteIcon, ExternalLink, Phone, Globe, BookmarkPlus } from "lucide-react";
 import { AIManagerProvider, useAIManager } from "@/lib/ai-manager/store";
 import {
@@ -450,7 +451,7 @@ function ConsultaPage() {
         };
         const table = candidate.kind === "restaurant" ? "restaurants" : candidate.kind === "hotel" ? "hotels" : "places";
         const payload = candidate.kind === "place"
-          ? { ...row, description: candidate.place.description ?? null, category: "other" }
+          ? { ...row, description: candidate.place.description ?? null, category: DEFAULT_PLACE_CATEGORY }
           : candidate.kind === "restaurant"
             ? { ...row, description: candidate.place.description ?? null }
             : { ...row, notes: candidate.place.description ?? null };

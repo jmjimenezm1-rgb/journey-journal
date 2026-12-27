@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { cityDaysMap, movementTotals, norm } from "@/lib/profile-stats";
+import { normalizePlaceCategory } from "@/lib/place-categories";
 
 /**
  * Parámetros de la portada pública, configurados en Admin (privado) y
@@ -595,7 +596,7 @@ export async function fetchHomePageData(
 
   const collectionMap = new Map<string, { count: number; samples: string[] }>();
   for (const place of places) {
-    const name = String(place.categoria ?? place.category ?? "").trim();
+    const name = normalizePlaceCategory(place.categoria) ?? normalizePlaceCategory(place.category) ?? "";
     if (!name) continue;
     const entry = collectionMap.get(name) ?? { count: 0, samples: [] };
     entry.count += 1;

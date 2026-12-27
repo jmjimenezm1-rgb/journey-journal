@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
-import { supabase } from "@/integrations/supabase/client"; 
+import { supabase } from "@/integrations/supabase/client";
+import { placeCategoryLabel, toPlaceCategory } from "@/lib/place-categories"; 
 
 type CityRow = {
   tipo: "ciudad" | "lugar" | "restaurante" | "hotel";
@@ -158,7 +159,7 @@ export async function exportCitiesToExcel() {
         ...base,
         descripcion: p.description ?? "",
         nombre_item: p.name ?? "",
-        categoria: p.category ?? "",
+        categoria: placeCategoryLabel(p.category),
         direccion: p.address ?? "",
         url_google_maps: p.google_maps_url ?? "",
         visitado: p.visited ?? false,
@@ -490,7 +491,7 @@ export async function importCitiesFromExcel(
 
     try {
       if (tipo === "lugar" || tipo === "place") {
-        const category = normalizeText(r.categoria) || "other";
+        const category = toPlaceCategory(normalizeText(r.categoria));
 
         const placeData = {
           user_id: user.id,
