@@ -7,6 +7,7 @@ import { TopInstagram } from "@/components/overview/TopInstagram";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import { BackButton } from "@/components/BackButton";
 import { resolveCopiedIds } from "@/lib/copied-media";
+import { countryFlagUrl } from "@/lib/country-flags";
 import { Calendar, Clock, Coins, Languages, MapPin, Plane, Sun, Wallet } from "lucide-react";
 
 const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: "En curso", finished: "Finalizado" };
@@ -89,33 +90,94 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
       ? { to: "/explore/city-overview/$id" as const, params: { id } }
       : { to: "/city-overview/$id" as const, params: { id } };
 
+  const visibleCountries = (trip.countries ?? []).map((country: string) => String(country).trim()).filter(Boolean);
+
   return (
     <div className="space-y-10">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          {publicMode && <BackButton className="mt-1 border-primary text-primary hover:bg-primary/10" />}
-          <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
-          <h1 className="mt-2 font-display text-4xl font-bold">{trip.name}</h1>
-        {trip.countries?.length > 0 && (
-          <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
-          )}
+      {publicMode ? (
+        <>
+          <div className="flex items-start justify-between gap-4">
+            <BackButton className="border-primary text-primary hover:bg-primary/10" />
+            <PrintPdfButton title={`Viaje ${trip.name}`} />
           </div>
-        </div>
-        <PrintPdfButton title={`Viaje ${trip.name}`} />
-      </div>
+          {/* Cabecera igual que la de la ficha de viaje: portada con degradado,
+              estado, título y países sobre la imagen. */}
+          <div data-pdf-avoid-break="cover" className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+            <div className="relative aspect-[21/9] bg-gradient-to-br from-secondary to-clay">
+              {cover?.storage_path ? (
+                <HeicImage storagePath={cover.storage_path} alt={trip.name} className="h-full w-full object-cover" />
+              ) : trip.cover_url ? (
+                <img src={trip.cover_url} alt={trip.name} className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-primary"><Plane className="h-16 w-16" /></div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/70 to-transparent" />
+              <div className="absolute bottom-0 left-0 p-8">
+                <span className="rounded-full bg-cream/90 px-3 py-1 text-xs font-medium text-ink">{STATUS_LABEL[trip.status] ?? trip.status}</span>
+                <h1 className="mt-3 max-w-full break-words font-display text-xl font-bold leading-tight text-cream sm:text-2xl md:text-3xl">{trip.name}</h1>
+                {visibleCountries.length > 0 && (
+                  <p className="mt-2 flex items-center gap-1.5 text-cream/90"><MapPin className="h-4 w-4" />{visibleCountries.join(" · ")}</p>
+                )}
+              </div>
+            </div>
+            {(trip.start_date || trip.end_date || Number(trip.budget) > 0 || (trip.tags?.length ?? 0) > 0) && (
+              <div className="grid gap-6 p-8 md:grid-cols-3">
+                {(trip.start_date || trip.end_date) && (
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Fechas</p>
+                    <p className="mt-1 flex items-center gap-1.5 font-medium">
+                      <Calendar className="h-4 w-4" />
+                      {[trip.start_date, trip.end_date].filter(Boolean).map((date) => new Date(date as string).toLocaleDateString()).join(" → ")}
+                    </p>
+                  </div>
+                )}
+                {Number(trip.budget) > 0 && (
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Presupuesto</p>
+                    <p className="mt-1 flex items-center gap-1.5 font-medium"><Wallet className="h-4 w-4" />{trip.budget} €</p>
+                  </div>
+                )}
+                {(trip.tags?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Etiquetas</p>
+                    <p className="mt-1 font-medium">{trip.tags.join(", ")}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            {trip.description && (
+              <div className="border-t border-border px-8 py-6">
+                <p className="leading-relaxed text-foreground/90">{trip.description}</p>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
+              <h1 className="mt-2 font-display text-4xl font-bold">{trip.name}</h1>
+              {trip.countries?.length > 0 && (
+                <p className="mt-1 flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-4 w-4" />{trip.countries.join(" · ")}</p>
+              )}
+            </div>
+            <PrintPdfButton title={`Viaje ${trip.name}`} />
+          </div>
 
-      <div data-pdf-avoid-break="cover" className="overflow-hidden rounded-3xl border border-border bg-secondary">
-        <div className="aspect-[21/9]">
-          {cover?.storage_path ? (
-            <HeicImage storagePath={cover.storage_path} alt={trip.name} className="h-full w-full object-cover" />
-          ) : trip.cover_url ? (
-            <img src={trip.cover_url} alt={trip.name} className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-primary"><Plane className="h-12 w-12" /></div>
-          )}
-        </div>
-      </div>
+          <div data-pdf-avoid-break="cover" className="overflow-hidden rounded-3xl border border-border bg-secondary">
+            <div className="aspect-[21/9]">
+              {cover?.storage_path ? (
+                <HeicImage storagePath={cover.storage_path} alt={trip.name} className="h-full w-full object-cover" />
+              ) : trip.cover_url ? (
+                <img src={trip.cover_url} alt={trip.name} className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-primary"><Plane className="h-12 w-12" /></div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Itinerario en el mapa</h2>
@@ -129,7 +191,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
         />
       </section>
 
-      {trip.description && (
+      {!publicMode && trip.description && (
         <section>
           {/* <h2 className="mb-3 font-display text-2xl font-semibold">Descripción</h2>  */}
           <p className="max-w-3xl leading-relaxed text-foreground/85">{trip.description}</p>
@@ -146,7 +208,42 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
         {/*  <Box label="Veces visitado" value={trip.veces_visitado ?? "—"} /> */}
        {/*   <Box label="Km en avión" value={trip.km_avion ? `${trip.km_avion} km` : "—"} /> */}
        {/*   <Box label="Etiquetas" value={trip.tags?.length ? trip.tags.join(", ") : "—"} /> */}
-          <Box label="Países" value={trip.countries?.length ? trip.countries.join(", ") : "—"} /> 
+          <Box
+            label="Países"
+            value={
+              publicMode && visibleCountries.length > 0 ? (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {visibleCountries.map((country: string) => {
+                    const flag = countryFlagUrl(country);
+                    return (
+                      <Link
+                        key={country}
+                        to="/explore/countries/$country"
+                        params={{ country }}
+                        search={{ view: "table", countryTab: "cities" }}
+                        className="inline-flex items-center gap-1.5 hover:text-primary hover:underline"
+                      >
+                        {flag && (
+                          <img
+                            src={flag}
+                            alt={`Bandera de ${country}`}
+                            title={country}
+                            className="h-4 w-6 shrink-0 self-center rounded-sm object-cover shadow-sm"
+                            loading="lazy"
+                          />
+                        )}
+                        {country}
+                      </Link>
+                    );
+                  })}
+                </span>
+              ) : trip.countries?.length ? (
+                trip.countries.join(", ")
+              ) : (
+                "—"
+              )
+            }
+          />
         </div> 
       </section> 
 
