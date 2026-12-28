@@ -509,12 +509,7 @@ function HomeAdditionalSections() {
   ] as const;
   return (
     <section className="mt-16" aria-label="Apartados adicionales">
-      <div className="mb-6">
-        <h2 className="font-display text-3xl leading-tight md:text-4xl">
-          <span className="block font-light">Apartados adicionales</span>
-          <span className="block font-bold">para cerrar nuestra web</span>
-        </h2>
-      </div>
+      <SectionHeading eyebrow="Apartados adicionales" title="para cerrar nuestra web" />
       <div className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 lg:relative lg:left-1/2 lg:w-screen lg:max-w-none lg:-translate-x-1/2 lg:px-6">
         {cards.map(({ icon: Icon, label, to, search, bg }) => (
           <Link
