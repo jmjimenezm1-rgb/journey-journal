@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Eye, Loader2, Printer, Share } from "lucide-react";
+import { useRef, useState } from "react";
+import { Loader2, Printer, Share } from "lucide-react";
 import { toast } from "sonner";
 import { generatePagePdf, shareOrDownloadPagePdf, type GeneratedPagePdf } from "@/lib/page-pdf";
 import { Button } from "@/components/ui/button";
@@ -16,32 +16,13 @@ function isTouchDevice() {
   return window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
 }
 
-interface ReadyPdf extends GeneratedPagePdf {
-  url: string;
-}
-
 export function PrintPdfButton({ title }: { title: string }) {
   const [busy, setBusy] = useState(false);
-  const [readyPdf, setReadyPdf] = useState<ReadyPdf | null>(null);
+  const [readyPdf, setReadyPdf] = useState<GeneratedPagePdf | null>(null);
   const [sharing, setSharing] = useState(false);
-  const revokeTimers = useRef<number[]>([]);
+  const sharingRef = useRef(false);
 
-  useEffect(() => {
-    const timers = revokeTimers.current;
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
-
-  const scheduleRevoke = (url: string) => {
-    // Retraso amplio: si el PDF se abrió en otra pestaña, revocar al instante
-    // puede dejarla en blanco en Safari.
-    const timer = window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    revokeTimers.current.push(timer);
-  };
-
-  const closeDialog = () => {
-    if (readyPdf) scheduleRevoke(readyPdf.url);
-    setReadyPdf(null);
-  };
+  const closeDialog = () => setReadyPdf(null);
 
   const createPdf = async () => {
     if (busy) return;
@@ -52,7 +33,7 @@ export function PrintPdfButton({ title }: { title: string }) {
         // diálogo, porque Safari iOS rechaza compartir fuera de la
         // activación transitoria del toque que lo pide.
         const generated = await generatePagePdf(title, { mobile: true });
-        setReadyPdf({ ...generated, url: URL.createObjectURL(generated.blob) });
+        setReadyPdf(generated);
       } else {
         const result = await shareOrDownloadPagePdf(title);
         toast.success(result === "shared" ? "PDF compartido" : "PDF descargado");
@@ -67,42 +48,42 @@ export function PrintPdfButton({ title }: { title: string }) {
     }
   };
 
-  const viewPdf = () => {
-    if (!readyPdf) return;
-    const opened = window.open(readyPdf.url, "_blank");
-    if (!opened) toast.error("El navegador ha bloqueado la pestaña del PDF");
-  };
-
-  const sharePdf = async () => {
-    if (!readyPdf || sharing) return;
+  const sharePdf = () => {
+    if (!readyPdf || sharingRef.current) return;
+    if (typeof navigator.share !== "function") {
+      toast.error("Este navegador no permite guardar el PDF: no se ha guardado nada");
+      return;
+    }
+    sharingRef.current = true;
+    // Sin ningún await previo y solo con files: en iOS, compartir tras una
+    // espera o con title/text junto al archivo puede hacer que la hoja no se
+    // abra. No se usa canShare como puerta: en Safari puede devolver false
+    // para un PDF que la hoja sí acepta; si share falla, se avisa del motivo.
+    const sharePromise = navigator.share({ files: [readyPdf.file] });
     setSharing(true);
-    try {
-      if (navigator.share && navigator.canShare?.({ files: [readyPdf.file] })) {
-        await navigator.share({ title, files: [readyPdf.file] });
+    sharePromise
+      .then(() => {
         toast.success("PDF compartido");
         closeDialog();
-      } else {
-        const anchor = document.createElement("a");
-        anchor.href = readyPdf.url;
-        anchor.download = readyPdf.fileName;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        toast.success("Descarga iniciada: revisa la carpeta Descargas");
-        closeDialog();
-      }
-    } catch (error) {
-      if ((error as DOMException)?.name === "AbortError") {
-        // Cancelado por el usuario: no se ha guardado nada y el diálogo
-        // sigue abierto por si quiere verlo o reintentarlo.
-        toast("Compartir cancelado: el PDF no se ha guardado");
-      } else {
-        console.error("No se pudo compartir el PDF", error);
-        toast.error("No se pudo compartir el PDF");
-      }
-    } finally {
-      setSharing(false);
-    }
+      })
+      .catch((error: unknown) => {
+        const name = (error as DOMException)?.name;
+        if (name === "AbortError") {
+          toast("Compartir cancelado: el PDF no se ha guardado");
+        } else {
+          console.error("No se pudo compartir el PDF", error);
+          const sizeMb = (readyPdf.file.size / 1_000_000).toFixed(1).replace(".", ",");
+          toast.error(
+            name === "NotAllowedError"
+              ? "iOS no ha permitido abrir la hoja de compartir: el PDF no se ha guardado"
+              : `No se pudo compartir el PDF (${sizeMb} MB): no se ha guardado nada`,
+          );
+        }
+      })
+      .finally(() => {
+        sharingRef.current = false;
+        setSharing(false);
+      });
   };
 
   return (
@@ -132,14 +113,10 @@ export function PrintPdfButton({ title }: { title: string }) {
           <DialogHeader>
             <DialogTitle>PDF listo</DialogTitle>
             <DialogDescription>
-              Puedes verlo ahora o guardarlo y compartirlo donde quieras.
+              Toca Guardar / compartir y elige «Guardar en Archivos» o dónde quieras enviarlo.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button type="button" variant="outline" onClick={viewPdf} className="w-full sm:w-auto">
-              <Eye className="h-4 w-4" />
-              Ver PDF
-            </Button>
             <Button type="button" onClick={sharePdf} disabled={sharing} className="w-full sm:w-auto">
               {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share className="h-4 w-4" />}
               Guardar / compartir

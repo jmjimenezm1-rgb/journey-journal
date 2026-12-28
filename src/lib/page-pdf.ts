@@ -134,7 +134,7 @@ export async function generatePagePdf(
     ? detectedBackground
     : "#fffaf0";
 
-  const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+  const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: Boolean(options.mobile) });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 16;
@@ -152,9 +152,9 @@ export async function generatePagePdf(
   if (options.mobile) {
     // Safari iOS limita el área del canvas (~16,7 Mpx): en viajes largos se
     // baja la escala para no superar ese límite ni agotar la memoria.
-    const maxCanvasPixels = 15_000_000;
+    const maxCanvasPixels = 10_000_000;
     const areaScale = Math.sqrt(maxCanvasPixels / Math.max(1, width * captureHeight));
-    captureScale = Math.max(0.5, Math.min(captureScale, 1.5, areaScale));
+    captureScale = Math.max(0.5, Math.min(captureScale, 1.25, areaScale));
   }
   let contentHeight = captureHeight;
 
@@ -371,7 +371,14 @@ export async function generatePagePdf(
     const [red, green, blue] = pdfRgb(pageBackground);
     pdf.setFillColor(red, green, blue);
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
-    pdf.addImage(pageCanvas, "JPEG", margin, margin, contentWidth, (sourceHeight * contentWidth) / canvas.width);
+    pdf.addImage(
+      options.mobile ? pageCanvas.toDataURL("image/jpeg", 0.72) : pageCanvas,
+      "JPEG",
+      margin,
+      margin,
+      contentWidth,
+      (sourceHeight * contentWidth) / canvas.width,
+    );
 
     clickableLinks.forEach((link) => {
       const linkTop = Math.max(link.top, pageCuts[page]!);
