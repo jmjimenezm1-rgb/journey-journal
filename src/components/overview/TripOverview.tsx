@@ -6,6 +6,7 @@ import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
 import { BackButton } from "@/components/BackButton";
+import { CopyPublicButton } from "@/components/CopyPublicButton";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { countryFlagUrl } from "@/lib/country-flags";
 import { Calendar, Clock, Coins, Languages, MapPin, Plane, Sun, Wallet } from "lucide-react";
@@ -96,9 +97,12 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
     <div className="space-y-10">
       {publicMode ? (
         <>
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <BackButton className="border-primary text-primary hover:bg-primary/10" />
-            <PrintPdfButton title={`Viaje ${trip.name}`} />
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <CopyPublicButton kind="trip" id={tripId} />
+              <PrintPdfButton title={`Viaje ${trip.name}`} />
+            </div>
           </div>
           {/* Cabecera igual que la de la ficha de viaje: portada con degradado,
               estado, título y países sobre la imagen. */}
