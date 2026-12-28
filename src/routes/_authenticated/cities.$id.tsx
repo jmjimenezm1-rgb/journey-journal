@@ -52,7 +52,6 @@ import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { hasAiAccess } from "@/lib/ai-access";
-import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 import {
   DEFAULT_PLACE_CATEGORY,
   PLACE_CATEGORIES,
@@ -61,6 +60,11 @@ import {
   toPlaceCategory,
   type PlaceCategory,
 } from "@/lib/place-categories";
+import {
+  RESTAURANT_CATEGORIES,
+  normalizeRestaurantCategory,
+  restaurantCategoryLabel,
+} from "@/lib/restaurant-categories";
 
 export const Route = createFileRoute("/_authenticated/cities/$id")({
   head: () => ({ meta: [{ title: "Ciudad · Atlas" }] }),
@@ -1366,7 +1370,7 @@ function SiteDetailDialog({
               )}
               {siteType === "restaurant" && (site.cuisine || site.price_level) && (
                 <p className="text-sm text-muted-foreground">
-                  {[site.cuisine, site.price_level].filter(Boolean).join(" · ")}
+                  {[restaurantCategoryLabel(site.cuisine), site.price_level].filter(Boolean).join(" · ")}
                 </p>
               )}
               {site.notes && <p className="leading-relaxed text-foreground/85">{site.notes}</p>}
@@ -1436,7 +1440,6 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
-  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["restaurants", cityId],
     queryFn: async () => {
@@ -1513,15 +1516,6 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
           />
         )}
       </ItemDialog>
-      {detailItem && (
-        <EssentialPlacesPage
-          publicMode={false}
-          initialPlaceId={detailItem.id}
-          initialCityId={cityId}
-          initialSiteType="restaurant"
-          onInitialClose={() => setDetailItem(null)}
-        />
-      )}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -1543,15 +1537,15 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     />
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <button
-                          type="button"
-                          onClick={() => setDetailItem(r)}
-                          className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Link
+                          to="/essential-places"
+                          search={{ placeId: r.id, cityId, siteType: "restaurant" }}
+                          className="font-display text-lg font-semibold text-primary hover:underline"
                         >
                           {r.name}
-                        </button>
+                        </Link>
                         <p className="text-xs text-muted-foreground">
-                          {[r.cuisine, r.price_level].filter(Boolean).join(" · ")}
+                          {[restaurantCategoryLabel(r.cuisine), r.price_level].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1648,7 +1642,7 @@ function RestaurantForm({
     const fd = new FormData(e.currentTarget);
     const base: any = {
       name: String(fd.get("name") || "").slice(0, 160),
-      cuisine: String(fd.get("cuisine") || "").slice(0, 80) || null,
+      cuisine: normalizeRestaurantCategory(String(fd.get("cuisine") || "")),
       price_level: String(fd.get("price_level") || "").slice(0, 20) || null,
       address: String(fd.get("address") || "").slice(0, 240) || null,
       lat: fd.get("lat") ? Number(fd.get("lat")) : null,
@@ -1706,8 +1700,18 @@ function RestaurantForm({
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <Label>Cocina</Label>
-          <Input name="cuisine" maxLength={80} defaultValue={initial.cuisine ?? ""} />
+          <Label>Categoría</Label>
+          <select
+            name="cuisine"
+            defaultValue={normalizeRestaurantCategory(initial.cuisine)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          >
+            {RESTAURANT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <Label>Precio</Label>
@@ -1776,7 +1780,6 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
-  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["hotels", cityId],
     queryFn: async () => {
@@ -1850,15 +1853,6 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
           />
         )}
       </ItemDialog>
-      {detailItem && (
-        <EssentialPlacesPage
-          publicMode={false}
-          initialPlaceId={detailItem.id}
-          initialCityId={cityId}
-          initialSiteType="hotel"
-          onInitialClose={() => setDetailItem(null)}
-        />
-      )}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -1880,13 +1874,13 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     />
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <button
-                          type="button"
-                          onClick={() => setDetailItem(h)}
-                          className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Link
+                          to="/essential-places"
+                          search={{ placeId: h.id, cityId, siteType: "hotel" }}
+                          className="font-display text-lg font-semibold text-primary hover:underline"
                         >
                           {h.name}
-                        </button>
+                        </Link>
                         {h.check_in && (
                           <p className="text-xs text-muted-foreground">
                             {h.check_in} → {h.check_out ?? "?"}

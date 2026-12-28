@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_PLACE_CATEGORY, placeCategoryLabel } from "@/lib/place-categories";
+import { normalizeRestaurantCategory, restaurantCategoryLabel } from "@/lib/restaurant-categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,7 +61,7 @@ export function CityRoutesSection({
       ]);
       return [
         ...((p.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "place" as const, category: placeCategoryLabel(x.category) })),
-        ...((r.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "restaurant" as const, category: x.cuisine })),
+        ...((r.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "restaurant" as const, category: restaurantCategoryLabel(x.cuisine) })),
         ...((h.data ?? []) as any[]).map((x) => ({ id: x.id, name: x.name, kind: "hotel" as const })),
       ];
     },
@@ -519,7 +520,7 @@ async function replaceRouteContent(
       address: p.direccion ?? null, google_maps_url: p.google_maps_url ?? null,
     };
     if (kind === "restaurant") {
-      const { data } = await supabase.from("restaurants").insert({ ...base, visibility: "public", cuisine: p.categoria ?? null, description: p.descripcion ?? null, horario: p.horario ?? null }).select("id").single();
+      const { data } = await supabase.from("restaurants").insert({ ...base, visibility: "public", cuisine: normalizeRestaurantCategory(p.categoria), description: p.descripcion ?? null, horario: p.horario ?? null }).select("id").single();
       if (!data) return null;
       index.set(key, data.id); return { kind, id: data.id };
     }

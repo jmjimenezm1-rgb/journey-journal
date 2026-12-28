@@ -61,6 +61,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { OriginalHomePage } from "@/components/home/OriginalHomePage";
 import { WelcomeGuideButtons } from "@/components/home/WelcomeGuideButtons";
 import { countryFlagUrl } from "@/lib/country-flags";
+import {
+  RESTAURANT_CATEGORIES,
+  normalizeRestaurantCategory,
+} from "@/lib/restaurant-categories";
 
 // Mapamundi incrustado, en carga diferida para no penalizar el hero.
 const HomeWorldMap = lazy(() => import("@/components/home/HomeWorldMap"));
@@ -480,7 +484,7 @@ function featuredTarget(item: FeaturedItem) {
     case "city":
       return { to: "/explore/cities/$id", params: { id: item.content_id }, search: { placeId: undefined } };
     case "trip":
-      return { to: "/explore/trips/$id", params: { id: item.content_id }, search: undefined };
+      return { to: "/explore/trip-overview/$id", params: { id: item.content_id }, search: undefined };
     case "place":
       return { to: "/explore/essential-places", params: undefined, search: { placeId: item.content_id } };
     case "passport":
@@ -535,7 +539,7 @@ function HomeFeatured({
         <SectionEmpty text="Todavía no hay contenidos destacados." />
       ) : items.length === 0 && fallbackTrip ? (
         <Link
-          to="/explore/trips/$id"
+          to="/explore/trip-overview/$id"
           params={{ id: fallbackTrip.id }}
           className="group relative block overflow-hidden rounded-3xl border border-border shadow-soft"
         >
@@ -914,7 +918,15 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
   const allOptions = data?.oneDayAll ?? options;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [cityQuery, setCityQuery] = useState("");
-  const selected = allOptions.find((o) => o.city.id === selectedId) ?? options[0];
+  // Modo de la ruta: monumento (lugares imprescindibles, por defecto),
+  // restaurantes (con categoría) u hoteles.
+  const [mode, setMode] = useState<"places" | "restaurants" | "hotels">("places");
+  // Sin literal junto al icono hasta que José selecciona una categoría
+  // en la ventana emergente («Todas» incluida); null = aún sin seleccionar.
+  const [restaurantCategory, setRestaurantCategory] = useState<string | null>(null);
+  const [categoryPopupOpen, setCategoryPopupOpen] = useState(false);
+  const selected =
+    allOptions.find((o) => o.city.id === selectedId) ?? options[0] ?? allOptions[0];
   const cityMatches = useMemo(() => {
     const q = cityQuery.trim().toLocaleLowerCase("es");
     if (q.length < 2) return [];
@@ -926,12 +938,46 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
       )
       .slice(0, 8);
   }, [allOptions, cityQuery]);
+  const cityRestaurants = (selected?.restaurants ?? []).filter(
+    (r: any) =>
+      !restaurantCategory ||
+      restaurantCategory === "Todas" ||
+      normalizeRestaurantCategory(r.cuisine) === restaurantCategory,
+  );
+  const results: any[] =
+    mode === "restaurants"
+      ? cityRestaurants.slice(0, 8)
+      : mode === "hotels"
+        ? (selected?.hotels ?? [])
+        : (selected?.places ?? []);
+  const modeText =
+    mode === "restaurants"
+      ? !restaurantCategory || restaurantCategory === "Todas"
+        ? "Los restaurantes de la ciudad, para comer en una jornada."
+        : `Los restaurantes de ${restaurantCategory} de la ciudad, para comer en una jornada.`
+      : mode === "hotels"
+        ? "Los hoteles de la ciudad, para dormir esa noche."
+        : "Los lugares imprescindibles de la ciudad, en orden para recorrerlos en una jornada.";
+  const emptyText =
+    mode === "restaurants"
+      ? !restaurantCategory || restaurantCategory === "Todas"
+        ? `Todavía no hay restaurantes públicos en ${selected?.city.name}.`
+        : `Todavía no hay restaurantes de ${restaurantCategory} en ${selected?.city.name}.`
+      : mode === "hotels"
+        ? `Todavía no hay hoteles públicos en ${selected?.city.name}.`
+        : `Todavía no hay lugares imprescindibles en ${selected?.city.name}.`;
+  const modeButtonClass = (active: boolean) =>
+    `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${
+      active
+        ? "bg-primary text-primary-foreground"
+        : "bg-secondary text-foreground hover:bg-secondary/70"
+    }`;
   return (
     <section className="mt-16" aria-label="Si solo tienes un día">
       <SectionHeading
         eyebrow="Ruta exprés"
         title={selected ? `Si solo tienes un día en ${selected.city.name}` : "Si solo tienes un día…"}
-        text="Los lugares imprescindibles de la ciudad, en orden para recorrerlos en una jornada."
+        text={modeText}
       />
       {loading ? (
         <SectionSkeleton label="Cargando ruta de un día" />
@@ -957,7 +1003,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
               <ul className="mt-2 max-w-md overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-soft">
                 {cityMatches.length === 0 ? (
                   <li className="px-4 py-3 text-sm text-muted-foreground">
-                    Sin ciudades con lugares imprescindibles para esa búsqueda.
+                    Sin ciudades para esa búsqueda.
                   </li>
                 ) : (
                   cityMatches.map((option) => (
@@ -975,7 +1021,11 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                           <span className="text-muted-foreground">{option.city.country}</span>
                         )}
                         <span className="ml-auto text-xs text-muted-foreground">
-                          {option.places.length} lugares
+                          {mode === "restaurants"
+                            ? `${option.restaurants.length} restaurantes`
+                            : mode === "hotels"
+                              ? `${option.hotels.length} hoteles`
+                              : `${option.places.length} lugares`}
                         </span>
                       </button>
                     </li>
@@ -983,6 +1033,89 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                 )}
               </ul>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={mode === "places"}
+                aria-label="Lugares imprescindibles"
+                title="Lugares imprescindibles"
+                onClick={() => {
+                  setMode("places");
+                  setRestaurantCategory(null);
+                  setCategoryPopupOpen(false);
+                }}
+                className={modeButtonClass(mode === "places")}
+              >
+                <Landmark className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-pressed={mode === "restaurants"}
+                  aria-haspopup="listbox"
+                  aria-expanded={categoryPopupOpen}
+                  aria-label={restaurantCategory ? `Restaurantes, categoría ${restaurantCategory}` : "Restaurantes"}
+                  title="Restaurantes"
+                  onClick={() => {
+                    setMode("restaurants");
+                    setCategoryPopupOpen((open) => !open);
+                  }}
+                  className={modeButtonClass(mode === "restaurants")}
+                >
+                  <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
+                  {mode === "restaurants" && restaurantCategory && <span>{restaurantCategory}</span>}
+                </button>
+                {categoryPopupOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Cerrar categorías de restaurantes"
+                      onClick={() => setCategoryPopupOpen(false)}
+                      className="fixed inset-0 z-10 cursor-default"
+                    />
+                    <ul
+                      role="listbox"
+                      aria-label="Categorías de restaurantes"
+                      className="absolute left-0 top-full z-20 mt-2 max-h-72 w-64 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-soft"
+                    >
+                      {["Todas", ...RESTAURANT_CATEGORIES].map((category) => (
+                        <li key={category} role="option" aria-selected={category === restaurantCategory}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRestaurantCategory(category);
+                              setMode("restaurants");
+                              setCategoryPopupOpen(false);
+                            }}
+                            className={`flex w-full items-center rounded-xl px-3.5 py-2 text-left text-sm transition hover:bg-secondary ${
+                              category === restaurantCategory
+                                ? "bg-secondary font-medium"
+                                : ""
+                            }`}
+                          >
+                            {category}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-pressed={mode === "hotels"}
+                aria-label="Hoteles"
+                title="Hoteles"
+                onClick={() => {
+                  setMode("hotels");
+                  setRestaurantCategory(null);
+                  setCategoryPopupOpen(false);
+                }}
+                className={modeButtonClass(mode === "hotels")}
+              >
+                <BedDouble className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
             {options.map((option) => (
               <button
@@ -1003,29 +1136,52 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
           <div className="grid md:grid-cols-5">
             <CardImage row={selected.city} alt={selected.city.name} className="h-56 w-full object-cover md:col-span-2 md:h-full" />
             <div className="p-6 md:col-span-3">
-              <ol className="space-y-3">
-                {selected.places.map((place: any, index: number) => (
-                  <li key={place.id} className="flex items-baseline gap-3">
-                    <span className="flex h-6 w-6 shrink-0 translate-y-1 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                      {index + 1}
-                    </span>
-                    <span>
-                      <Link
-                        to="/explore/essential-places"
-                        search={{ placeId: place.id, cityId: place.city_id }}
-                        className="font-medium hover:text-primary"
-                      >
-                        {place.name}
-                      </Link>
-                      {place.description && (
-                        <span className="block text-sm text-muted-foreground line-clamp-1">
-                          {place.description}
+              {results.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{emptyText}</p>
+              ) : (
+                <ol className="space-y-3">
+                  {results.map((row: any, index: number) => {
+                    const detail =
+                      mode === "restaurants"
+                        ? [normalizeRestaurantCategory(row.cuisine), row.description]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : mode === "hotels"
+                          ? row.zona_recomendada
+                          : row.description;
+                    return (
+                      <li key={row.id} className="flex items-baseline gap-3">
+                        <span className="flex h-6 w-6 shrink-0 translate-y-1 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                          {index + 1}
                         </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+                        <span>
+                          <Link
+                            to="/explore/essential-places"
+                            search={{
+                              placeId: row.id,
+                              cityId: row.city_id ?? selected.city.id,
+                              siteType:
+                                mode === "restaurants"
+                                  ? "restaurant"
+                                  : mode === "hotels"
+                                    ? "hotel"
+                                    : "place",
+                            }}
+                            className="font-medium hover:text-primary"
+                          >
+                            {row.name}
+                          </Link>
+                          {detail && (
+                            <span className="block text-sm text-muted-foreground line-clamp-1">
+                              {detail}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
               <Link
                 to="/explore/cities/$id"
                 params={{ id: selected.city.id }}
@@ -1140,7 +1296,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
             rows={fav?.trips ?? []}
             countryOf={(t) => t.countries?.[0]}
             render={(t) => (
-              <Link to="/explore/trips/$id" params={{ id: t.id }} className="min-w-0 flex-1 truncate hover:text-primary">
+              <Link to="/explore/trip-overview/$id" params={{ id: t.id }} className="min-w-0 flex-1 truncate hover:text-primary">
                 {t.name}
                 {t.countries?.[0] && <span className="text-muted-foreground"> · {t.countries[0]}</span>}
               </Link>
@@ -1167,7 +1323,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
           <FavoriteCard title="Restaurantes favoritos" icon={UtensilsCrossed} rows={fav?.restaurants ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "restaurant")} />
           <FavoriteCard title="Hoteles favoritos" icon={BedDouble} rows={fav?.hotels ?? []} countryOf={cityCountry} render={(r) => siteLink(r, "hotel")} />
           <FavoriteCard
-            title="Países más visitados"
+            title="Países favoritos"
             icon={Plane}
             rows={(data?.mostVisitedCountries ?? []).map((c) => ({ id: c.country, ...c }))}
             countryOf={(c) => c.country}
@@ -1180,7 +1336,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
                 className="min-w-0 flex-1 truncate hover:text-primary"
               >
                 {c.country}
-                <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "vez" : "veces"}</span>
+                <span className="text-muted-foreground"> · {c.times} {c.times === 1 ? "visita" : "visitas"}</span>
               </Link>
             )}
           />
@@ -1328,7 +1484,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
           {trips.map((trip: any) => (
             <Link
               key={trip.id}
-              to="/explore/trips/$id"
+              to="/explore/trip-overview/$id"
               params={{ id: trip.id }}
               className="group overflow-hidden rounded-3xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5"
             >
@@ -1350,7 +1506,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
             <h3 className="mt-2 font-display text-2xl font-bold">{nearest.name}</h3>
             <p className="text-sm text-muted-foreground">Empezó el {formatDate(nearest.start_date)}</p>
             <Link
-              to="/explore/trips/$id"
+              to="/explore/trip-overview/$id"
               params={{ id: nearest.id }}
               className="mt-4 inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
@@ -1417,7 +1573,7 @@ function HomeSearch({ data }: { data?: HomeData }) {
           label: "Viaje",
           name: r.name,
           detail: (r.countries ?? []).join(", "),
-          to: "/explore/trips/$id",
+          to: "/explore/trip-overview/$id",
           params: { id: r.id },
           search: undefined,
         }));
