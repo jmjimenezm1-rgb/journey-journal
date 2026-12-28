@@ -239,9 +239,12 @@ export interface HomePageData {
     cityCountryById: Map<string, string>;
   };
   /** Ciudades con más lugares imprescindibles, para «Si solo tienes un día». */
-  oneDayOptions: Array<{ city: any; places: any[] }>;
-  /** Todas las ciudades con lugares imprescindibles, para el buscador de un día. */
-  oneDayAll: Array<{ city: any; places: any[] }>;
+  oneDayOptions: Array<{ city: any; places: any[]; restaurants: any[]; hotels: any[] }>;
+  /**
+   * Todas las ciudades con lugares imprescindibles, restaurantes u hoteles,
+   * para el buscador de un día (modos monumento/restaurantes/hotel).
+   */
+  oneDayAll: Array<{ city: any; places: any[]; restaurants: any[]; hotels: any[] }>;
   collections: Array<{
     name: string;
     count: number;
@@ -323,8 +326,8 @@ export async function fetchHomePageData(
     ["ciudades", fetchAllPublicRows("cities", "id,user_id,name,country,description,dias,relevance,cover_url,lat,lng", userId)],
     ["viajes", fetchAllPublicRows("trips", "id,user_id,name,description,countries,relevance,cover_url,start_date,end_date,numero_dias,km_avion,veces_visitado,status", userId)],
     ["lugares", fetchAllPublicRows("places", "id,user_id,name,description,city_id,relevance,rating,visited,google_rating,cover_url,categoria,category,created_at", userId, "created_at")],
-    ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,city_id,relevance,rating,cuisine", userId)],
-    ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating", userId)],
+    ["restaurantes", fetchAllPublicRows("restaurants", "id,user_id,name,description,city_id,relevance,rating,google_rating,cuisine", userId)],
+    ["hoteles", fetchAllPublicRows("hotels", "id,user_id,name,city_id,relevance,rating,google_rating,zona_recomendada", userId)],
     ["fotos", fetchAllPublicRows("photos", "id,site_id,city_id,trip_id,storage_path,is_cover,is_favorite,created_at", userId)],
     ["perfiles", fetchProfilesForStats(userId)],
   ];
@@ -514,27 +517,65 @@ export async function fetchHomePageData(
     list.push(place);
     essentialByCity.set(place.city_id, list);
   }
-  const oneDayOptions = [...essentialByCity.entries()]
-    .map(([cityId, cityPlaces]) => ({
-      city: cities.find((c: any) => c.id === cityId),
-      places: cityPlaces.slice(0, 6),
-    }))
+  // Restaurantes y hoteles por ciudad para los modos de «Si solo tienes
+  // un día»: primero los imprescindibles de 5 estrellas, después por
+  // relevancia y nota. Ya vienen filtrados por visibilidad pública y
+  // por el parámetro todos/un viajero.
+  const relevanceOrder: Record<string, number> = {
+    imprescindible: 0,
+    muy_interesante: 1,
+    interesante: 2,
+    recomendable: 3,
+  };
+  const groupByCity = (rows: any[]) => {
+    const byCity = new Map<string, any[]>();
+    for (const row of rows) {
+      if (!row.city_id) continue;
+      const list = byCity.get(row.city_id) ?? [];
+      list.push(row);
+      byCity.set(row.city_id, list);
+    }
+    for (const list of byCity.values()) {
+      list.sort(
+        (a: any, b: any) =>
+          Number(isEssentialFiveStars(b)) - Number(isEssentialFiveStars(a)) ||
+          (relevanceOrder[a.relevance] ?? 4) - (relevanceOrder[b.relevance] ?? 4) ||
+          Number(b.rating ?? 0) - Number(a.rating ?? 0) ||
+          Number(b.google_rating ?? 0) - Number(a.google_rating ?? 0) ||
+          String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
+      );
+    }
+    return byCity;
+  };
+  const restaurantsByCity = groupByCity(restaurants);
+  const hotelsByCity = groupByCity(hotels);
+  const oneDayEntry = (cityId: string, placeLimit: number) => ({
+    city: cities.find((c: any) => c.id === cityId),
+    places: [...(essentialByCity.get(cityId) ?? [])]
+      .sort(
+        (a: any, b: any) =>
+          Number(b.google_rating ?? 0) - Number(a.google_rating ?? 0) ||
+          String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
+      )
+      .slice(0, placeLimit),
+    restaurants: restaurantsByCity.get(cityId) ?? [],
+    hotels: (hotelsByCity.get(cityId) ?? []).slice(0, 8),
+  });
+
+  const oneDayOptions = [...essentialByCity.keys()]
+    .map((cityId) => oneDayEntry(cityId, 6))
     .filter((option) => option.city)
     .sort((a, b) => b.places.length - a.places.length)
     .slice(0, 6)
     .map((option) => ({ ...option, city: withImage(option.city, photoByCity) }));
 
-  const oneDayAll = [...essentialByCity.entries()]
-    .map(([cityId, cityPlaces]) => ({
-      city: cities.find((c: any) => c.id === cityId),
-      places: [...cityPlaces]
-        .sort(
-          (a: any, b: any) =>
-            Number(b.google_rating ?? 0) - Number(a.google_rating ?? 0) ||
-            String(a.name ?? "").localeCompare(String(b.name ?? ""), "es"),
-        )
-        .slice(0, 8),
-    }))
+  const oneDayCityIds = new Set<string>([
+    ...essentialByCity.keys(),
+    ...restaurantsByCity.keys(),
+    ...hotelsByCity.keys(),
+  ]);
+  const oneDayAll = [...oneDayCityIds]
+    .map((cityId) => oneDayEntry(cityId, 8))
     .filter((option) => option.city)
     .sort((a, b) => String(a.city.name ?? "").localeCompare(String(b.city.name ?? ""), "es"))
     .map((option) => ({ ...option, city: withImage(option.city, photoByCity) }));
