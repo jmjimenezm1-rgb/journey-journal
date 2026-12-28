@@ -93,6 +93,97 @@ function documentRect(element: Element, document: Document) {
   return { top: rect.top + scrollTop, bottom: rect.bottom + scrollTop, left: rect.left, width: rect.width, height: rect.height };
 }
 
+type PdfMapPoint = { name: string; lat: number; lng: number };
+
+/** Imagen estática del mapa para el PDF: el mapa interactivo de Google no se
+ *  captura (teselas sin CORS y controles), así que se compone con teselas de
+ *  OpenStreetMap (CORS abierto), la línea de puntos y marcadores numerados. */
+async function buildStaticMapImage(points: PdfMapPoint[], width: number, height: number): Promise<string | null> {
+  if (!points.length || width < 50 || height < 50) return null;
+  const project = (lat: number, lng: number, zoom: number) => {
+    const scale = 256 * 2 ** zoom;
+    const x = ((lng + 180) / 360) * scale;
+    const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+    const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale;
+    return { x, y };
+  };
+  let zoom = 3;
+  for (let candidate = 16; candidate >= 2; candidate -= 1) {
+    const projected = points.map((p) => project(p.lat, p.lng, candidate));
+    const spanX = Math.max(...projected.map((p) => p.x)) - Math.min(...projected.map((p) => p.x));
+    const spanY = Math.max(...projected.map((p) => p.y)) - Math.min(...projected.map((p) => p.y));
+    if (spanX <= width - 96 && spanY <= height - 96) { zoom = candidate; break; }
+    zoom = candidate;
+  }
+  if (points.length === 1) zoom = 11;
+  const projected = points.map((p) => project(p.lat, p.lng, zoom));
+  const centerX = (Math.max(...projected.map((p) => p.x)) + Math.min(...projected.map((p) => p.x))) / 2;
+  const centerY = (Math.max(...projected.map((p) => p.y)) + Math.min(...projected.map((p) => p.y))) / 2;
+  const originX = centerX - width / 2;
+  const originY = centerY - height / 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = "#f1e4d0";
+  context.fillRect(0, 0, width, height);
+
+  const tileCount = 2 ** zoom;
+  const firstTileX = Math.floor(originX / 256);
+  const lastTileX = Math.floor((originX + width) / 256);
+  const firstTileY = Math.floor(originY / 256);
+  const lastTileY = Math.floor((originY + height) / 256);
+  const tiles: Array<Promise<void>> = [];
+  for (let tileX = firstTileX; tileX <= lastTileX; tileX += 1) {
+    for (let tileY = firstTileY; tileY <= lastTileY; tileY += 1) {
+      if (tileY < 0 || tileY >= tileCount) continue;
+      const wrappedX = ((tileX % tileCount) + tileCount) % tileCount;
+      tiles.push((async () => {
+        try {
+          const response = await fetch(`https://tile.openstreetmap.org/${zoom}/${wrappedX}/${tileY}.png`);
+          if (!response.ok) return;
+          const bitmap = await createImageBitmap(await response.blob());
+          context.drawImage(bitmap, tileX * 256 - originX, tileY * 256 - originY);
+        } catch { /* Sin tesela: queda el fondo y los marcadores. */ }
+      })());
+    }
+  }
+  await Promise.all(tiles);
+
+  const positions = projected.map((p) => ({ x: p.x - originX, y: p.y - originY }));
+  if (positions.length > 1) {
+    context.beginPath();
+    context.setLineDash([2, 8]);
+    context.lineWidth = 3;
+    context.lineCap = "round";
+    context.strokeStyle = "#a84d2c";
+    positions.forEach((p, i) => (i === 0 ? context.moveTo(p.x, p.y) : context.lineTo(p.x, p.y)));
+    context.stroke();
+    context.setLineDash([]);
+  }
+  positions.forEach((p, i) => {
+    context.beginPath();
+    context.arc(p.x, p.y, 13, 0, Math.PI * 2);
+    context.fillStyle = "#a84d2c";
+    context.fill();
+    context.lineWidth = 2;
+    context.strokeStyle = "#fffaf0";
+    context.stroke();
+    context.fillStyle = "#fffaf0";
+    context.font = "bold 12px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(i + 1), p.x, p.y + 0.5);
+  });
+  context.font = "10px sans-serif";
+  context.textAlign = "right";
+  context.fillStyle = "rgba(59,36,29,0.75)";
+  context.fillText("© OpenStreetMap contributors", width - 6, height - 8);
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
+
 export async function shareOrDownloadPagePdf(title: string) {
   const root = document.body;
   const instagramUrls = [...new Set(Array.from(document.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]"))
@@ -107,6 +198,18 @@ export async function shareOrDownloadPagePdf(title: string) {
         if (photo) instagramPhotos.set(url, photo);
       } catch { /* Keep the link and caption when the photo is unavailable. */ }
     }));
+  }
+  // Mapas: imagen estática por cada mapa de puntos de la página.
+  const mapImages = new Map<string, string>();
+  for (const element of Array.from(document.querySelectorAll<HTMLElement>("[data-pdf-map-points]"))) {
+    const raw = element.dataset.pdfMapPoints;
+    if (!raw || mapImages.has(raw)) continue;
+    try {
+      const points = JSON.parse(raw) as PdfMapPoint[];
+      const rect = element.getBoundingClientRect();
+      const image = await buildStaticMapImage(points, Math.round(Math.min(Math.max(rect.width, 320), 960)), Math.round(Math.max(rect.height, 240)));
+      if (image) mapImages.set(raw, image);
+    } catch { /* El mapa queda como estaba si no se puede componer. */ }
   }
   const viewportWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
   // Se captura con un ancho fijo mas estrecho que el escritorio: al llevarlo a A4
@@ -195,8 +298,20 @@ export async function shareOrDownloadPagePdf(title: string) {
 
       // 1) Mutaciones que NO deben alterar la altura del documento clonado:
       //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
-      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
-        (element as HTMLElement).style.visibility = "hidden";
+      // Controles sin sentido en papel: impresora, copiar a mi perfil, etc.
+      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"], [data-pdf-hide]').forEach((element: Element) => {
+        (element as HTMLElement).style.display = "none";
+      });
+      // El mapa interactivo se sustituye por su imagen estática con marcadores.
+      clonedDocument.querySelectorAll<HTMLElement>("[data-pdf-map-points]").forEach((element) => {
+        const image = element.dataset.pdfMapPoints ? mapImages.get(element.dataset.pdfMapPoints) : null;
+        if (!image) return;
+        const img = clonedDocument.createElement("img");
+        img.src = image;
+        img.alt = "Mapa del itinerario";
+        img.style.cssText = "display:block; width:100%; height:100%; object-fit:cover;";
+        element.replaceChildren(img);
+        element.style.overflow = "hidden";
       });
       clonedDocument.querySelectorAll("img").forEach((element: Element) => {
         if (element instanceof HTMLImageElement) element.loading = "eager";
@@ -324,7 +439,13 @@ export async function shareOrDownloadPagePdf(title: string) {
       // Among independent blocks choose the latest start, keeping the previous page full.
       const regions = breakRegions.filter(crossing).sort((a, b) => b.top - a.top);
       const region = regions.find((candidate) => !regions.some((outer) => outer !== candidate && outer.top < candidate.top && outer.bottom >= candidate.bottom));
-      if (region) next = region.top;
+      // No partir el recuadro, salvo que moverlo entero deje un hueco enorme:
+      // si la página quedaría menos de la mitad llena y el recuadro es alto,
+      // se parte por una línea de texto dentro de él y la página se aprovecha.
+      const leavesHugeGap = region !== undefined
+        && region.top - current < pageCssHeight * 0.5
+        && region.bottom - region.top > pageCssHeight * 0.55;
+      if (region && !leavesHugeGap) next = region.top;
       else {
         const line = textLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
         if (line) next = line.top;
