@@ -421,11 +421,38 @@ export async function shareOrDownloadPagePdf(title: string) {
          if (parent.closest('script, style, [data-ig-embed], header, nav, [role="navigation"]')) continue;
          const style = (clonedDocument.defaultView ?? window).getComputedStyle(parent);
          if (style.display === "none" || style.visibility === "hidden") continue;
+         const scrollTop = clonedDocument.documentElement.scrollTop || clonedDocument.body.scrollTop || 0;
          const range = clonedDocument.createRange();
          range.selectNodeContents(text);
-         for (const rect of Array.from(range.getClientRects())) {
-           if (rect.height > 0 && rect.width > 0) {
-             const scrollTop = clonedDocument.documentElement.scrollTop || clonedDocument.body.scrollTop || 0;
+         const rects = Array.from(range.getClientRects()).filter((rect) => rect.height > 0 && rect.width > 0);
+         const fontSize = Number.parseFloat(style.fontSize) || 16;
+         const lineHeight = Number.parseFloat(style.lineHeight) || fontSize * 1.5;
+         // Un párrafo largo puede medirse como un único rectángulo que abarca
+         // todas sus líneas (p. ej. la descripción de la cabecera): ese bloque
+         // no sirve para cortar entre líneas y el corte caía a mitad de una.
+         // En ese caso se mide palabra a palabra y se agrupa por línea real.
+         if (rects.length === 1 && rects[0]!.height > lineHeight * 1.6 && text.textContent) {
+           const lines: Array<{ top: number; bottom: number }> = [];
+           for (const match of text.textContent.matchAll(/\S+/g)) {
+             const wordRange = clonedDocument.createRange();
+             wordRange.setStart(text, match.index);
+             wordRange.setEnd(text, match.index + match[0].length);
+             for (const rect of Array.from(wordRange.getClientRects())) {
+               if (rect.height <= 0 || rect.width <= 0) continue;
+               const top = rect.top + scrollTop;
+               const bottom = rect.bottom + scrollTop;
+               const line = lines.find((candidate) => Math.abs(candidate.top - top) <= 2);
+               if (line) {
+                 line.top = Math.min(line.top, top);
+                 line.bottom = Math.max(line.bottom, bottom);
+               } else {
+                 lines.push({ top, bottom });
+               }
+             }
+           }
+           for (const line of lines) textLines.push({ top: line.top - 2, bottom: line.bottom + 2 });
+         } else {
+           for (const rect of rects) {
              textLines.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
            }
          }
@@ -485,6 +512,16 @@ export async function shareOrDownloadPagePdf(title: string) {
       else {
         const line = textLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
         if (line) next = line.top;
+      }
+      // Seguridad final: sea cual sea el corte elegido (recuadro o línea),
+      // nunca debe caer dentro de una línea de texto. Si alguna línea queda
+      // partida por el corte, se retrocede hasta justo antes de esa línea.
+      for (let guard = 0; guard < 10; guard += 1) {
+        const split = textLines
+          .filter((line) => line.top > current + 1 && line.top < next && line.bottom > next)
+          .sort((a, b) => a.top - b.top)[0];
+        if (!split) break;
+        next = split.top;
       }
     }
     if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
