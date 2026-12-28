@@ -88,7 +88,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
 
   const cityHref = (id: string) =>
     publicMode
-      ? { to: "/explore/city-overview/$id" as const, params: { id } }
+      ? { to: "/explore/cities/$id" as const, params: { id }, search: { placeId: undefined } }
       : { to: "/city-overview/$id" as const, params: { id } };
 
   const visibleCountries = (trip.countries ?? []).map((country: string) => String(country).trim()).filter(Boolean);
