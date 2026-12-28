@@ -14,6 +14,10 @@ import {
   Layers,
   Footprints,
   Bus,
+  Satellite,
+  BookOpen,
+  Camera,
+  MessageCircle,
 } from "lucide-react";
 import { Suspense, lazy, useMemo, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
@@ -21,6 +25,10 @@ import bgTrips from "@/assets/viajes.jpg";
 import bgCities from "@/assets/ciudades.jpg";
 import bgMap from "@/assets/paises.jpg";
 import bgPlaces from "@/assets/lugares.jpg";
+import bgGallery from "@/assets/fotografias.jpg";
+import bgPassport from "@/assets/pasaporte.png";
+import bgSatellite from "@/assets/satelite.png";
+import bgComments from "@/assets/comentarios.png";
 import bgCatAeropuerto from "@/assets/categorias/aeropuerto.svg";
 import bgCatComercio from "@/assets/categorias/comercio.svg";
 import bgCatEstacion from "@/assets/categorias/estacion.svg";
@@ -253,6 +261,7 @@ function NewHomePage() {
             <HomeOnThisDay data={homeData} loading={homeDataQuery.isPending} />
           </>
         )}
+        <HomeAdditionalSections />
       </main>
 
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
@@ -475,6 +484,65 @@ function HomeCounters({ data, loading }: { data?: HomeData; loading: boolean }) 
           </span>
         </Link>
       ))}
+    </section>
+  );
+}
+
+function HomeAdditionalSections() {
+  const cards = [
+    { icon: Satellite, label: "Vista satélite", to: "/world", search: undefined, bg: bgSatellite },
+    {
+      icon: BookOpen,
+      label: "Pasaporte digital",
+      to: "/explore/countries",
+      search: { view: "passport" },
+      bg: bgPassport,
+    },
+    { icon: Camera, label: "Galería", to: "/explore/gallery", search: undefined, bg: bgGallery },
+    {
+      icon: MessageCircle,
+      label: "Tus comentarios",
+      to: "/comments",
+      search: undefined,
+      bg: bgComments,
+    },
+  ] as const;
+  return (
+    <section className="mt-16" aria-label="Apartados adicionales">
+      <div className="mb-6">
+        <h2 className="font-display text-3xl leading-tight md:text-4xl">
+          <span className="block font-light">Apartados adicionales</span>
+          <span className="block font-bold">para cerrar nuestra web</span>
+        </h2>
+      </div>
+      <div className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 lg:relative lg:left-1/2 lg:w-screen lg:max-w-none lg:-translate-x-1/2 lg:px-6">
+        {cards.map(({ icon: Icon, label, to, search, bg }) => (
+          <Link
+            key={label}
+            to={to as never}
+            search={search as never}
+            className="group relative overflow-hidden rounded-2xl border border-border p-5 text-center text-cream shadow-soft transition hover:-translate-y-0.5 hover:shadow-warm"
+          >
+            <img
+              src={bg}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/45 to-ink/25"
+            />
+            <span className="relative z-10 flex min-h-24 flex-col items-center justify-center">
+              <Icon className="h-6 w-6 text-cream drop-shadow-md" />
+              <span className="mt-3 flex items-center justify-center gap-1 font-display text-lg font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                {label}
+                <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
+              </span>
+            </span>
+          </Link>
+        ))}
+      </div>
     </section>
   );
 }
