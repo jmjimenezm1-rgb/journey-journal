@@ -93,7 +93,21 @@ function documentRect(element: Element, document: Document) {
   return { top: rect.top + scrollTop, bottom: rect.bottom + scrollTop, left: rect.left, width: rect.width, height: rect.height };
 }
 
-export async function shareOrDownloadPagePdf(title: string) {
+export interface GeneratedPagePdf {
+  blob: Blob;
+  file: File;
+  fileName: string;
+}
+
+/**
+ * Genera el PDF sin entregarlo. En móvil la entrega debe esperar a un segundo
+ * toque: Safari iOS rechaza navigator.share si se llama tras el trabajo
+ * asíncrono de generación, porque la activación del primer toque ya caducó.
+ */
+export async function generatePagePdf(
+  title: string,
+  options: { mobile?: boolean } = {},
+): Promise<GeneratedPagePdf> {
   const root = document.body;
   const instagramUrls = [...new Set(Array.from(document.querySelectorAll<HTMLImageElement>("[data-pdf-instagram-photo]"))
     .map((image) => image.dataset.pdfInstagramPhoto).filter((url): url is string => Boolean(url)))];
@@ -128,13 +142,20 @@ export async function shareOrDownloadPagePdf(title: string) {
   const contentPageHeight = pageHeight - margin * 2;
   const scaleToPdf = contentWidth / width;
   const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
-  const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
   const breakRegions: Array<{ top: number; bottom: number }> = [];
   const textLines: Array<{ top: number; bottom: number }> = [];
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
   // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
   // se reserva margen suficiente y despues se recorta al final real del contenido.
   const captureHeight = Math.ceil(height * Math.max(1, viewportWidth / width) + 1600);
+  let captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
+  if (options.mobile) {
+    // Safari iOS limita el área del canvas (~16,7 Mpx): en viajes largos se
+    // baja la escala para no superar ese límite ni agotar la memoria.
+    const maxCanvasPixels = 15_000_000;
+    const areaScale = Math.sqrt(maxCanvasPixels / Math.max(1, width * captureHeight));
+    captureScale = Math.max(0.5, Math.min(captureScale, 1.5, areaScale));
+  }
   let contentHeight = captureHeight;
 
   const canvas = await html2canvas(root, {
@@ -195,7 +216,7 @@ export async function shareOrDownloadPagePdf(title: string) {
 
       // 1) Mutaciones que NO deben alterar la altura del documento clonado:
       //    si el contenido se desplaza, los cortes de pagina medidos despues no coinciden.
-      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"]').forEach((element: Element) => {
+      clonedDocument.querySelectorAll('[aria-label="Imprimir y compartir PDF"], [data-pdf-hide]').forEach((element: Element) => {
         (element as HTMLElement).style.visibility = "hidden";
       });
       clonedDocument.querySelectorAll("img").forEach((element: Element) => {
@@ -374,6 +395,12 @@ export async function shareOrDownloadPagePdf(title: string) {
   const fileName = `${slug(title)}.pdf`;
   const blob = pdf.output("blob");
   const file = new File([blob], fileName, { type: "application/pdf" });
+  return { blob, file, fileName };
+}
+
+/** Entrega inmediata de escritorio, como hasta ahora. */
+export async function shareOrDownloadPagePdf(title: string) {
+  const { blob, file, fileName } = await generatePagePdf(title);
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ title, files: [file] });
