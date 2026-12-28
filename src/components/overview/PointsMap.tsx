@@ -84,5 +84,5 @@ export function PointsMap({
       </div>
     );
   }
-  return <div ref={ref} className={className} />;
+  return <div ref={ref} className={className} data-pdf-map-points={JSON.stringify(points)} />;
 }

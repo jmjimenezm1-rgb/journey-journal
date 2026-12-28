@@ -14,7 +14,7 @@ const STATUS_LABEL: Record<string, string> = { planned: "Planificado", ongoing: 
 
 function Box({ label, value, icon }: { label: string; value: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+    <div data-pdf-avoid-break="box" className="rounded-2xl border border-border bg-card p-4 shadow-soft">
       <p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">{icon}{label}</p>
       <p className="mt-1 font-display text-lg font-semibold">{value ?? "—"}</p>
     </div>
@@ -181,7 +181,7 @@ export function TripOverview({ tripId, publicMode = false }: { tripId: string; p
         </>
       )}
 
-      <section>
+      <section data-pdf-avoid-break="map">
         <h2 className="mb-4 font-display text-2xl font-semibold">Itinerario en el mapa</h2>
         <PointsMap
           points={points}

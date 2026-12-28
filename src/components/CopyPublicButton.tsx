@@ -48,7 +48,7 @@ export function CopyPublicButton({ kind, id }: PendingPublicCopy) {
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={copy} disabled={loading} className="inline-flex items-center gap-2">
+      <Button type="button" variant="outline" onClick={copy} disabled={loading} data-pdf-hide className="inline-flex items-center gap-2">
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
         {loading ? "Copiando..." : kind === "city" ? "Copiar ciudad a mi perfil" : "Copiar viaje a mi perfil"}
       </Button>
