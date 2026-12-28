@@ -768,7 +768,7 @@ export async function fetchHomePageData(
         label: t.name,
         country: Array.isArray(t.countries) ? (t.countries[0] ?? null) : null,
         detail: `${stops} ${stops === 1 ? "ciudad" : "ciudades"}`,
-        target: { to: "/explore/trips/$id", params: { id: t.id } },
+        target: { to: "/explore/trip-overview/$id", params: { id: t.id } },
       })),
     },
     {

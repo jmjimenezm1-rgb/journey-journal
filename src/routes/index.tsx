@@ -484,7 +484,7 @@ function featuredTarget(item: FeaturedItem) {
     case "city":
       return { to: "/explore/cities/$id", params: { id: item.content_id }, search: { placeId: undefined } };
     case "trip":
-      return { to: "/explore/trips/$id", params: { id: item.content_id }, search: undefined };
+      return { to: "/explore/trip-overview/$id", params: { id: item.content_id }, search: undefined };
     case "place":
       return { to: "/explore/essential-places", params: undefined, search: { placeId: item.content_id } };
     case "passport":
@@ -539,7 +539,7 @@ function HomeFeatured({
         <SectionEmpty text="Todavía no hay contenidos destacados." />
       ) : items.length === 0 && fallbackTrip ? (
         <Link
-          to="/explore/trips/$id"
+          to="/explore/trip-overview/$id"
           params={{ id: fallbackTrip.id }}
           className="group relative block overflow-hidden rounded-3xl border border-border shadow-soft"
         >
@@ -1296,7 +1296,7 @@ function HomeFavorites({ data, loading }: { data?: HomeData; loading: boolean })
             rows={fav?.trips ?? []}
             countryOf={(t) => t.countries?.[0]}
             render={(t) => (
-              <Link to="/explore/trips/$id" params={{ id: t.id }} className="min-w-0 flex-1 truncate hover:text-primary">
+              <Link to="/explore/trip-overview/$id" params={{ id: t.id }} className="min-w-0 flex-1 truncate hover:text-primary">
                 {t.name}
                 {t.countries?.[0] && <span className="text-muted-foreground"> · {t.countries[0]}</span>}
               </Link>
@@ -1484,7 +1484,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
           {trips.map((trip: any) => (
             <Link
               key={trip.id}
-              to="/explore/trips/$id"
+              to="/explore/trip-overview/$id"
               params={{ id: trip.id }}
               className="group overflow-hidden rounded-3xl border border-border bg-card shadow-soft transition hover:-translate-y-0.5"
             >
@@ -1506,7 +1506,7 @@ function HomeOnThisDay({ data, loading }: { data?: HomeData; loading: boolean })
             <h3 className="mt-2 font-display text-2xl font-bold">{nearest.name}</h3>
             <p className="text-sm text-muted-foreground">Empezó el {formatDate(nearest.start_date)}</p>
             <Link
-              to="/explore/trips/$id"
+              to="/explore/trip-overview/$id"
               params={{ id: nearest.id }}
               className="mt-4 inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
@@ -1573,7 +1573,7 @@ function HomeSearch({ data }: { data?: HomeData }) {
           label: "Viaje",
           name: r.name,
           detail: (r.countries ?? []).join(", "),
-          to: "/explore/trips/$id",
+          to: "/explore/trip-overview/$id",
           params: { id: r.id },
           search: undefined,
         }));

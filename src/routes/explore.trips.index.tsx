@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,7 +47,6 @@ type SortBy = "date" | "dateAsc" | "status" | "countries";
 function PublicTripsPage() {
   const [sortBy, setSortBy] = useState<SortBy>("date");
   const [query, setQuery] = useState("");
-  const navigate = useNavigate();
 
   const { data: trips, isLoading } = useQuery({
     queryKey: ["public-trips"],
@@ -260,7 +259,7 @@ function PublicTripsPage() {
                     <div key={t.id} className="relative">
                       <PublicEngagement targetType="trip" targetId={t.id} targetName={t.name} />
                       <Link
-                        to="/explore/trips/$id"
+                        to="/explore/trip-overview/$id"
                         params={{ id: t.id }}
                         className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-all hover:-translate-y-1 hover:shadow-warm"
                       >
@@ -283,18 +282,6 @@ function PublicTripsPage() {
                             </div>
                           )}
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            navigate({ to: "/explore/trip-overview/$id", params: { id: t.id } });
-                          }}
-                          className="absolute right-3 top-3 z-20 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-medium text-ink shadow hover:bg-cream"
-                        >
-                          Lo principal
-                        </button>
 
                         <div className="p-5">
                           <div className="flex items-center justify-between gap-2">

@@ -230,7 +230,7 @@ export function WelcomeGuideButtons() {
               }
               if (welcomeType === "trip" && selectedWelcomeItem)
                 return void navigate({
-                  to: "/explore/trips/$id",
+                  to: "/explore/trip-overview/$id",
                   params: { id: selectedWelcomeItem.id },
                 });
               if (welcomeType === "city" && selectedWelcomeItem)
@@ -339,7 +339,7 @@ export function WelcomeGuideButtons() {
                     <p className="text-muted-foreground">{selectedWelcomeItem.description}</p>
                   )}
                   <Button asChild>
-                    <Link to="/explore/trips/$id" params={{ id: selectedWelcomeItem.id }}>
+                    <Link to="/explore/trip-overview/$id" params={{ id: selectedWelcomeItem.id }}>
                       Ver viaje
                     </Link>
                   </Button>
