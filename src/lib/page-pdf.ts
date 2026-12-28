@@ -211,6 +211,46 @@ export async function shareOrDownloadPagePdf(title: string) {
       if (image) mapImages.set(raw, image);
     } catch { /* El mapa queda como estaba si no se puede componer. */ }
   }
+  // Portadas de ciudad: cargan de forma diferida (HEIC solo cerca de pantalla
+  // y lazy), así que sin prepararlas la captura las pilla sin resolver y el
+  // recuadro sale sin imagen. Se recorre la página para disparar su carga, se
+  // espera a que completen y se incrustan como data URL para que el clon no
+  // dependa de CORS ni de URLs blob firmadas.
+  const cityImages = new Map<string, string>();
+  {
+    const originalScroll = window.scrollY;
+    const step = Math.max(400, window.innerHeight);
+    for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    window.scrollTo(0, originalScroll);
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      const pending = Array.from(document.querySelectorAll<HTMLImageElement>("[data-pdf-city-card] img"))
+        .filter((image) => image.src && !(image.complete && image.naturalWidth > 0));
+      const unresolved = Array.from(document.querySelectorAll("[data-pdf-city-card]"))
+        .some((card) => /Esperando para cargar|Convirtiendo HEIC/.test(card.textContent ?? ""));
+      if (!pending.length && !unresolved) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>("[data-pdf-city-card] img")).map(async (image) => {
+      const src = image.currentSrc || image.src;
+      if (!src || src.startsWith("data:") || cityImages.has(src)) return;
+      try {
+        const response = await fetch(src);
+        if (!response.ok) return;
+        const blob = await response.blob();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        cityImages.set(src, dataUrl);
+      } catch { /* Si no se puede incrustar, queda la URL original. */ }
+    }));
+  }
   const viewportWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
   // Se captura con un ancho fijo mas estrecho que el escritorio: al llevarlo a A4
   // el texto resultante es notablemente mas legible.
@@ -314,7 +354,15 @@ export async function shareOrDownloadPagePdf(title: string) {
         element.style.overflow = "hidden";
       });
       clonedDocument.querySelectorAll("img").forEach((element: Element) => {
-        if (element instanceof HTMLImageElement) element.loading = "eager";
+        // Nodos de otro iframe: instanceof no es fiable, se usa el atributo.
+        element.setAttribute("loading", "eager");
+        element.setAttribute("crossorigin", "anonymous");
+      });
+      // Portadas de ciudad incrustadas: sin depender de CORS ni de blob.
+      clonedDocument.querySelectorAll("[data-pdf-city-card] img").forEach((element: Element) => {
+        const src = element.getAttribute("src");
+        const embedded = src ? cityImages.get(src) : null;
+        if (embedded) element.setAttribute("src", embedded);
       });
       clonedDocument.querySelectorAll("[fill], [stroke]").forEach((element: Element) => {
         for (const attribute of ["fill", "stroke"] as const) {
