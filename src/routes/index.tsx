@@ -1041,6 +1041,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                 title="Lugares imprescindibles"
                 onClick={() => {
                   setMode("places");
+                  setRestaurantCategory(null);
                   setCategoryPopupOpen(false);
                 }}
                 className={modeButtonClass(mode === "places")}
@@ -1062,7 +1063,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                   className={modeButtonClass(mode === "restaurants")}
                 >
                   <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-                  {restaurantCategory && <span>{restaurantCategory}</span>}
+                  {mode === "restaurants" && restaurantCategory && <span>{restaurantCategory}</span>}
                 </button>
                 {categoryPopupOpen && (
                   <>
@@ -1107,6 +1108,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                 title="Hoteles"
                 onClick={() => {
                   setMode("hotels");
+                  setRestaurantCategory(null);
                   setCategoryPopupOpen(false);
                 }}
                 className={modeButtonClass(mode === "hotels")}
