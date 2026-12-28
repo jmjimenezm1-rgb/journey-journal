@@ -254,8 +254,11 @@ export async function shareOrDownloadPagePdf(title: string) {
   const scaleToPdf = contentWidth / width;
   const pageCssHeight = Math.max(1, contentPageHeight / scaleToPdf);
   const captureScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2, 2400 / width);
-  const breakRegions: Array<{ top: number; bottom: number }> = [];
-  const textLines: Array<{ top: number; bottom: number }> = [];
+  const breakRegions: Array<{ top: number; bottom: number; left: number; width: number; framed: boolean }> = [];
+  // Banda de línea (con parte del interlineado) y núcleo de glifos: el corte
+  // debe caer en el hueco entre núcleos, nunca dentro de uno.
+  const textLines: Array<{ top: number; bottom: number; coreTop: number; coreBottom: number; group: number }> = [];
+  const textGroupTops = new Map<number, number>();
   const clickableLinks: Array<{ href: string; left: number; top: number; width: number; height: number }> = [];
   // Al capturar mas estrecho que la ventana, el contenido se reordena y crece en alto:
   // se reserva margen suficiente y despues se recorta al final real del contenido.
@@ -396,7 +399,11 @@ export async function shareOrDownloadPagePdf(title: string) {
       // 2) Medicion posterior a las mutaciones: cortes de pagina y enlaces.
       const addRegion = (element: Element) => {
         const rect = documentRect(element, clonedDocument);
-        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: rect.bottom });
+        if (rect.height <= 0) return;
+        const style = (clonedDocument.defaultView ?? window).getComputedStyle(element);
+        const framed = Number.parseFloat(style.borderTopWidth) > 0
+          && style.borderTopStyle !== "none" && style.borderTopStyle !== "hidden";
+        breakRegions.push({ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, framed });
       };
       // Solo los elementos indivisibles: una sección puede contener varios cuadros
       // y no debe forzar el salto antes de todos ellos.
@@ -408,12 +415,13 @@ export async function shareOrDownloadPagePdf(title: string) {
         const next = heading.nextElementSibling ?? (section ? Array.from(section.children).find((child) => child !== heading) : null);
         const firstItem = next?.querySelector("[data-pdf-avoid-break], tbody tr, a") ?? next;
         const firstRect = firstItem ? documentRect(firstItem, clonedDocument) : null;
-        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: Math.max(rect.bottom, firstRect?.bottom ?? rect.bottom) });
+        if (rect.height > 0) breakRegions.push({ top: rect.top, bottom: Math.max(rect.bottom, firstRect?.bottom ?? rect.bottom), left: rect.left, width: rect.width, framed: false });
       });
 
        // Browser text can span a page boundary even if its enclosing section is splittable.
        // Measure actual rendered lines so every cut falls between lines, not through glyphs.
        const walker = clonedDocument.createTreeWalker(clonedDocument.body, NodeFilter.SHOW_TEXT);
+       const groupIds = new Map<Element, number>();
        while (walker.nextNode()) {
          const text = walker.currentNode;
          if (!text.textContent?.trim() || !text.parentElement) continue;
@@ -427,12 +435,29 @@ export async function shareOrDownloadPagePdf(title: string) {
          const rects = Array.from(range.getClientRects()).filter((rect) => rect.height > 0 && rect.width > 0);
          const fontSize = Number.parseFloat(style.fontSize) || 16;
          const lineHeight = Number.parseFloat(style.lineHeight) || fontSize * 1.5;
+         // Grupo = bloque de texto (párrafo, título, celda…), para poder
+         // evitar líneas huérfanas y viudas al paginar.
+         const block = parent.closest("p, li, h1, h2, h3, h4, blockquote, td, th, figcaption") ?? parent;
+         if (!groupIds.has(block)) {
+           groupIds.set(block, groupIds.size);
+           textGroupTops.set(groupIds.get(block)!, documentRect(block, clonedDocument).top);
+         }
+         const group = groupIds.get(block)!;
+         const pushLine = (coreTop: number, coreBottom: number) => {
+           // La banda absorbe parte del interlineado: así el corte puede
+           // caer en mitad del hueco entre líneas, con margen a ambos lados
+           // para acentos y descendentes, en vez de pegado a los glifos.
+           const extra = Math.max(2, (lineHeight - (coreBottom - coreTop)) * 0.4);
+           textLines.push({ top: coreTop - extra, bottom: coreBottom + extra, coreTop, coreBottom, group });
+         };
          // Un párrafo largo puede medirse como un único rectángulo que abarca
          // todas sus líneas (p. ej. la descripción de la cabecera): ese bloque
          // no sirve para cortar entre líneas y el corte caía a mitad de una.
-         // En ese caso se mide palabra a palabra y se agrupa por línea real.
+         // En ese caso se mide palabra a palabra y se agrupa por línea real,
+         // agrupando por el centro de cada palabra (los acentos y las
+         // descendentes desplazan el borde superior e inferior).
          if (rects.length === 1 && rects[0]!.height > lineHeight * 1.6 && text.textContent) {
-           const lines: Array<{ top: number; bottom: number }> = [];
+           const lines: Array<{ top: number; bottom: number; center: number }> = [];
            for (const match of text.textContent.matchAll(/\S+/g)) {
              const wordRange = clonedDocument.createRange();
              wordRange.setStart(text, match.index);
@@ -441,20 +466,20 @@ export async function shareOrDownloadPagePdf(title: string) {
                if (rect.height <= 0 || rect.width <= 0) continue;
                const top = rect.top + scrollTop;
                const bottom = rect.bottom + scrollTop;
-               const line = lines.find((candidate) => Math.abs(candidate.top - top) <= 2);
+               const center = (top + bottom) / 2;
+               const line = lines.find((candidate) => Math.abs(candidate.center - center) <= lineHeight * 0.45);
                if (line) {
                  line.top = Math.min(line.top, top);
                  line.bottom = Math.max(line.bottom, bottom);
+                 line.center = (line.top + line.bottom) / 2;
                } else {
-                 lines.push({ top, bottom });
+                 lines.push({ top, bottom, center });
                }
              }
            }
-           for (const line of lines) textLines.push({ top: line.top - 2, bottom: line.bottom + 2 });
+           for (const line of lines) pushLine(line.top, line.bottom);
          } else {
-           for (const rect of rects) {
-             textLines.push({ top: rect.top + scrollTop - 2, bottom: rect.bottom + scrollTop + 2 });
-           }
+           for (const rect of rects) pushLine(rect.top + scrollTop, rect.bottom + scrollTop);
          }
        }
 
@@ -491,11 +516,61 @@ export async function shareOrDownloadPagePdf(title: string) {
 
   if (!canvas.width || !canvas.height) throw new Error("No se pudo capturar la pagina");
 
+  // Fusiona fragmentos de una misma línea visual (negritas, enlaces…) dentro
+  // de cada bloque: si no, el corte podía respetar un fragmento y partir otro.
+  const mergedLines: typeof textLines = [];
+  for (const line of [...textLines].sort((a, b) => a.group - b.group || a.top - b.top)) {
+    const previous = mergedLines[mergedLines.length - 1];
+    if (previous && previous.group === line.group && Math.abs(previous.top - line.top) <= 6) {
+      previous.top = Math.min(previous.top, line.top);
+      previous.bottom = Math.max(previous.bottom, line.bottom);
+      previous.coreTop = Math.min(previous.coreTop, line.coreTop);
+      previous.coreBottom = Math.max(previous.coreBottom, line.coreBottom);
+    } else {
+      mergedLines.push({ ...line });
+    }
+  }
+  const linesByGroup = new Map<number, typeof mergedLines>();
+  for (const line of mergedLines) {
+    const group = linesByGroup.get(line.group) ?? [];
+    group.push(line);
+    linesByGroup.set(line.group, group);
+  }
+  for (const group of linesByGroup.values()) group.sort((a, b) => a.top - b.top);
+
   const pageCuts = [0];
   while (pageCuts[pageCuts.length - 1] < contentHeight) {
     const current = pageCuts[pageCuts.length - 1];
-    let next = Math.min(contentHeight, current + pageCssHeight);
+    const desired = Math.min(contentHeight, current + pageCssHeight);
+    let next = desired;
     if (next < contentHeight) {
+      // Corte en mitad del hueco entre la línea anterior y esta: margen de
+      // seguridad a ambos lados frente a pequeños desfases entre la
+      // medición en el clon y el texto rasterizado por html2canvas.
+      const gapCutBefore = (line: (typeof mergedLines)[number]) => {
+        const previousBottom = Math.max(
+          ...mergedLines
+            .filter((candidate) => candidate.top < line.top - 4 && candidate.coreBottom <= line.coreTop + 2 && candidate.coreBottom > current)
+            .map((candidate) => candidate.coreBottom),
+          Number.NEGATIVE_INFINITY,
+        );
+        return Number.isFinite(previousBottom)
+          ? (previousBottom + line.coreTop) / 2
+          : line.coreTop - 3;
+      };
+      // Seguridad final: el corte nunca cae dentro del núcleo de glifos de
+      // una línea; si lo hiciera, retrocede al hueco anterior a esa línea.
+      const makeSafe = (cut: number) => {
+        let safe = cut;
+        for (let guard = 0; guard < 10; guard += 1) {
+          const split = mergedLines
+            .filter((line) => line.coreTop > current + 1 && line.coreTop + 0.5 < safe && line.coreBottom - 0.5 > safe)
+            .sort((a, b) => a.coreTop - b.coreTop)[0];
+          if (!split) break;
+          safe = gapCutBefore(split);
+        }
+        return safe;
+      };
       const crossing = (candidate: { top: number; bottom: number }) =>
         candidate.top > current + 1 && candidate.top < next && candidate.bottom > next && candidate.bottom - candidate.top <= pageCssHeight;
       // Prefer the start of a complete card/row to a later text line inside it.
@@ -508,23 +583,46 @@ export async function shareOrDownloadPagePdf(title: string) {
       const leavesHugeGap = region !== undefined
         && region.top - current < pageCssHeight * 0.5
         && region.bottom - region.top > pageCssHeight * 0.55;
-      if (region && !leavesHugeGap) next = region.top;
-      else {
-        const line = textLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
-        if (line) next = line.top;
+      if (region && !leavesHugeGap) {
+        // Unos píxeles por encima del recuadro, en el hueco previo, para que
+        // su borde superior no quede rebanado por un desfase de medición.
+        const previousBottom = Math.max(
+          ...mergedLines
+            .filter((line) => line.coreBottom <= region.top + 2 && line.coreBottom > current)
+            .map((line) => line.coreBottom),
+          Number.NEGATIVE_INFINITY,
+        );
+        next = Number.isFinite(previousBottom) && region.top - previousBottom < 8
+          ? (previousBottom + region.top) / 2
+          : region.top - 4;
+      } else {
+        const line = mergedLines.filter(crossing).sort((a, b) => b.top - a.top)[0];
+        if (line) next = gapCutBefore(line);
       }
-      // Seguridad final: sea cual sea el corte elegido (recuadro o línea),
-      // nunca debe caer dentro de una línea de texto. Si alguna línea queda
-      // partida por el corte, se retrocede hasta justo antes de esa línea.
-      for (let guard = 0; guard < 10; guard += 1) {
-        const split = textLines
-          .filter((line) => line.top > current + 1 && line.top < next && line.bottom > next)
-          .sort((a, b) => a.top - b.top)[0];
-        if (!split) break;
-        next = split.top;
+      next = makeSafe(next);
+      // Huérfanas y viudas: ni una sola línea del párrafo al final de la
+      // página ni una sola al principio de la siguiente, si corregirlas no
+      // deja un hueco enorme.
+      for (const [groupId, groupLines] of linesByGroup) {
+        if (groupLines.length < 3) continue;
+        const onPage = groupLines.filter((line) => line.coreTop >= current - 1 && line.coreBottom <= next + 1);
+        const after = groupLines.filter((line) => line.coreTop >= next - 1);
+        const beforePage = groupLines.filter((line) => line.coreBottom <= current + 1);
+        if (!onPage.length || !after.length) continue;
+        if (after.length === 1 && onPage.length >= 2) {
+          // Viuda: la última línea pasa acompañada por la anterior.
+          const candidate = makeSafe(gapCutBefore(onPage[onPage.length - 1]!));
+          if (candidate - current >= pageCssHeight * 0.55) { next = candidate; break; }
+        }
+        if (onPage.length === 1 && after.length >= 2 && beforePage.length === 0) {
+          // Huérfana: el párrafo entero empieza en la página siguiente.
+          const groupTop = textGroupTops.get(groupId) ?? onPage[0]!.coreTop;
+          const candidate = makeSafe(Math.min(groupTop - 4, gapCutBefore(onPage[0]!)));
+          if (candidate > current && candidate - current >= pageCssHeight * 0.5) { next = candidate; break; }
+        }
       }
     }
-    if (next <= current) next = Math.min(contentHeight, current + pageCssHeight);
+    if (next <= current) next = desired;
     pageCuts.push(next);
   }
 
@@ -545,6 +643,24 @@ export async function shareOrDownloadPagePdf(title: string) {
     pdf.setFillColor(red, green, blue);
     pdf.rect(0, 0, pageWidth, pageHeight, "F");
     pdf.addImage(pageCanvas, "JPEG", margin, margin, contentWidth, (sourceHeight * contentWidth) / canvas.width);
+
+    // Recuadro partido entre páginas (p. ej. la descripción de cabecera):
+    // se cierra con una línea de borde al final de esta página y se abre
+    // igual al principio de la siguiente, para que no parezca rebanado.
+    const segmentHeightPt = (sourceHeight * contentWidth) / canvas.width;
+    pdf.setDrawColor(223, 205, 182);
+    pdf.setLineWidth(0.75);
+    for (const region of breakRegions) {
+      if (!region.framed || region.width <= 0) continue;
+      const x = margin + region.left * scaleToPdf;
+      const regionWidthPt = region.width * scaleToPdf;
+      if (page > 0 && region.top < pageCuts[page]! && region.bottom > pageCuts[page]!) {
+        pdf.line(x, margin + 0.75, x + regionWidthPt, margin + 0.75);
+      }
+      if (page < pageCuts.length - 2 && region.top < pageCuts[page + 1]! && region.bottom > pageCuts[page + 1]!) {
+        pdf.line(x, margin + segmentHeightPt - 0.75, x + regionWidthPt, margin + segmentHeightPt - 0.75);
+      }
+    }
 
     clickableLinks.forEach((link) => {
       const linkTop = Math.max(link.top, pageCuts[page]!);
