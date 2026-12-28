@@ -58,20 +58,23 @@ export function PublicEngagement({
     queryKey: ["public-engagement", targetType, targetId, sessionKey],
     enabled: Boolean(targetId && sessionKey && isVisible),
     queryFn: async () => {
-      const table = supabase.from("content_likes" as any) as any;
-      const [likes, comments] = await Promise.all([
-        table.select("id,session_key").eq("target_type", targetType).eq("target_id", targetId),
+      const [state, comments] = await Promise.all([
+        supabase.rpc("get_like_state", {
+          _target_type: targetType,
+          _target_id: targetId,
+          _session_key: sessionKey,
+        }),
         (supabase.from("comments") as any)
           .select("id", { count: "exact", head: true })
           .eq("is_public", true)
           .eq("target_type", targetType)
           .eq("target_id", targetId),
       ]);
+      if (state.error) throw state.error;
+      const row = Array.isArray(state.data) ? state.data[0] : state.data;
       return {
-        likes: likes.data?.length ?? 0,
-        liked: Boolean(
-          likes.data?.some((like: { session_key: string }) => like.session_key === sessionKey),
-        ),
+        likes: Number(row?.likes ?? 0),
+        liked: Boolean(row?.liked),
         comments: comments.count ?? 0,
       };
     },
@@ -81,15 +84,14 @@ export function PublicEngagement({
     event.preventDefault();
     event.stopPropagation();
     if (!sessionKey) return;
-    const table = supabase.from("content_likes" as any) as any;
-    if (data?.liked) {
-      await table
-        .delete()
-        .eq("target_type", targetType)
-        .eq("target_id", targetId)
-        .eq("session_key", sessionKey);
-    } else {
-      await table.insert({ target_type: targetType, target_id: targetId, session_key: sessionKey });
+    const { error } = await supabase.rpc("toggle_like", {
+      _target_type: targetType,
+      _target_id: targetId,
+      _session_key: sessionKey,
+    });
+    if (error) {
+      window.alert(error.message);
+      return;
     }
     await queryClient.invalidateQueries({ queryKey: ["public-engagement", targetType, targetId] });
   };

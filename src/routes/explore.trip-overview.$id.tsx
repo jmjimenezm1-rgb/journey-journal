@@ -16,7 +16,10 @@ export const Route = createFileRoute("/explore/trip-overview/$id")({
   ssr: false,
   component: () => (
     <div className="min-h-screen bg-background">
-      <SiteHeader />
+      <SiteHeader
+        brandClassName="text-foreground"
+        backClassName="border-foreground/40 text-foreground hover:bg-foreground/10"
+      />
       <main className="container mx-auto px-6 pb-16 pt-28">
         <TripOverview tripId={Route.useParams().id} publicMode />
       </main>

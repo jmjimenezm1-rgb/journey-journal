@@ -4,7 +4,6 @@ import { HeicImage } from "@/components/HeicImage";
 import { PointsMap, type MapPoint } from "@/components/overview/PointsMap";
 import { TopInstagram } from "@/components/overview/TopInstagram";
 import { PrintPdfButton } from "@/components/overview/PrintPdfButton";
-import { BackButton } from "@/components/BackButton";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { fetchCityRoutes } from "@/lib/city-routes";
 import { RELEVANCE_ORDER, type Relevance } from "@/lib/relevance";
@@ -153,7 +152,6 @@ export function CityOverview({ cityId, publicMode = false }: { cityId: string; p
     <div className="space-y-10">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          {publicMode && <BackButton className="mt-1 border-primary text-primary hover:bg-primary/10" />}
           <div>
           <p className="text-xs uppercase tracking-[0.2em] text-primary">Lo principal</p>
           <h1 className="mt-2 font-display text-4xl font-bold">{city.name}</h1>
