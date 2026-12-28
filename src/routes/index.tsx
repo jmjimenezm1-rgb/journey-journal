@@ -921,7 +921,9 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
   // Modo de la ruta: monumento (lugares imprescindibles, por defecto),
   // restaurantes (con categoría) u hoteles.
   const [mode, setMode] = useState<"places" | "restaurants" | "hotels">("places");
-  const [restaurantCategory, setRestaurantCategory] = useState<string>("Todas");
+  // Sin literal junto al icono hasta que José selecciona una categoría
+  // en la ventana emergente («Todas» incluida); null = aún sin seleccionar.
+  const [restaurantCategory, setRestaurantCategory] = useState<string | null>(null);
   const [categoryPopupOpen, setCategoryPopupOpen] = useState(false);
   const selected =
     allOptions.find((o) => o.city.id === selectedId) ?? options[0] ?? allOptions[0];
@@ -938,6 +940,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
   }, [allOptions, cityQuery]);
   const cityRestaurants = (selected?.restaurants ?? []).filter(
     (r: any) =>
+      !restaurantCategory ||
       restaurantCategory === "Todas" ||
       normalizeRestaurantCategory(r.cuisine) === restaurantCategory,
   );
@@ -949,7 +952,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
         : (selected?.places ?? []);
   const modeText =
     mode === "restaurants"
-      ? restaurantCategory === "Todas"
+      ? !restaurantCategory || restaurantCategory === "Todas"
         ? "Los restaurantes de la ciudad, para comer en una jornada."
         : `Los restaurantes de ${restaurantCategory} de la ciudad, para comer en una jornada.`
       : mode === "hotels"
@@ -957,7 +960,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
         : "Los lugares imprescindibles de la ciudad, en orden para recorrerlos en una jornada.";
   const emptyText =
     mode === "restaurants"
-      ? restaurantCategory === "Todas"
+      ? !restaurantCategory || restaurantCategory === "Todas"
         ? `Todavía no hay restaurantes públicos en ${selected?.city.name}.`
         : `Todavía no hay restaurantes de ${restaurantCategory} en ${selected?.city.name}.`
       : mode === "hotels"
@@ -1050,7 +1053,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                   aria-pressed={mode === "restaurants"}
                   aria-haspopup="listbox"
                   aria-expanded={categoryPopupOpen}
-                  aria-label={`Restaurantes, categoría ${restaurantCategory}`}
+                  aria-label={restaurantCategory ? `Restaurantes, categoría ${restaurantCategory}` : "Restaurantes"}
                   title="Restaurantes"
                   onClick={() => {
                     setMode("restaurants");
@@ -1059,7 +1062,7 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                   className={modeButtonClass(mode === "restaurants")}
                 >
                   <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-                  <span>{restaurantCategory}</span>
+                  {restaurantCategory && <span>{restaurantCategory}</span>}
                 </button>
                 {categoryPopupOpen && (
                   <>
@@ -1150,24 +1153,22 @@ function HomeOneDay({ data, loading }: { data?: HomeData; loading: boolean }) {
                           {index + 1}
                         </span>
                         <span>
-                          {mode === "places" ? (
-                            <Link
-                              to="/explore/essential-places"
-                              search={{ placeId: row.id, cityId: row.city_id }}
-                              className="font-medium hover:text-primary"
-                            >
-                              {row.name}
-                            </Link>
-                          ) : (
-                            <Link
-                              to="/explore/cities/$id"
-                              params={{ id: selected.city.id }}
-                              search={{ placeId: undefined }}
-                              className="font-medium hover:text-primary"
-                            >
-                              {row.name}
-                            </Link>
-                          )}
+                          <Link
+                            to="/explore/essential-places"
+                            search={{
+                              placeId: row.id,
+                              cityId: row.city_id ?? selected.city.id,
+                              siteType:
+                                mode === "restaurants"
+                                  ? "restaurant"
+                                  : mode === "hotels"
+                                    ? "hotel"
+                                    : "place",
+                            }}
+                            className="font-medium hover:text-primary"
+                          >
+                            {row.name}
+                          </Link>
                           {detail && (
                             <span className="block text-sm text-muted-foreground line-clamp-1">
                               {detail}

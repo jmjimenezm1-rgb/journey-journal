@@ -10,10 +10,15 @@ export const Route = createFileRoute("/_authenticated/essential-places")({
     cityId?: string;
     category?: string;
     essential?: boolean;
+    siteType?: "place" | "restaurant" | "hotel";
   } => ({
     placeId: typeof search.placeId === "string" ? search.placeId : undefined,
     cityId: typeof search.cityId === "string" ? search.cityId : undefined,
     category: typeof search.category === "string" ? search.category : undefined,
+    siteType:
+      search.siteType === "restaurant" || search.siteType === "hotel" || search.siteType === "place"
+        ? search.siteType
+        : undefined,
     essential:
       search.essential === false || search.essential === 0 || search.essential === "0"
         ? false
@@ -25,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/essential-places")({
 });
 
 function EssentialPlacesRoute() {
-  const { placeId, cityId, category, essential } = Route.useSearch();
+  const { placeId, cityId, category, essential, siteType } = Route.useSearch();
   return (
     <EssentialPlacesPage
       publicMode={false}
@@ -33,6 +38,7 @@ function EssentialPlacesRoute() {
       initialCityId={cityId}
       initialCategory={category}
       initialEssentialOnly={essential}
+      initialSiteType={siteType}
     />
   );
 }

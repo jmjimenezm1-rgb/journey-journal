@@ -52,7 +52,6 @@ import { PlaceMediaPreview } from "@/components/PlaceMediaPreview";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { hasAiAccess } from "@/lib/ai-access";
-import { EssentialPlacesPage } from "@/components/essential-places/EssentialPlacesPage";
 import {
   DEFAULT_PLACE_CATEGORY,
   PLACE_CATEGORIES,
@@ -1441,7 +1440,6 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
-  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["restaurants", cityId],
     queryFn: async () => {
@@ -1518,15 +1516,6 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
           />
         )}
       </ItemDialog>
-      {detailItem && (
-        <EssentialPlacesPage
-          publicMode={false}
-          initialPlaceId={detailItem.id}
-          initialCityId={cityId}
-          initialSiteType="restaurant"
-          onInitialClose={() => setDetailItem(null)}
-        />
-      )}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -1548,13 +1537,13 @@ function RestaurantsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     />
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <button
-                          type="button"
-                          onClick={() => setDetailItem(r)}
-                          className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Link
+                          to="/essential-places"
+                          search={{ placeId: r.id, cityId, siteType: "restaurant" }}
+                          className="font-display text-lg font-semibold text-primary hover:underline"
                         >
                           {r.name}
-                        </button>
+                        </Link>
                         <p className="text-xs text-muted-foreground">
                           {[restaurantCategoryLabel(r.cuisine), r.price_level].filter(Boolean).join(" · ")}
                         </p>
@@ -1791,7 +1780,6 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
   const userId = useUserId();
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
-  const [detailItem, setDetailItem] = useState<any | null>(null);
   const { data: items } = useQuery({
     queryKey: ["hotels", cityId],
     queryFn: async () => {
@@ -1865,15 +1853,6 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
           />
         )}
       </ItemDialog>
-      {detailItem && (
-        <EssentialPlacesPage
-          publicMode={false}
-          initialPlaceId={detailItem.id}
-          initialCityId={cityId}
-          initialSiteType="hotel"
-          onInitialClose={() => setDetailItem(null)}
-        />
-      )}
       {items && items.length > 0 ? (
         <div className="space-y-6">
           {groupByRelevance(items as any[]).map((group) => (
@@ -1895,13 +1874,13 @@ function HotelsSection({ cityId, bias }: { cityId: string; bias: any }) {
                     />
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <button
-                          type="button"
-                          onClick={() => setDetailItem(h)}
-                          className="text-left font-display text-lg font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Link
+                          to="/essential-places"
+                          search={{ placeId: h.id, cityId, siteType: "hotel" }}
+                          className="font-display text-lg font-semibold text-primary hover:underline"
                         >
                           {h.name}
-                        </button>
+                        </Link>
                         {h.check_in && (
                           <p className="text-xs text-muted-foreground">
                             {h.check_in} → {h.check_out ?? "?"}
