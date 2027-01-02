@@ -45,6 +45,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
+import { HomeMediaContent } from "@/components/home/HomeMediaContent";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { instagramEmbedUrl } from "@/lib/instagram";
@@ -607,16 +608,11 @@ export function OriginalHomePage() {
             <div
               className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}
             >
-              {welcomeType === "home_media" &&
-              homeMedia &&
-              homeMediaUrl &&
-              homeMedia.media_type === "video" ? (
-                <video src={homeMediaUrl} controls autoPlay className="max-h-full max-w-full" />
-              ) : welcomeType === "home_media" && homeMediaUrl ? (
-                <img
-                  src={homeMediaUrl}
+              {welcomeType === "home_media" && homeMedia && homeMediaUrl ? (
+                <HomeMediaContent
+                  mediaType={homeMedia.media_type}
+                  url={homeMediaUrl}
                   alt="Contenido destacado"
-                  className="max-h-full max-w-full object-contain"
                 />
               ) : welcomeType === "photo" && selectedWelcomeItem?.storage_path ? (
                 <HeicImage
@@ -698,15 +694,7 @@ export function OriginalHomePage() {
               <DialogTitle>Gu�a</DialogTitle>
             </DialogHeader>
             <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
-              {guideMedia.media_type === "video" ? (
-                <video src={guideMediaUrl} controls autoPlay className="max-h-[75vh] max-w-full" />
-              ) : (
-                <img
-                  src={guideMediaUrl}
-                  alt="Gu�a"
-                  className="max-h-[75vh] max-w-full object-contain"
-                />
-              )}
+              <HomeMediaContent mediaType={guideMedia.media_type} url={guideMediaUrl} alt="Guía" />
             </div>
           </DialogContent>
         </Dialog>

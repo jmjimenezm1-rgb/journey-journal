@@ -15,6 +15,8 @@ import {
   Image as ImageIcon,
   Upload,
   Video,
+  FileText,
+  Presentation,
   Trash2,
   Globe2,
   MessageCircle,
@@ -622,11 +624,25 @@ function AdminPage() {
 
   const uploadHomeMedia = async () => {
     if (!mediaFile) {
-      toast.error("Selecciona primero una imagen o un vídeo.");
+      toast.error("Selecciona primero una imagen, un vídeo, un PDF o un PowerPoint.");
       return;
     }
-    if (!mediaFile.type.startsWith("image/") && !mediaFile.type.startsWith("video/")) {
-      toast.error("Solo se permiten imágenes o vídeos.");
+    const fileExtension = mediaFile.name.split(".").pop()?.toLowerCase() ?? "";
+    const mediaType = mediaFile.type.startsWith("video/")
+      ? "video"
+      : mediaFile.type.startsWith("image/")
+        ? "image"
+        : mediaFile.type === "application/pdf" || fileExtension === "pdf"
+          ? "pdf"
+          : mediaFile.type === "application/vnd.ms-powerpoint" ||
+              mediaFile.type ===
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+              fileExtension === "ppt" ||
+              fileExtension === "pptx"
+            ? "powerpoint"
+            : null;
+    if (!mediaType) {
+      toast.error("Solo se permiten imágenes, vídeos, PDF o PowerPoint.");
       return;
     }
     if (mediaFile.size > 50 * 1024 * 1024) {
@@ -642,8 +658,8 @@ function AdminPage() {
       if (!user) throw new Error("No hay una sesión activa.");
 
       const extension =
-        mediaFile.name.split(".").pop()?.toLowerCase() ||
-        (mediaFile.type.startsWith("video/") ? "mp4" : "jpg");
+        fileExtension ||
+        (mediaType === "video" ? "mp4" : mediaType === "pdf" ? "pdf" : mediaType === "powerpoint" ? "pptx" : "jpg");
       const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from("home-media")
@@ -655,7 +671,7 @@ function AdminPage() {
 
       const { error: insertError } = await supabase.from("home_media").insert({
         storage_path: storagePath,
-        media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
+        media_type: mediaType,
         show_on_home: false,
         show_in_guide: false,
         display_target: "both",
@@ -1424,12 +1440,12 @@ function AdminPage() {
                 Archivo
                 <input
                   type="file"
-                  accept="image/*,video/*"
+                  accept="image/*,video/*,application/pdf,.pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,.ppt,.pptx"
                   onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
                   className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Imagen o vídeo de hasta 50 MB.
+                  Imagen, vídeo, PDF o PowerPoint de hasta 50 MB.
                 </span>
               </label>
               <Button
@@ -1451,11 +1467,22 @@ function AdminPage() {
                     <span className="flex min-w-0 items-center gap-2">
                       {media.media_type === "video" ? (
                         <Video className="h-4 w-4 shrink-0 text-primary" />
+                      ) : media.media_type === "pdf" ? (
+                        <FileText className="h-4 w-4 shrink-0 text-primary" />
+                      ) : media.media_type === "powerpoint" ? (
+                        <Presentation className="h-4 w-4 shrink-0 text-primary" />
                       ) : (
                         <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
                       )}
                       <span className="truncate">
-                        {new Date(media.created_at).toLocaleString()}
+                        {media.media_type === "pdf"
+                          ? "PDF"
+                          : media.media_type === "powerpoint"
+                            ? "PowerPoint"
+                            : media.media_type === "video"
+                              ? "Vídeo"
+                              : "Imagen"}{" "}
+                        · {new Date(media.created_at).toLocaleString()}
                       </span>
                     </span>
                     <div className="flex flex-wrap items-center gap-3 text-xs">
