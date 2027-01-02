@@ -323,7 +323,27 @@ export function OriginalHomePage() {
               if (avatar?.storage_path) item = { ...item, storage_path: avatar.storage_path };
             }
           }
-          if (!item) return null;
+          if (!item) {
+            // Igual que en la portada nueva: un destacado asignado no
+            // desaparece en silencio si su contenido no se puede cargar.
+            return {
+              id: selection.id,
+              slot: selection.slot,
+              content_type: type,
+              content_id: selection.content_id,
+              name:
+                type === "instagram"
+                  ? "Publicación de Instagram"
+                  : type === "photo"
+                    ? "Fotografía destacada"
+                    : "Contenido destacado",
+              image: null,
+              url: null,
+              storagePath: null,
+              isPost: false,
+              gallerySearch: null,
+            } as FeaturedItem;
+          }
           const storagePath = item.storage_path ?? null;
           let image = storagePath
             ? await getPhotoUrl(storagePath).catch(() => null)

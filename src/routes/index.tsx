@@ -394,7 +394,31 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
         if (type === "passport") profileQuery.eq("public_passport", true);
         item = (await profileQuery.maybeSingle()).data;
       }
-      if (!item) return null;
+      if (!item) {
+        // Un destacado asignado no desaparece en silencio: si su
+        // contenido no se puede cargar (ya no es público o no se
+        // encuentra), se muestra su tarjeta con la categoría, sin
+        // ningún dato del contenido, y la composición sigue siendo
+        // la de los destacados asignados.
+        return {
+          id: selection.id,
+          slot: selection.slot,
+          content_type: type,
+          content_id: selection.content_id,
+          name:
+            type === "instagram"
+              ? "Publicación de Instagram"
+              : type === "photo"
+                ? "Fotografía destacada"
+                : "Contenido destacado",
+          description: null,
+          image: null,
+          url: null,
+          storagePath: null,
+          isPost: false,
+          gallerySearch: null,
+        } as FeaturedItem;
+      }
       const storagePath = item.storage_path ?? null;
       let image = storagePath
         ? await getPhotoUrl(storagePath).catch(() => null)
