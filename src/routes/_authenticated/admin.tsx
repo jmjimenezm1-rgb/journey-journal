@@ -1,5 +1,9 @@
 import { NotificationSettings } from "@/components/admin/NotificationSettings";
 import { HomePageSettings } from "@/components/admin/HomePageSettings";
+import {
+  FeaturedContentPicker,
+  type FeaturedOption,
+} from "@/components/admin/FeaturedContentPicker";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -189,33 +193,218 @@ function AdminPage() {
 
   const { data: featuredContent = [] } = useQuery({
     queryKey: ["admin-home-featured"],
-      queryFn: async () => ((await (supabase as any).from("home_featured_content").select("id,slot,content_type,content_id").order("slot")).data ?? []),
+    queryFn: async () =>
+      (
+        await (supabase as any)
+          .from("home_featured_content")
+          .select("id,slot,content_type,content_id")
+          .order("slot")
+      ).data ?? [],
   });
 
-  const { data: featuredOptions = [] } = useQuery({
+  // Opciones para «Lo destacado de la semana»: todo el contenido público,
+  // paginado, para que el buscador no deje fuera nada por un límite de
+  // filas. Cada categoría se carga por su cuenta: si una falla, las demás
+  // siguen disponibles y el apartado avisa de cuál falta.
+  const { data: featuredOptionsData, isLoading: featuredOptionsLoading } = useQuery({
     queryKey: ["admin-home-featured-options"],
-    queryFn: async () => {
+    queryFn: async (): Promise<{ options: FeaturedOption[]; failedCategories: string[] }> => {
+      const fetchAll = async (
+        label: string,
+        page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>,
+      ): Promise<{ label: string; rows: any[]; failed: boolean }> => {
+        const rows: any[] = [];
+        try {
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await page(from, from + 999);
+            if (error) throw error;
+            rows.push(...(data ?? []));
+            if ((data ?? []).length < 1000) break;
+          }
+          return { label, rows, failed: false };
+        } catch {
+          return { label, rows, failed: true };
+        }
+      };
+
       const [trips, cities, places, photos, posts, profiles] = await Promise.all([
-        supabase.from("trips").select("id,name").eq("visibility", "public").order("name").limit(500),
-        supabase.from("cities").select("id,name,country").eq("visibility", "public").order("name").limit(500),
-        supabase.from("places").select("id,name").eq("visibility", "public").order("name").limit(1000),
-        supabase.from("photos").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
-        supabase.from("instagram_embeds").select("id,caption,site_name").eq("visibility", "public").order("created_at", { ascending: false }).limit(500),
-        supabase.from("profiles").select("id,display_name,public_passport").order("display_name").limit(500),
+        fetchAll("viajes", (from, to) =>
+          supabase
+            .from("trips")
+            .select("id,name,ciudad_origen,ciudad_destino,countries,start_date")
+            .eq("visibility", "public")
+            .order("name")
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAll("ciudades", (from, to) =>
+          supabase
+            .from("cities")
+            .select("id,name,country")
+            .eq("visibility", "public")
+            .order("name")
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAll("lugares", (from, to) =>
+          supabase
+            .from("places")
+            .select("id,name,categoria,city_id")
+            .eq("visibility", "public")
+            .order("name")
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAll("fotografías", (from, to) =>
+          supabase
+            .from("photos")
+            .select("id,caption,site_name,city_name,country,trip_id,created_at")
+            .eq("visibility", "public")
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAll("Instagram", (from, to) =>
+          supabase
+            .from("instagram_embeds")
+            .select("id,caption,site_name,city_name,country,trip_id,created_at")
+            .eq("visibility", "public")
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+        fetchAll("viajeros", (from, to) =>
+          supabase
+            .from("profiles")
+            .select("id,display_name,public_passport")
+            .order("display_name")
+            .order("id")
+            .range(from, to),
+        ),
       ]);
-      return [
-        ...(trips.data ?? []).map((x: any) => ({ type: "trip", id: x.id, name: `Viaje · ${x.name}` })),
-        ...(cities.data ?? []).map((x: any) => ({ type: "city", id: x.id, name: `Ciudad · ${x.name}${x.country ? ` · ${x.country}` : ""}` })),
-        ...(places.data ?? []).map((x: any) => ({ type: "place", id: x.id, name: `Lugar · ${x.name}` })),
-        ...(photos.data ?? []).map((x: any) => ({ type: "photo", id: x.id, name: `Fotografía · ${x.caption || x.site_name || x.id}` })),
-        ...(posts.data ?? []).map((x: any) => ({ type: "instagram", id: x.id, name: `Instagram · ${x.caption || x.site_name || x.id}` })),
-        ...(profiles.data ?? []).flatMap((x: any) => [
-          x.public_passport ? { type: "passport", id: x.id, name: `Pasaporte digital · ${x.display_name || "Viajero"}` } : null,
-          { type: "profile", id: x.id, name: `Favoritos · ${x.display_name || "Viajero"}` },
-        ].filter(Boolean)),
+
+      const cityById = new Map(cities.rows.map((city: any) => [city.id, city]));
+      const tripById = new Map(trips.rows.map((trip: any) => [trip.id, trip]));
+      const joinParts = (parts: Array<string | null | undefined>) =>
+        Array.from(new Set(parts.map((part) => part?.trim()).filter(Boolean))).join(" · ");
+      const monthYear = (value: string | null | undefined) => {
+        if (!value) return "";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+          ? ""
+          : date.toLocaleDateString("es-ES", { month: "short", year: "numeric" });
+      };
+
+      const options: FeaturedOption[] = [
+        ...trips.rows.map((trip: any) => {
+          const countries = Array.isArray(trip.countries) ? trip.countries.join(", ") : "";
+          const detail = joinParts([
+            trip.ciudad_destino,
+            countries,
+            trip.start_date ? String(trip.start_date).slice(0, 4) : "",
+          ]);
+          return {
+            type: "trip" as const,
+            id: trip.id,
+            title: trip.name,
+            detail,
+            searchText: `Viaje ${trip.name} ${trip.ciudad_origen ?? ""} ${detail}`,
+          };
+        }),
+        ...cities.rows.map((city: any) => ({
+          type: "city" as const,
+          id: city.id,
+          title: city.name,
+          detail: city.country ?? "",
+          searchText: `Ciudad ${city.name} ${city.country ?? ""}`,
+        })),
+        ...places.rows.map((place: any) => {
+          const city = place.city_id ? cityById.get(place.city_id) : undefined;
+          const detail = joinParts([city?.name, city?.country, place.categoria]);
+          return {
+            type: "place" as const,
+            id: place.id,
+            title: place.name,
+            detail,
+            searchText: `Lugar ${place.name} ${detail}`,
+          };
+        }),
+        ...photos.rows.map((photo: any) => {
+          const tripName = photo.trip_id ? tripById.get(photo.trip_id)?.name : "";
+          const title =
+            photo.caption || photo.site_name || photo.city_name || "Fotografía sin título";
+          const detail = joinParts([
+            photo.site_name !== title ? photo.site_name : "",
+            photo.city_name !== title ? photo.city_name : "",
+            photo.country,
+            tripName,
+            monthYear(photo.created_at),
+          ]);
+          return {
+            type: "photo" as const,
+            id: photo.id,
+            title,
+            detail,
+            searchText: `Fotografía ${title} ${detail}`,
+          };
+        }),
+        ...posts.rows.map((post: any) => {
+          const tripName = post.trip_id ? tripById.get(post.trip_id)?.name : "";
+          const title =
+            post.caption || post.site_name || post.city_name || "Publicación de Instagram";
+          const detail = joinParts([
+            post.site_name !== title ? post.site_name : "",
+            post.city_name !== title ? post.city_name : "",
+            post.country,
+            tripName,
+            monthYear(post.created_at),
+          ]);
+          return {
+            type: "instagram" as const,
+            id: post.id,
+            title,
+            detail,
+            searchText: `Instagram ${title} ${detail}`,
+          };
+        }),
+        ...profiles.rows.flatMap((profile: any) => {
+          const title = profile.display_name || "Viajero";
+          const optionsForProfile: FeaturedOption[] = [];
+          if (profile.public_passport) {
+            optionsForProfile.push({
+              type: "passport",
+              id: profile.id,
+              title,
+              detail: "Pasaporte digital",
+              searchText: `Pasaporte digital ${title}`,
+            });
+          }
+          optionsForProfile.push({
+            type: "profile",
+            id: profile.id,
+            title,
+            detail: "Favoritos",
+            searchText: `Favoritos ${title}`,
+          });
+          return optionsForProfile;
+        }),
       ];
+
+      return {
+        options,
+        failedCategories: [trips, cities, places, photos, posts, profiles]
+          .filter((result) => result.failed)
+          .map((result) => result.label),
+      };
     },
   });
+  const featuredOptions = featuredOptionsData?.options ?? [];
+  const featuredAssignedSlots: Record<string, number> = Object.fromEntries(
+    (featuredContent as any[]).map((item) => [
+      `${item.content_type}:${item.content_id}`,
+      item.slot,
+    ]),
+  );
 
   const { data: comments = [] } = useQuery<AdminComment[]>({
     queryKey: ["admin-comments"],
@@ -399,24 +588,36 @@ function AdminPage() {
     }
   };
 
-  const saveFeatured = async (slot: number, value: string) => {
+  const saveFeatured = async (slot: number, value: string): Promise<boolean> => {
     if (!value) {
-      await (supabase as any).from("home_featured_content").delete().eq("slot", slot);
-    } else {
-      const [content_type, content_id] = value.split(":");
-      const { error } = await (supabase as any).from("home_featured_content").upsert({
-        slot,
-        content_type,
-        content_id,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "slot" });
+      const { error } = await (supabase as any)
+        .from("home_featured_content")
+        .delete()
+        .eq("slot", slot);
       if (error) {
         toast.error(error.message);
-        return;
+        return false;
+      }
+    } else {
+      const [content_type, content_id] = value.split(":");
+      const { error } = await (supabase as any).from("home_featured_content").upsert(
+        {
+          slot,
+          content_type,
+          content_id,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "slot" },
+      );
+      if (error) {
+        toast.error(error.message);
+        return false;
       }
     }
     queryClient.invalidateQueries({ queryKey: ["admin-home-featured"] });
     queryClient.invalidateQueries({ queryKey: ["home-featured-content"] });
+    toast.success(value ? `Destacado ${slot} actualizado.` : `Destacado ${slot} sin asignar.`);
+    return true;
   };
 
   const uploadHomeMedia = async () => {
@@ -884,29 +1085,31 @@ function AdminPage() {
           <SectionToggle section="home-featured" />
         </div>
         {!collapsedSections["home-featured"] && (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {[1, 2, 3, 4].map((slot) => {
-              const current = (featuredContent as any[]).find((item) => item.slot === slot);
-              const currentValue = current ? `${current.content_type}:${current.content_id}` : "";
-              return (
-                <label key={slot} className="text-sm font-medium">
-                  Destacado {slot}
-                  <select
-                    value={currentValue}
-                    onChange={(event) => void saveFeatured(slot, event.target.value)}
-                    className="mt-2 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="">Sin asignar</option>
-                    {(featuredOptions as any[]).map((option) => (
-                      <option key={`${option.type}:${option.id}`} value={`${option.type}:${option.id}`}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              );
-            })}
-          </div>
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              En cada destacado, filtra por categoría —viaje, ciudad, lugar, fotografía o Instagram—
+              y busca por nombre, ciudad o país. Pulsa un resultado para asignarlo.
+            </p>
+            {featuredOptionsData && featuredOptionsData.failedCategories.length > 0 && (
+              <p className="mt-2 text-sm text-destructive">
+                No se pudieron cargar: {featuredOptionsData.failedCategories.join(", ")}. El resto
+                de categorías sí está disponible.
+              </p>
+            )}
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {[1, 2, 3, 4].map((slot) => (
+                <FeaturedContentPicker
+                  key={slot}
+                  slot={slot}
+                  options={featuredOptions}
+                  current={(featuredContent as any[]).find((item) => item.slot === slot)}
+                  assignedSlots={featuredAssignedSlots}
+                  loading={featuredOptionsLoading}
+                  onSave={saveFeatured}
+                />
+              ))}
+            </div>
+          </>
         )}
       </section>
 
