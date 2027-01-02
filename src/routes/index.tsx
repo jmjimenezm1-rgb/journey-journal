@@ -18,6 +18,8 @@ import {
   BookOpen,
   Camera,
   MessageCircle,
+  Instagram,
+  UserRound,
 } from "lucide-react";
 import { Suspense, lazy, useMemo, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
@@ -79,6 +81,7 @@ const HomeWorldMap = lazy(() => import("@/components/home/HomeWorldMap"));
 import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
+import { instagramEmbedUrl } from "@/lib/instagram";
 import {
   DEFAULT_HOME_SETTINGS,
   fetchHomePageData,
@@ -97,6 +100,28 @@ type FeaturedItem = {
   url?: string | null;
   storagePath?: string | null;
   isPost?: boolean;
+  /** Texto para localizar la foto o el post en la galería pública. */
+  gallerySearch?: string | null;
+};
+
+const FEATURED_LABELS: Record<FeaturedItem["content_type"], string> = {
+  trip: "Viaje",
+  city: "Ciudad",
+  place: "Lugar",
+  photo: "Fotografía",
+  instagram: "Instagram",
+  passport: "Pasaporte digital",
+  profile: "Favoritos",
+};
+
+const FEATURED_ICONS: Record<FeaturedItem["content_type"], typeof Star> = {
+  trip: Plane,
+  city: MapPin,
+  place: Landmark,
+  photo: Camera,
+  instagram: Instagram,
+  passport: Globe2,
+  profile: UserRound,
 };
 
 export const Route = createFileRoute("/")({
@@ -327,13 +352,28 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
             .limit(1);
           if (photos?.[0]?.storage_path)
             item = { ...item, storage_path: photos[0].storage_path, caption: photos[0].caption };
+          else if (!item.cover_url) {
+            // Sin foto ni portada, el lugar puede mostrar su post de
+            // Instagram público, igual que en la portada original.
+            const { data: posts } = await supabase
+              .from("instagram_embeds")
+              .select("url,caption")
+              .eq("site_type", "place")
+              .in("site_id", placeIds)
+              .eq("visibility", "public")
+              .order("is_favorite", { ascending: false })
+              .order("created_at", { ascending: false })
+              .limit(1);
+            if (posts?.[0]?.url)
+              item = { ...item, url: posts[0].url, caption: posts[0].caption, isPost: true };
+          }
         }
       }
       if (type === "photo")
         item = (
           await supabase
             .from("photos")
-            .select("id,storage_path,caption")
+            .select("id,storage_path,caption,site_name,city_name,country")
             .eq("id", selection.content_id)
             .eq("visibility", "public")
             .maybeSingle()
@@ -342,7 +382,7 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
         item = (
           await supabase
             .from("instagram_embeds")
-            .select("id,url,caption")
+            .select("id,url,caption,site_name,city_name,country")
             .eq("id", selection.content_id)
             .eq("visibility", "public")
             .maybeSingle()
@@ -362,22 +402,40 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
       if (image && !/^https?:\/\//i.test(image)) {
         image = await getPhotoUrl(image).catch(() => null);
       }
+      const name =
+        type === "passport"
+          ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
+          : type === "profile"
+            ? `Favoritos de ${item.display_name ?? "viajero"}`
+            : (item.name ??
+              item.caption ??
+              item.site_name ??
+              item.city_name ??
+              (type === "instagram"
+                ? "Publicación de Instagram"
+                : type === "photo"
+                  ? "Fotografía destacada"
+                  : "Contenido destacado"));
+      const detail = [item.site_name, item.city_name, item.country]
+        .filter((part: string | null | undefined) => part && part !== name)
+        .join(" · ");
       return {
         id: selection.id,
         slot: selection.slot,
         content_type: type,
         content_id: selection.content_id,
-        name:
-          type === "passport"
-            ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
-            : type === "profile"
-              ? `Favoritos de ${item.display_name ?? "viajero"}`
-              : (item.name ?? item.caption ?? "Contenido destacado"),
-        description: item.description ?? item.caption ?? null,
+        name,
+        description:
+          item.description ??
+          (type === "photo" || type === "instagram" ? detail || null : (item.caption ?? null)),
         image,
         url: item.url ?? null,
         storagePath,
-        isPost: type === "instagram",
+        isPost: type === "instagram" || Boolean(item.isPost),
+        gallerySearch:
+          type === "photo" || type === "instagram"
+            ? (item.caption ?? item.site_name ?? item.city_name ?? null)
+            : null,
       } as FeaturedItem;
     }),
   );
@@ -554,19 +612,46 @@ function featuredTarget(item: FeaturedItem) {
       return { to: "/explore/countries", params: undefined, search: { view: "passport", profileId: item.content_id } };
     case "profile":
       return { to: "/explore/profile", params: undefined, search: { userId: item.content_id } };
+    case "photo":
+      return {
+        to: "/explore/gallery",
+        params: undefined,
+        search: { q: item.gallerySearch ?? undefined, type: "photo" },
+      };
+    case "instagram":
+      return {
+        to: "/explore/gallery",
+        params: undefined,
+        search: { q: item.gallerySearch ?? undefined, type: "instagram" },
+      };
     default:
       return null;
   }
 }
 
 function FeaturedMedia({ item, className }: { item: FeaturedItem; className: string }) {
-  if (item.isPost && item.url)
-    return <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.name} className={className} />;
+  const embedUrl = item.isPost ? instagramEmbedUrl(item.url) : null;
+  if (embedUrl)
+    return (
+      // El marco de Instagram trae su cabecera (unos 54 px) encima de la
+      // foto. En una tarjeta baja eso es casi todo lo que se veía, así
+      // que el marco se desplaza hacia arriba y la foto llena la tarjeta.
+      <div className="absolute inset-0 overflow-hidden bg-white">
+        <iframe
+          src={embedUrl}
+          title={item.name}
+          loading="lazy"
+          scrolling="no"
+          className="pointer-events-none h-[calc(100%+54px)] w-full -translate-y-[54px] border-0 bg-white"
+        />
+      </div>
+    );
   if (item.storagePath) return <HeicImage storagePath={item.storagePath} alt={item.name} className={className} />;
   if (item.image) return <img src={item.image} alt={item.name} className={className} loading="lazy" />;
+  const Icon = FEATURED_ICONS[item.content_type] ?? Star;
   return (
     <div className={`${className} flex items-center justify-center bg-gradient-to-br from-secondary to-accent/40`}>
-      <Star className="h-10 w-10 text-primary/60" />
+      <Icon className="h-10 w-10 text-primary/60" />
     </div>
   );
 }
@@ -588,7 +673,7 @@ function HomeFeatured({
 }) {
   return (
     <section className="mt-16" aria-label="Destacados">
-      <SectionHeading eyebrow="Destacados" title="Viaje destacado" />
+      <SectionHeading eyebrow="Destacados" title="Lo destacado de la semana" />
       {loading || dataLoading ? (
         <SectionSkeleton label="Cargando destacados" />
       ) : error ? (
@@ -631,7 +716,14 @@ function HomeFeatured({
                 }`}
               >
                 <FeaturedMedia item={item} className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-[1.02]" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent" />
+                <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-ink/55 px-2.5 py-1 text-xs font-medium text-cream backdrop-blur-sm">
+                  {(() => {
+                    const Icon = FEATURED_ICONS[item.content_type] ?? Star;
+                    return <Icon className="h-3.5 w-3.5 shrink-0" />;
+                  })()}
+                  <span className="truncate">{FEATURED_LABELS[item.content_type]}</span>
+                </span>
                 <div className={`absolute inset-x-0 bottom-0 text-cream ${big ? "p-6" : "p-3 lg:p-4"}`}>
                   <h3
                     className={`font-display font-bold ${
@@ -640,8 +732,16 @@ function HomeFeatured({
                   >
                     {item.name}
                   </h3>
-                  {big && item.description && (
-                    <p className="mt-2 line-clamp-2 max-w-2xl text-cream/85">{item.description}</p>
+                  {item.description && (
+                    <p
+                      className={
+                        big
+                          ? "mt-2 line-clamp-2 max-w-2xl text-cream/85"
+                          : "mt-0.5 line-clamp-1 text-xs text-cream/85"
+                      }
+                    >
+                      {item.description}
+                    </p>
                   )}
                 </div>
               </article>

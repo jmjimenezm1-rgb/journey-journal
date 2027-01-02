@@ -20,6 +20,7 @@ import {
   Satellite,
   MessageCircle,
   FileText,
+  Instagram,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/hero-travel.jpg";
@@ -45,6 +46,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
+import { instagramEmbedUrl } from "@/lib/instagram";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
 
@@ -75,6 +77,7 @@ type FeaturedItem = {
   url?: string | null;
   storagePath?: string | null;
   isPost?: boolean;
+  gallerySearch?: string | null;
 };
 
 export function OriginalHomePage() {
@@ -295,8 +298,8 @@ export function OriginalHomePage() {
               }
             }
           }
-          if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
-          if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "photo") item = (await supabase.from("photos").select("id,storage_path,caption,site_name,city_name").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
+          if (type === "instagram") item = (await supabase.from("instagram_embeds").select("id,url,caption,site_name,city_name").eq("id", selection.content_id).eq("visibility", "public").maybeSingle()).data;
           if (type === "passport" || type === "profile") {
             const profileQuery = (supabase.from("profiles") as any)
               .select("id,display_name,avatar_url,public_passport")
@@ -338,11 +341,23 @@ export function OriginalHomePage() {
                 ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
                 : type === "profile"
                   ? `Favoritos de ${item.display_name ?? "viajero"}`
-                  : item.name ?? item.caption ?? "Contenido destacado",
+                  : (item.name ??
+                    item.caption ??
+                    item.site_name ??
+                    item.city_name ??
+                    (type === "instagram"
+                      ? "Publicación de Instagram"
+                      : type === "photo"
+                        ? "Fotografía destacada"
+                        : "Contenido destacado")),
             image,
             url: item.url ?? null,
             storagePath,
             isPost: type === "instagram" || Boolean(item.isPost),
+            gallerySearch:
+              type === "photo" || type === "instagram"
+                ? (item.caption ?? item.site_name ?? item.city_name ?? null)
+                : null,
           } as FeaturedItem;
         }),
       );
@@ -571,7 +586,7 @@ export function OriginalHomePage() {
                 />
               ) : welcomeType === "instagram" && selectedWelcomeItem?.url ? (
                 <iframe
-                  src={`${String(selectedWelcomeItem.url).replace(/\/$/, "")}/embed`}
+                  src={instagramEmbedUrl(selectedWelcomeItem.url) ?? undefined}
                   title={selectedWelcomeItem.caption ?? "Post de Instagram"}
                   className="h-full min-h-[560px] w-full border-0 bg-white"
                 />
@@ -774,10 +789,65 @@ export function OriginalHomePage() {
             </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {featuredItems.slice(0, 4).map((item, index) => {
-                const target = item.content_type === "city" ? "/explore/cities/$id" : item.content_type === "trip" ? "/explore/trips/$id" : item.content_type === "place" ? "/explore/essential-places" : item.content_type === "passport" ? "/explore/countries" : item.content_type === "profile" ? "/explore/profile" : null;
-                const targetProps = item.content_type === "city" || item.content_type === "trip" ? { params: { id: item.content_id } } : item.content_type === "place" ? { search: { placeId: item.content_id } } : item.content_type === "passport" ? { search: { view: "passport", profileId: item.content_id } } : item.content_type === "profile" ? { search: { userId: item.content_id } } : undefined;
-                const inner = item.isPost && item.url ? <iframe src={`${item.url.replace(/\/$/, "")}/embed`} title={item.name} className="h-full w-full scale-[1.02] object-cover" /> : item.content_type === "photo" && item.image ? <HeicImage src={item.image} alt={item.name} className="h-full w-full object-cover" loading="eager" /> : item.storagePath ? <HeicImage storagePath={item.storagePath} alt={item.name} className="h-full w-full object-cover" /> : item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-secondary text-4xl">✦</div>;
-                const card = <div className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft" style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}><div className={item.isPost ? "h-full w-full -translate-y-[13mm]" : "h-full w-full"}>{inner}</div><div className="absolute inset-x-0 bottom-0 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">{item.name}</div></div>;
+                const target =
+                  item.content_type === "city"
+                    ? "/explore/cities/$id"
+                    : item.content_type === "trip"
+                      ? "/explore/trips/$id"
+                      : item.content_type === "place"
+                        ? "/explore/essential-places"
+                        : item.content_type === "passport"
+                          ? "/explore/countries"
+                          : item.content_type === "profile"
+                            ? "/explore/profile"
+                            : "/explore/gallery";
+                const targetProps =
+                  item.content_type === "city" || item.content_type === "trip"
+                    ? { params: { id: item.content_id } }
+                    : item.content_type === "place"
+                      ? { search: { placeId: item.content_id } }
+                      : item.content_type === "passport"
+                        ? { search: { view: "passport", profileId: item.content_id } }
+                        : item.content_type === "profile"
+                          ? { search: { userId: item.content_id } }
+                          : {
+                              search: {
+                                q: item.gallerySearch ?? undefined,
+                                type: item.content_type,
+                              },
+                            };
+                const embedUrl = item.isPost ? instagramEmbedUrl(item.url) : null;
+                const inner = embedUrl ? (
+                  // Desplazar el marco hacia arriba esconde la cabecera
+                  // de Instagram y deja ver la foto del post.
+                  <iframe
+                    src={embedUrl}
+                    title={item.name}
+                    loading="lazy"
+                    scrolling="no"
+                    className="pointer-events-none h-[calc(100%+54px)] w-full -translate-y-[54px] border-0 bg-white"
+                  />
+                ) : item.content_type === "photo" && item.image ? (
+                  <HeicImage src={item.image} alt={item.name} className="h-full w-full object-cover" loading="eager" />
+                ) : item.storagePath ? (
+                  <HeicImage storagePath={item.storagePath} alt={item.name} className="h-full w-full object-cover" />
+                ) : item.image ? (
+                  <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center bg-secondary text-4xl">✦</div>
+                );
+                const card = (
+                  <div
+                    className="relative aspect-[4/3] overflow-hidden rounded-xl border-4 border-white bg-white shadow-soft"
+                    style={{ transform: `rotate(${index % 2 === 0 ? -1.2 : 1.2}deg)` }}
+                  >
+                    <div className="h-full w-full">{inner}</div>
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-white/95 px-3 py-2 text-center font-display text-sm font-semibold text-ink">
+                      {item.content_type === "instagram" && <Instagram className="h-4 w-4 shrink-0" />}
+                      <span className="truncate">{item.name}</span>
+                    </div>
+                  </div>
+                );
                 return target ? <Link key={item.id} to={target as any} {...(targetProps as any)}>{card}</Link> : <div key={item.id}>{card}</div>;
               })}
             </div>
