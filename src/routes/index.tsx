@@ -374,7 +374,7 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
         item = (
           await supabase
             .from("photos")
-            .select("id,storage_path,caption,site_name,city_name,country")
+            .select("id,storage_path,caption,site_name,city_name,country,trip_id")
             .eq("id", selection.content_id)
             .eq("visibility", "public")
             .maybeSingle()
@@ -383,7 +383,7 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
         item = (
           await supabase
             .from("instagram_embeds")
-            .select("id,url,caption,site_name,city_name,country")
+            .select("id,url,caption,site_name,city_name,country,trip_id")
             .eq("id", selection.content_id)
             .eq("visibility", "public")
             .maybeSingle()
@@ -408,7 +408,7 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
           content_id: selection.content_id,
           name:
             type === "instagram"
-              ? "Publicación de Instagram"
+              ? ""
               : type === "photo"
                 ? "Fotografía destacada"
                 : "Contenido destacado",
@@ -427,20 +427,38 @@ async function fetchFeaturedItems(): Promise<FeaturedItem[]> {
       if (image && !/^https?:\/\//i.test(image)) {
         image = await getPhotoUrl(image).catch(() => null);
       }
+      // Sin título propio, una publicación de Instagram (y una
+      // fotografía) se titula con el lugar, la ciudad o el nombre
+      // del viaje al que está relacionada; nunca con un genérico.
+      const clean = (value: unknown) =>
+        typeof value === "string" && value.trim() ? value.trim() : null;
+      let tripName: string | null = null;
+      if (
+        (type === "instagram" || type === "photo") &&
+        !clean(item.caption) &&
+        !clean(item.site_name) &&
+        !clean(item.city_name) &&
+        item.trip_id
+      ) {
+        const { data: trip } = await supabase
+          .from("trips")
+          .select("name")
+          .eq("id", item.trip_id)
+          .eq("visibility", "public")
+          .maybeSingle();
+        tripName = clean(trip?.name);
+      }
       const name =
         type === "passport"
           ? `Pasaporte digital de ${item.display_name ?? "viajero"}`
           : type === "profile"
             ? `Favoritos de ${item.display_name ?? "viajero"}`
-            : (item.name ??
-              item.caption ??
-              item.site_name ??
-              item.city_name ??
-              (type === "instagram"
-                ? "Publicación de Instagram"
-                : type === "photo"
-                  ? "Fotografía destacada"
-                  : "Contenido destacado"));
+            : (clean(item.name) ??
+              clean(item.caption) ??
+              clean(item.site_name) ??
+              clean(item.city_name) ??
+              tripName ??
+              (type === "photo" ? "Fotografía destacada" : type === "instagram" ? "" : "Contenido destacado"));
       const detail = [item.site_name, item.city_name, item.country]
         .filter((part: string | null | undefined) => part && part !== name)
         .join(" · ");
@@ -779,7 +797,7 @@ function HomeFeatured({
                   key={item.id}
                   type="button"
                   onClick={() => setViewerItem(item)}
-                  aria-label={`Ampliar publicación de Instagram: ${item.name}`}
+                  aria-label={item.name ? `Ampliar publicación de Instagram: ${item.name}` : "Ampliar publicación de Instagram"}
                   className="block h-full w-full min-w-0 cursor-zoom-in rounded-3xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
                   {card}
