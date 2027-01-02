@@ -48,7 +48,8 @@ import { MediaViewerDialog } from "@/components/MediaViewer";
 import { HomeMediaContent } from "@/components/home/HomeMediaContent";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
-import { INSTAGRAM_EMBED_ALLOW, instagramEmbedUrl } from "@/lib/instagram";
+import { InstagramEmbed } from "@/components/InstagramEmbed";
+import { instagramEmbedUrl } from "@/lib/instagram";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
 
@@ -621,12 +622,10 @@ export function OriginalHomePage() {
                   className="max-h-full max-w-full object-contain"
                 />
               ) : welcomeType === "instagram" && selectedWelcomeItem?.url ? (
-                <iframe
-                  src={instagramEmbedUrl(selectedWelcomeItem.url) ?? undefined}
+                <InstagramEmbed
+                  url={selectedWelcomeItem.url}
                   title={selectedWelcomeItem.caption ?? "Post de Instagram"}
-                  allow={INSTAGRAM_EMBED_ALLOW}
-                  allowFullScreen
-                  className="h-full min-h-[560px] w-full border-0 bg-white"
+                  className="min-h-[560px]"
                 />
               ) : welcomeType === "trip" && selectedWelcomeItem ? (
                 <div className="max-w-xl space-y-4 p-8 text-center">
