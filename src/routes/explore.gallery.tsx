@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
 import { MediaViewerDialog } from "@/components/MediaViewer";
 import { PublicEngagement } from "@/components/PublicEngagement";
+import { instagramEmbedUrl } from "@/lib/instagram";
 
 import { Camera, Instagram, Search, Star } from "lucide-react";
 
@@ -23,6 +24,10 @@ export const Route = createFileRoute("/explore/gallery")({
   validateSearch: (search: Record<string, unknown>) => ({
     q: typeof search.q === "string" ? search.q : undefined,
     site: typeof search.site === "string" ? search.site : undefined,
+    type:
+      search.type === "photo" || search.type === "instagram"
+        ? (search.type as "photo" | "instagram")
+        : undefined,
   }),
   head: () => ({
     meta: [{ title: "Galería pública · Atlas" }],
@@ -158,11 +163,13 @@ function PublicGalleryPage() {
   const [query, setQuery] = useState(search.q ?? "");
   const [sortBy, setSortBy] = useState<SortBy>("country");
   // En la entrada pública se priorizan los posts favoritos; las fotografías
-  // se pueden activar manualmente desde el filtro de tipo.
+  // se pueden activar manualmente desde el filtro de tipo. Al llegar desde
+  // un destacado de la portada (con búsqueda o tipo), se muestra ese tipo
+  // sin limitar a favoritos, para que la foto o el post elegido aparezca.
   const [typeFilter, setTypeFilter] = useState<Set<"photo" | "instagram">>(
-    () => new Set(["instagram"]),
+    () => new Set([search.type ?? "instagram"]),
   );
-  const [favoritesOnly, setFavoritesOnly] = useState(true);
+  const [favoritesOnly, setFavoritesOnly] = useState(!search.q && !search.type);
   const [viewerItem, setViewerItem] = useState<PublicItem | null>(null);
 
   const { data: cities, isLoading: isLoadingCities } = useQuery({
@@ -206,7 +213,7 @@ function PublicGalleryPage() {
 
       const [photos, instagram] = await Promise.all([
         fetchPublicPhotos(q, favoritesOnly, favoriteIds.photo),
-        q || favoritesOnly
+        q || favoritesOnly || search.type === "instagram"
           ? fetchPublicInstagram(q, favoritesOnly, favoriteIds.instagram)
           : Promise.resolve([] as PublicInstagram[]),
       ]);
@@ -214,7 +221,8 @@ function PublicGalleryPage() {
     },
   });
 
-  const hasInstagramRequiredFilter = favoritesOnly || query.trim().length > 0;
+  const hasInstagramRequiredFilter =
+    favoritesOnly || query.trim().length > 0 || search.type === "instagram";
   const toggleFavoritesFilter = () => {
     setFavoritesOnly((current) => {
       const next = !current;
@@ -414,7 +422,7 @@ function PublicGalleryPage() {
                   ) : (
                     <>
                       <iframe
-                        src={`${photo.url.replace(/\/$/, "")}/embed`}
+                        src={instagramEmbedUrl(photo.url) ?? undefined}
                         title={photo.caption ?? "Instagram"}
                         loading="lazy"
                         scrolling="no"

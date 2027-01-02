@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
+import { instagramEmbedUrl } from "@/lib/instagram";
+import { HomeMediaContent } from "@/components/home/HomeMediaContent";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
 
@@ -307,16 +309,11 @@ export function WelcomeGuideButtons() {
             <div
               className={`flex min-h-0 items-center justify-center overflow-auto rounded-lg bg-black/10 ${mediaMaximized ? "h-[calc(100vh-7rem)]" : "max-h-[70vh]"}`}
             >
-              {welcomeType === "home_media" &&
-              homeMedia &&
-              homeMediaUrl &&
-              homeMedia.media_type === "video" ? (
-                <video src={homeMediaUrl} controls autoPlay className="max-h-full max-w-full" />
-              ) : welcomeType === "home_media" && homeMediaUrl ? (
-                <img
-                  src={homeMediaUrl}
+              {welcomeType === "home_media" && homeMedia && homeMediaUrl ? (
+                <HomeMediaContent
+                  mediaType={homeMedia.media_type}
+                  url={homeMediaUrl}
                   alt="Contenido destacado"
-                  className="max-h-full max-w-full object-contain"
                 />
               ) : welcomeType === "photo" && selectedWelcomeItem?.storage_path ? (
                 <HeicImage
@@ -326,7 +323,7 @@ export function WelcomeGuideButtons() {
                 />
               ) : welcomeType === "instagram" && selectedWelcomeItem?.url ? (
                 <iframe
-                  src={`${String(selectedWelcomeItem.url).replace(/\/$/, "")}/embed`}
+                  src={instagramEmbedUrl(selectedWelcomeItem.url) ?? undefined}
                   title={selectedWelcomeItem.caption ?? "Post de Instagram"}
                   className="h-full min-h-[560px] w-full border-0 bg-white"
                 />
@@ -398,15 +395,7 @@ export function WelcomeGuideButtons() {
               <DialogTitle>Guía</DialogTitle>
             </DialogHeader>
             <div className="flex max-h-[78vh] items-center justify-center overflow-auto rounded-lg bg-black/10">
-              {guideMedia.media_type === "video" ? (
-                <video src={guideMediaUrl} controls autoPlay className="max-h-[75vh] max-w-full" />
-              ) : (
-                <img
-                  src={guideMediaUrl}
-                  alt="Guía"
-                  className="max-h-[75vh] max-w-full object-contain"
-                />
-              )}
+              <HomeMediaContent mediaType={guideMedia.media_type} url={guideMediaUrl} alt="Guía" />
             </div>
           </DialogContent>
         </Dialog>
