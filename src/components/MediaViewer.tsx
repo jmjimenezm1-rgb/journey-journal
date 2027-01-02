@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HeicImage } from "@/components/HeicImage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { instagramEmbedUrl } from "@/lib/instagram";
 
 export type ViewerMedia = {
   id: string;
@@ -34,7 +35,7 @@ export function MediaViewerDialog({
   const current = items[index] ?? null;
   const isPhoto = current?.kind === "photo";
   const instagramUrl =
-    current?.kind === "instagram" && current.url ? `${current.url.replace(/\/$/, "")}/embed` : null;
+    current?.kind === "instagram" ? instagramEmbedUrl(current.url) : null;
 
   useEffect(() => {
     if (!open) return;
@@ -143,7 +144,7 @@ export function MediaLightboxGrid({ items, className = "" }: MediaLightboxGridPr
               className="relative overflow-hidden rounded-xl border border-border bg-card p-2 text-left shadow-soft"
             >
               <iframe
-                src={`${item.url?.replace(/\/$/, "")}/embed`}
+                src={instagramEmbedUrl(item.url) ?? undefined}
                 title={item.caption ?? "Instagram"}
                 loading="lazy"
                 scrolling="no"

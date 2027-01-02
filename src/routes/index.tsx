@@ -79,6 +79,7 @@ import {
 // Mapamundi incrustado, en carga diferida para no penalizar el hero.
 const HomeWorldMap = lazy(() => import("@/components/home/HomeWorldMap"));
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { instagramEmbedUrl } from "@/lib/instagram";
@@ -695,6 +696,7 @@ function HomeFeatured({
   fallbackTrip: any | null;
   dataLoading: boolean;
 }) {
+  const [viewerItem, setViewerItem] = useState<FeaturedItem | null>(null);
   return (
     <section className="mt-16" aria-label="Destacados">
       <SectionHeading eyebrow="Destacados" title="Lo destacado de la semana" />
@@ -770,6 +772,19 @@ function HomeFeatured({
                 </div>
               </article>
             );
+            // Instagram se abre en el visor, sin salir de la portada.
+            if (item.content_type === "instagram" && item.url)
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setViewerItem(item)}
+                  aria-label={`Ampliar publicación de Instagram: ${item.name}`}
+                  className="block h-full w-full min-w-0 cursor-zoom-in rounded-3xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  {card}
+                </button>
+              );
             return target ? (
               <Link
                 key={item.id}
@@ -806,6 +821,25 @@ function HomeFeatured({
           );
         })()
       )}
+      <MediaViewerDialog
+        items={
+          viewerItem
+            ? [
+                {
+                  id: viewerItem.content_id,
+                  kind: "instagram" as const,
+                  url: viewerItem.url,
+                  caption: viewerItem.name,
+                },
+              ]
+            : []
+        }
+        selectedId={viewerItem?.content_id ?? null}
+        open={Boolean(viewerItem)}
+        onOpenChange={(open) => {
+          if (!open) setViewerItem(null);
+        }}
+      />
     </section>
   );
 }

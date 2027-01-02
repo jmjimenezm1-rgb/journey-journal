@@ -44,6 +44,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HeicImage } from "@/components/HeicImage";
+import { MediaViewerDialog } from "@/components/MediaViewer";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { resolveCopiedIds } from "@/lib/copied-media";
 import { instagramEmbedUrl } from "@/lib/instagram";
@@ -87,6 +88,7 @@ export function OriginalHomePage() {
   const [mediaMaximized, setMediaMaximized] = useState(false);
   const [mediaButtonRipple, setMediaButtonRipple] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [viewerItem, setViewerItem] = useState<FeaturedItem | null>(null);
   const scrollToMapamundi = () => {
     document.getElementById("mapamundi")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -868,6 +870,19 @@ export function OriginalHomePage() {
                     </div>
                   </div>
                 );
+                // Instagram se abre en el visor, sin salir de la portada.
+                if (item.content_type === "instagram" && item.url)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setViewerItem(item)}
+                      aria-label={`Ampliar publicación de Instagram: ${item.name}`}
+                      className="block w-full cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
+                    >
+                      {card}
+                    </button>
+                  );
                 return target ? <Link key={item.id} to={target as any} {...(targetProps as any)}>{card}</Link> : <div key={item.id}>{card}</div>;
               })}
             </div>
@@ -890,6 +905,26 @@ export function OriginalHomePage() {
           </Button>
         </div>
       </section>
+
+      <MediaViewerDialog
+        items={
+          viewerItem
+            ? [
+                {
+                  id: viewerItem.content_id,
+                  kind: "instagram" as const,
+                  url: viewerItem.url,
+                  caption: viewerItem.name,
+                },
+              ]
+            : []
+        }
+        selectedId={viewerItem?.content_id ?? null}
+        open={Boolean(viewerItem)}
+        onOpenChange={(open) => {
+          if (!open) setViewerItem(null);
+        }}
+      />
 
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
         Travesías · Diario de viajes y experiencias
