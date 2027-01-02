@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { HeicImage } from "@/components/HeicImage";
-import { instagramEmbedUrl } from "@/lib/instagram";
+import { INSTAGRAM_EMBED_ALLOW, instagramEmbedUrl } from "@/lib/instagram";
 import { HomeMediaContent } from "@/components/home/HomeMediaContent";
 
 type WelcomeContentType = "home_media" | "trip" | "city" | "place" | "photo" | "instagram" | "route";
@@ -325,6 +325,8 @@ export function WelcomeGuideButtons() {
                 <iframe
                   src={instagramEmbedUrl(selectedWelcomeItem.url) ?? undefined}
                   title={selectedWelcomeItem.caption ?? "Post de Instagram"}
+                  allow={INSTAGRAM_EMBED_ALLOW}
+                  allowFullScreen
                   className="h-full min-h-[560px] w-full border-0 bg-white"
                 />
               ) : welcomeType === "trip" && selectedWelcomeItem ? (
