@@ -1,4 +1,13 @@
 /**
+ * Permisos que se conceden al marco incrustado de Instagram donde se
+ * reproduce el contenido (visor y bienvenida): sin ellos el navegador
+ * no deja que un marco de otro dominio reproduzca el vídeo, use la
+ * ventana flotante o entre en pantalla completa.
+ */
+export const INSTAGRAM_EMBED_ALLOW =
+  "autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write";
+
+/**
  * URL canónica de un post o reel de Instagram, sin parámetros de
  * seguimiento. Devuelve null si la dirección no es de un post o reel.
  */

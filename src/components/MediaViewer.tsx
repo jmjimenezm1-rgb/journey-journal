@@ -4,6 +4,7 @@ import { HeicImage } from "@/components/HeicImage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { instagramEmbedUrl } from "@/lib/instagram";
+import { InstagramEmbed } from "@/components/InstagramEmbed";
 
 export type ViewerMedia = {
   id: string;
@@ -77,12 +78,9 @@ export function MediaViewerDialog({
             />
           ) : current?.kind === "instagram" && instagramUrl ? (
             <div className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-white">
-              <iframe
-                src={instagramUrl}
+              <InstagramEmbed
+                url={current.url}
                 title={current.caption ?? "Post de Instagram ampliado"}
-                loading="eager"
-                scrolling="yes"
-                className="h-full min-h-0 w-full border-0 bg-white"
               />
             </div>
           ) : null}
